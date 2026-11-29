@@ -13,7 +13,6 @@ struct Placeholder: View {
     }
 }
 
-struct RouteScreen: View { var body: some View { Placeholder(title: "Route") } }
 struct SettingsScreen: View { var body: some View { Placeholder(title: "Settings") } }
 struct ProfileScreen: View { var body: some View { Placeholder(title: "Profile") } }
 
@@ -37,8 +36,6 @@ struct Onboarding: View {
 @MainActor func devSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func linkSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
-@MainActor func routeSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
-@MainActor func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 
 enum AdMobHost {
     @ViewBuilder static func view<F: View>(slot: Int, fallback: () -> F) -> some View { fallback() }
