@@ -128,9 +128,16 @@ public func scenarioState(_ kind: String, _ base: AppState, now: Int = nowMs()) 
         FuelEntry(ts: now - 2 * day, odo: 199995, litres: 1.1, cost: 113, full: false),
     ]
     v.service = defaultServiceItems(150000, now: now - 900 * day) + [ServiceItem(kind: "custom", name: "Steering bearings and swingarm re-grease", icon: "wrench", everyKm: 1, everyDays: 1, lastKm: 0, lastDate: now - 999 * day)]
-    v.records = [ServiceRecord(date: now - 10 * day, odo: 199900, title: "Engine rebuild after a long Western Ghats road trip", workshop: "Sri Venkateshwara Motorcycle Works", cost: 1234567)] +
-        (0..<24).map { i in ServiceRecord(date: now - (40 + i * 30) * day, odo: 199000 - Double(i) * 6000, title: i % 5 == 0 ? "Full service, chain-sprocket kit, brake pads front and rear, coolant flush" : "Service \(24 - i)",
-                                          workshop: i % 3 == 0 ? "Sri Venkateshwara Motorcycle Works and Spares, Kunnumpuram" : "Bajaj Probiking", cost: 1850 + Double(i) * 1375) }
+    var recs: [ServiceRecord] = [ServiceRecord(date: now - 10 * day, odo: 199900, title: "Engine rebuild after a long Western Ghats road trip", workshop: "Sri Venkateshwara Motorcycle Works", cost: 1234567)]
+    for i in 0..<24 {
+        let date: Int = now - (40 + i * 30) * day
+        let odo: Double = 199000 - Double(i) * 6000
+        let title: String = i % 5 == 0 ? "Full service, chain-sprocket kit, brake pads front and rear, coolant flush" : "Service \(24 - i)"
+        let shop: String = i % 3 == 0 ? "Sri Venkateshwara Motorcycle Works and Spares, Kunnumpuram" : "Bajaj Probiking"
+        let cost: Double = 1850 + Double(i) * 1375
+        recs.append(ServiceRecord(date: date, odo: odo, title: title, workshop: shop, cost: cost))
+    }
+    v.records = recs
     v.checklist = (0..<6).map { i in ChecklistItem(text: i == 0 ? "A very long mechanic note that keeps going to check how the list wraps on small screens without breaking the layout" : "Item \(i + 1)", done: i % 2 == 0) }
     v.trips = edgeTrips(now)
     v.rideNo = 9999; v.parking = Parking(lat: 34.1526, lng: 77.5771, ts: now - 40 * day)

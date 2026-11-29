@@ -13,7 +13,6 @@ struct Placeholder: View {
     }
 }
 
-struct TodayScreen: View { var body: some View { Placeholder(title: "Today") } }
 struct RouteScreen: View { var body: some View { Placeholder(title: "Route") } }
 struct RidesScreen: View { var body: some View { Placeholder(title: "Rides") } }
 struct AlertsScreen: View { var body: some View { Placeholder(title: "Alerts") } }
@@ -59,3 +58,7 @@ struct BrimPicture: View { var body: some View { EmptyView() } }
 @MainActor func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func routeSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
+
+enum AdMobHost {
+    @ViewBuilder static func view<F: View>(slot: Int, fallback: () -> F) -> some View { fallback() }
+}

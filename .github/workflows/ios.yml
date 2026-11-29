@@ -24,8 +24,11 @@ jobs:
           xcode-version: latest-stable
       - name: Test the shared core
         working-directory: ios/Core
-        run: swift test 2>&1 | tail -n 60
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tail -n 80
       - name: Build for the simulator
+        if: success() || failure()
         run: |
           set -o pipefail
           xcodebuild -project Waylink.xcodeproj -scheme Waylink -configuration Debug \

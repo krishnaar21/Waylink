@@ -167,7 +167,7 @@ public extension String {
 
 public extension Array {
     func getOrNull(_ i: Int) -> Element? { i >= 0 && i < count ? self[i] : nil }
-    func takeLast(_ n: Int) -> [Element] { Array(suffix(max(0, n))) }
+    func takeLast(_ n: Int) -> [Element] { Array(suffix(Swift.max(0, n))) }
 }
 
 public extension Sequence {
