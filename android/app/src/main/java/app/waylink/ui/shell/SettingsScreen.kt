@@ -206,7 +206,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
         ListCard {
             // The three ride-mode switches live together in one sheet.
             val autoOn = listOf(st.autoRide, st.autoRecord, st.wakeLock).count { it }
-            ListRow("Ride mode", "Opens, records, keeps the screen on", icon = "speed", end = if (autoOn == 0) "Off" else "$autoOn of 3 on", onClick = { act.sheet("ride-auto") })
+            ListRow("Ride mode", "What happens by itself", icon = "speed", end = if (autoOn == 0) "Off" else "$autoOn on", onClick = { act.sheet("ride-auto") })
             Hairline(66.dp)
             ListRow("Speed alert", "Buzz when you pass a speed", icon = "alert", end = if (st.speedAlert > 0) "${st.speedAlert} km/h" else "Off", onClick = { act.sheet("speed") })
             Hairline(66.dp)
