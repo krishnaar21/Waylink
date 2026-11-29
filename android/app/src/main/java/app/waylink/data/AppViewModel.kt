@@ -1232,26 +1232,72 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         }
     }
 
-    /** A bike photo for the vehicle sheet (web veh-photo): scaled to 960 px on its long side, kept until saved. */
-    fun importVehiclePhoto(uri: android.net.Uri, done: (String) -> Unit) {
+    /**
+     * A bike photo for the vehicle sheet (web veh-photo): turned upright, scaled to 960 px on its long side and kept
+     * as the original, then cut out into a sticker on the phone. [done] gets the original, and the sticker or null
+     * when the bike couldn't be cut out (the photo is then used as it is). Both are kept until saved.
+     */
+    fun importVehiclePhoto(uri: android.net.Uri, done: (src: String?, sticker: String?) -> Unit) {
         val ctx = getApplication<Application>()
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val out = runCatching {
-                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
-                var sample = 1
-                while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 960) sample *= 2
-                val src = ctx.contentResolver.openInputStream(uri)?.use {
-                    android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
-                } ?: return@runCatching null
-                val k = minOf(1f, 960f / maxOf(src.width, src.height))
-                val small = if (k < 1f) android.graphics.Bitmap.createScaledBitmap(src, (src.width * k).toInt(), (src.height * k).toInt(), true) else src
-                val f = File(ctx.filesDir, "bike-${System.currentTimeMillis()}.jpg")
-                f.outputStream().use { small.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, it) }
-                f.absolutePath
-            }.getOrNull()
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { if (out == null) toast("Couldn’t open that picture") else done(out) }
+            val small = runCatching { decodeUpright(uri, 960) }.getOrNull()
+            val src = small?.let { b ->
+                runCatching {
+                    val f = File(ctx.filesDir, "bike-${System.currentTimeMillis()}.jpg")
+                    f.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, it) }
+                    f.absolutePath
+                }.getOrNull()
+            }
+            if (small == null || src == null) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { toast("Couldn’t open that picture"); done(null, null) }
+                return@launch
+            }
+            val sticker = cutOut(small)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (sticker == null) toast("Couldn’t find the bike in this photo, so it’s shown as it is.")
+                done(src, sticker)
+            }
         }
+    }
+
+    /** Makes a sticker from a kept original, or from a photo picked before stickers. Quiet: no toast if it fails. */
+    fun makeVehicleSticker(src: String, quiet: Boolean = false, done: (String?) -> Unit) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val b = runCatching { android.graphics.BitmapFactory.decodeFile(src) }.getOrNull()
+            val sticker = b?.let { cutOut(it) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                if (sticker == null && !quiet) toast("Couldn’t find the bike in this photo, so it’s shown as it is.")
+                done(sticker)
+            }
+        }
+    }
+
+    private suspend fun cutOut(b: android.graphics.Bitmap): String? {
+        val ctx = getApplication<Application>()
+        val st = StickerMaker.make(ctx, b) ?: return null
+        return runCatching { StickerMaker.save(ctx, st) }.getOrNull()
+    }
+
+    /** Decodes a picked picture the right way up (camera photos store their turn separately), at most [max] px long. */
+    private fun decodeUpright(uri: android.net.Uri, max: Int): android.graphics.Bitmap? {
+        val ctx = getApplication<Application>()
+        val src = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver, uri)) { d, info, _ ->
+                d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+                val k = minOf(1f, max.toFloat() / maxOf(info.size.width, info.size.height))
+                if (k < 1f) d.setTargetSize(maxOf(1, (info.size.width * k).toInt()), maxOf(1, (info.size.height * k).toInt()))
+            }
+        } else {
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= max) sample *= 2
+            ctx.contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            }
+        } ?: return null
+        val k = minOf(1f, max.toFloat() / maxOf(src.width, src.height))
+        return if (k < 1f) android.graphics.Bitmap.createScaledBitmap(src, (src.width * k).toInt(), (src.height * k).toInt(), true) else src
     }
 
     fun setAvatar(key: String) { if (Regex("^a([1-9]|1[01])$").matches(key)) commit { it.copy(profile = it.profile.copy(avatar = key, photo = null)) } }
@@ -1347,21 +1393,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
 
     // ---------- Vehicles ----------
     /** Adds a vehicle ([id] null) or edits one. Returns an error to show, or null. */
-    fun saveVehicle(id: String?, model: String, nickname: String, plate: String, odo: Double?, colour: String, photo: String? = id?.let { x -> _state.value.vehicles.firstOrNull { it.id == x }?.photo }, display: Boolean = true): String? {
+    fun saveVehicle(id: String?, model: String, nickname: String, plate: String, odo: Double?, colour: String, photo: String? = id?.let { x -> _state.value.vehicles.firstOrNull { it.id == x }?.photo }, display: Boolean = true,
+                    photoSrc: String? = id?.let { x -> _state.value.vehicles.firstOrNull { it.id == x } }?.takeIf { it.photo == photo }?.photoSrc): String? {
         if (odo == null || odo < 0 || odo >= 10_000_000) return "Add the odometer reading." // web: any reading ≥ 0; the cap only stops typos
         val m = Catalog.model(model).id
         val col = Catalog.COLOURS.firstOrNull { it.first == colour }?.first ?: Catalog.COLOURS[0].first
         val nick = nickname.trim().take(20)
         val pl = plate.trim().uppercase().take(13)
         if (id == null) {
-            val v = newVehicle(model = m, nickname = nick, plate = pl, odo = odo, colour = col).copy(photo = photo, display = display)
+            val src = photoSrc?.takeIf { photo != null && it != photo }
+            val v = newVehicle(model = m, nickname = nick, plate = pl, odo = odo, colour = col).copy(photo = photo, photoSrc = src, display = display)
             commit { it.copy(vehicles = it.vehicles + v, active = v.id) }
             toast("Added to your garage.")
         } else {
-            val old = _state.value.vehicles.firstOrNull { it.id == id }?.photo
-            commit { s -> s.updateVehicle(id) { it.copy(model = m, nickname = nick, plate = pl, odo = Math.round(odo * 10) / 10.0, colour = col, photo = photo, display = display) } }
+            val was = _state.value.vehicles.firstOrNull { it.id == id }
+            val src = photoSrc?.takeIf { photo != null && it != photo }
+            commit { s -> s.updateVehicle(id) { it.copy(model = m, nickname = nick, plate = pl, odo = Math.round(odo * 10) / 10.0, colour = col, photo = photo, photoSrc = src, display = display) } }
+            // The photo, sticker or original this bike no longer uses goes.
             val dir = getApplication<Application>().filesDir.absolutePath
-            if (old != null && old != photo && old.startsWith(dir)) runCatching { File(old).delete() }
+            listOfNotNull(was?.photo, was?.photoSrc).filter { it != photo && it != src && it.startsWith(dir) }.forEach { runCatching { File(it).delete() } }
             toast("Saved.")
         }
         return null

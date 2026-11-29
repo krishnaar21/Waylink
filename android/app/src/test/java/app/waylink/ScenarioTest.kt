@@ -137,6 +137,31 @@ class ScenarioTest {
         assertNull(vm.state.value.vehicle.photo)
     }
 
+    @Test fun vehicleStickerKeepsItsOriginal() {
+        val vm = vm()
+        vm.onboardSample()
+        val v = vm.state.value.vehicle
+        val dir = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>().filesDir
+        val src = java.io.File(dir, "bike-1.jpg").apply { writeText("x") }
+        val cut = java.io.File(dir, "sticker-1.webp").apply { writeText("x") }
+        assertNull(vm.saveVehicle(v.id, v.model, v.nickname, v.plate, v.odo, v.colour, cut.path, photoSrc = src.path))
+        assertEquals(cut.path, vm.state.value.vehicle.photo)
+        assertEquals(src.path, vm.state.value.vehicle.photoSrc)
+        assertTrue(app.waylink.data.StickerMaker.isSticker(vm.state.value.vehicle.photo))
+        // Saving other fields keeps both, and both files.
+        assertNull(vm.saveVehicle(v.id, v.model, "Daily", v.plate, v.odo, v.colour))
+        assertEquals(src.path, vm.state.value.vehicle.photoSrc)
+        assertTrue(src.exists() && cut.exists())
+        // Sticker switched off: the original shows, the sticker file goes.
+        assertNull(vm.saveVehicle(v.id, v.model, v.nickname, v.plate, v.odo, v.colour, src.path, photoSrc = src.path))
+        assertEquals(src.path, vm.state.value.vehicle.photo)
+        assertNull(vm.state.value.vehicle.photoSrc)
+        assertTrue(src.exists() && !cut.exists())
+        // Removed: the original goes too.
+        assertNull(vm.saveVehicle(v.id, v.model, v.nickname, v.plate, v.odo, v.colour, null))
+        assertTrue(!src.exists())
+    }
+
     @Test fun tooShortARideIsNotKept() {
         val vm = vm()
         vm.onboardSample(); vm.simOn()

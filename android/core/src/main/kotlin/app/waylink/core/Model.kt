@@ -156,7 +156,10 @@ data class Vehicle(
     val nickname: String = "",
     val plate: String = "",
     val colour: String = Catalog.COLOURS[0].first,
+    /** What the app shows: the rider's photo, or the sticker cut from it ("sticker-…" file). */
     val photo: String? = null,
+    /** The photo as picked, kept when [photo] is a sticker, so the cut-out can be undone or made again. */
+    val photoSrc: String? = null,
     val addedAt: Long = 0,
     val odo: Double = 0.0,
     val tripA: TripMeter = TripMeter(),
