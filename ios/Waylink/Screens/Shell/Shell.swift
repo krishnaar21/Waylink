@@ -141,6 +141,11 @@ struct RootView: View {
             ToastHost(toast: live.toast) { m.clearToast() }.zIndex(6)
         }
         .onAppear { nav.m = m }
+        // Free riders and Friends: Google's consent check, then AdMob. Never during CI screenshots.
+        .task(id: s.onboarded && !s.settings.adFree) {
+            if s.onboarded && !s.settings.adFree && Launch.shot == nil { AdMobHost.shared.consentAndStart() }
+            if s.settings.adFree { AdMobHost.shared.clear() }
+        }
         // CI screenshots: open the screen or sheet asked for at launch.
         .onReceive(NotificationCenter.default.publisher(for: .waylinkShot)) { n in
             guard let k = n.object as? String else { return }

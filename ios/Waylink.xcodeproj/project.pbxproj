@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* WaylinkCore in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* WaylinkCore */; };
+		A10000000000000000000004 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000005 /* GoogleMobileAds */; };
+		A10000000000000000000007 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000008 /* GoogleUserMessagingPlatform */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -26,6 +28,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000000000000000000001 /* WaylinkCore in Frameworks */,
+				A10000000000000000000004 /* GoogleMobileAds in Frameworks */,
+				A10000000000000000000007 /* GoogleUserMessagingPlatform in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -79,6 +83,8 @@
 			name = Waylink;
 			packageProductDependencies = (
 				A10000000000000000000002 /* WaylinkCore */,
+				A10000000000000000000005 /* GoogleMobileAds */,
+				A10000000000000000000008 /* GoogleUserMessagingPlatform */,
 			);
 			productName = Waylink;
 			productReference = A10000000000000000000010 /* Waylink.app */;
@@ -110,6 +116,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				A10000000000000000000003 /* XCLocalSwiftPackageReference "Core" */,
+				A10000000000000000000006 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+				A10000000000000000000009 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000041 /* Products */;
@@ -275,10 +283,39 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		A10000000000000000000006 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 12.0.0;
+			};
+		};
+		A10000000000000000000009 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		A10000000000000000000002 /* WaylinkCore */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = WaylinkCore;
+		};
+		A10000000000000000000005 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000006 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+		A10000000000000000000008 /* GoogleUserMessagingPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A10000000000000000000009 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
+			productName = GoogleUserMessagingPlatform;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

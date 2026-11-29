@@ -138,6 +138,10 @@ public struct ServiceStatus: Sendable {
     public let frac: Double
     /// True when time, not distance, is the closer limit.
     public let byTime: Bool
+    public init(dueKm: Double?, remKm: Double?, dueDate: Int?, remDays: Int?, overdueKm: Double, overdueDays: Int, status: Due, frac: Double, byTime: Bool) {
+        self.dueKm = dueKm; self.remKm = remKm; self.dueDate = dueDate; self.remDays = remDays
+        self.overdueKm = overdueKm; self.overdueDays = overdueDays; self.status = status; self.frac = frac; self.byTime = byTime
+    }
 }
 
 public func serviceStatus(_ odo: Double, _ item: ServiceItem, now: Int = nowMs()) -> ServiceStatus {
