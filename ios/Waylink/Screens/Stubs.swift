@@ -13,7 +13,6 @@ struct Placeholder: View {
     }
 }
 
-struct SettingsScreen: View { var body: some View { Placeholder(title: "Settings") } }
 struct ProfileScreen: View { var body: some View { Placeholder(title: "Profile") } }
 
 struct Onboarding: View {
@@ -38,5 +37,6 @@ struct Onboarding: View {
 @MainActor func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 
 enum AdMobHost {
+    static var status: String { "Test ads" }
     @ViewBuilder static func view<F: View>(slot: Int, fallback: () -> F) -> some View { fallback() }
 }
