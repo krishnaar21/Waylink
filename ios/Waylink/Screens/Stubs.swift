@@ -13,7 +13,6 @@ struct Placeholder: View {
     }
 }
 
-struct ProfileScreen: View { var body: some View { Placeholder(title: "Profile") } }
 
 struct Onboarding: View {
     let s: AppState
@@ -32,8 +31,6 @@ struct Onboarding: View {
 
 
 @MainActor func devSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
-@MainActor func linkSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
-@MainActor func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 
 enum AdMobHost {
     static var status: String { "Test ads" }

@@ -890,7 +890,10 @@ private struct ProfAbout: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @State private var loaded = false
-    @State private var name = "", phone = "", email = "", city = ""
+    @State private var name = ""
+    @State private var phone = ""
+    @State private var email = ""
+    @State private var city = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FormField("Full name") { Input($name, placeholder: "Arjun Rao", label: "Full name", caps: .words, maxLength: 30) }
@@ -952,7 +955,10 @@ private struct ProfMedical: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @State private var loaded = false
-    @State private var blood = "", medical = "", iceName = "", icePhone = ""
+    @State private var blood = ""
+    @State private var medical = ""
+    @State private var iceName = ""
+    @State private var icePhone = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FormField("Blood group") {

@@ -205,7 +205,7 @@ private struct FrameCard: View {
     var body: some View {
         if let fr = live.lastFrame {
             let b = fr.bytes
-            let hex = WaylinkCore.Protocol.hex(b).split(separator: " ").map(String.init)
+            let hex = ClusterProtocol.hex(b).split(separator: " ").map(String.init)
             let text = hex.enumerated().reduce(Text("")) { acc, e in
                 let (i, h) = e
                 let bold = (i == 1 && b.count == 48) || i == b.count - 1
