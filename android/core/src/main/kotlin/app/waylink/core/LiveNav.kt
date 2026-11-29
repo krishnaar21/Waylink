@@ -183,6 +183,8 @@ data class Place(
     val name: String,
     /** home, work or pin */
     val kind: String = "pin",
+    /** The rider's own word for an Other place ("Cafe", "Garage"); empty for Home and Work. */
+    val label: String = "",
     val lat: Double? = null,
     val lng: Double? = null,
     /** What to search for when there is no fix: an address or place name. */

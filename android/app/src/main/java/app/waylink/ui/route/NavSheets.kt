@@ -277,6 +277,7 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
     val key = p?.id ?: "new"
     var name by rememberSaveable(key) { mutableStateOf(p?.name ?: "") }
     var kind by rememberSaveable(key) { mutableStateOf(p?.kind ?: "pin") }
+    var label by rememberSaveable(key) { mutableStateOf(p?.label ?: "") }
     var address by rememberSaveable(key) { mutableStateOf(p?.address ?: "") }
     var lat by rememberSaveable(key) { mutableStateOf(p?.lat) }
     var lng by rememberSaveable(key) { mutableStateOf(p?.lng) }
@@ -315,12 +316,19 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
 
     FormField("Name") { Input(name, { name = it }, placeholder = "Chai stop", label = "Name", caps = KeyboardCapitalization.Words, maxLength = 30) }
     FormField("Kind") {
+        // Pills hug their words; Other opens a box for the rider's own kind.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("home" to "Home", "work" to "Work", "pin" to "Other").forEach { (k, t) ->
                 Chip(t, {
                     kind = k
                     if (name.isBlank() || name == "Home" || name == "Work") name = if (k == "pin") "" else t
-                }, Modifier.weight(1f), on = kind == k)
+                }, on = kind == k)
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(kind == "pin", enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+            Column {
+                Spacer(Modifier.height(10.dp))
+                Input(label, { label = it }, placeholder = "Cafe, garage, friend’s place", label = "Kind of place", caps = KeyboardCapitalization.Sentences, maxLength = 20)
             }
         }
     }
@@ -373,7 +381,7 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
     Hint(if (pinned) "Navigation goes straight to this spot." else "Pick a suggestion, paste a Google Maps link or coordinates (12.97, 77.59), or use where you are now, so navigation goes straight there. A typed address is searched in your maps app.")
     Spacer(Modifier.height(24.dp))
     Btn("Save", {
-        val err = vm.savePlace(p?.id, name, kind, address, lat, lng)
+        val err = vm.savePlace(p?.id, name, kind, address, lat, lng, label)
         if (err != null) vm.toast(err) else nav.close()
     }, Modifier.fillMaxWidth())
     if (p != null) {
@@ -586,9 +594,9 @@ fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit
 private fun placeIcon(p: Place) = when (p.kind) { "home" -> "home"; "work" -> "flag"; else -> "pin" }
 
 /** The address, or the coordinates when that's all there is. */
-private fun placeLine(p: Place): String = if (app.waylink.core.GeoLink.isLink(p.address)) "Google Maps link" else p.address.ifBlank {
+private fun placeLine(p: Place): String = (if (app.waylink.core.GeoLink.isLink(p.address)) "Google Maps link" else p.address.ifBlank {
     if (p.lat != null && p.lng != null) "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng) else "Pinned spot"
-}
+}).let { line -> if (p.kind == "pin" && p.label.isNotBlank()) "${p.label} · $line" else line }
 
 /** A saved place, tapped: navigate there (the main action), or edit it. */
 @Composable
