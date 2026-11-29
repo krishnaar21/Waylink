@@ -1260,13 +1260,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         }
     }
 
-    /** Makes the sticker again from a kept original (the Sticker switch on the vehicle sheet). */
-    fun makeVehicleSticker(src: String, done: (String?) -> Unit) {
+    /** Makes a sticker from a kept original, or from a photo picked before stickers. Quiet: no toast if it fails. */
+    fun makeVehicleSticker(src: String, quiet: Boolean = false, done: (String?) -> Unit) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val b = runCatching { android.graphics.BitmapFactory.decodeFile(src) }.getOrNull()
             val sticker = b?.let { cutOut(it) }
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
-                if (sticker == null) toast("Couldn’t find the bike in this photo, so it’s shown as it is.")
+                if (sticker == null && !quiet) toast("Couldn’t find the bike in this photo, so it’s shown as it is.")
                 done(sticker)
             }
         }

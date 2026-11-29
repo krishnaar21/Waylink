@@ -310,17 +310,21 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     var odo by rememberSaveable(key) { mutableStateOf(v?.odo?.let { if (it % 1 == 0.0) it.toLong().toString() else it.toString() } ?: "") }
     var colour by rememberSaveable(key) { mutableStateOf(v?.colour ?: Catalog.COLOURS[s.vehicles.size % Catalog.COLOURS.size].first) }
     var picking by remember { mutableStateOf(false) }
-    // The photo as picked, the sticker cut from it, and which one shows. Old photos without a sticker start as photos.
+    // The photo as picked (kept for a later re-cut) and the sticker cut from it, which is what shows.
     var src by rememberSaveable(key) { mutableStateOf(v?.photoSrc ?: v?.photo) }
     var cut by rememberSaveable(key) { mutableStateOf(v?.photo?.takeIf { StickerMaker.isSticker(it) }) }
-    var useCut by rememberSaveable(key) { mutableStateOf(cut != null) }
     var cutting by remember { mutableStateOf(false) }
-    val photo = if (useCut && cut != null) cut else src
+    val photo = cut ?: src
+    // A bike photo from before stickers gets cut out too, once, when its sheet opens.
+    androidx.compose.runtime.LaunchedEffect(key) {
+        val s0 = src
+        if (s0 != null && cut == null && !cutting) { cutting = true; vm.makeVehicleSticker(s0, quiet = true) { k -> if (k != null) cut = k; cutting = false } }
+    }
     var display by rememberSaveable(key) { mutableStateOf(v?.display ?: (Catalog.model(v?.model ?: "ns200").connect != null)) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             cutting = true
-            vm.importVehiclePhoto(uri) { s0, k -> if (s0 != null) { src = s0; cut = k; useCut = k != null }; cutting = false }
+            vm.importVehiclePhoto(uri) { s0, k -> if (s0 != null) { src = s0; cut = k }; cutting = false }
         }
     }
     Spacer(Modifier.height(16.dp))
@@ -368,26 +372,10 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
             Btn(if (photo != null) "Replace" else "Add photo", {
                 pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }, kind = BtnKind.LINE, small = true, icon = "camera")
-            if (photo != null) Btn("Remove", { src = null; cut = null; useCut = false }, kind = BtnKind.GHOST, small = true)
+            if (photo != null) Btn("Remove", { src = null; cut = null }, kind = BtnKind.GHOST, small = true)
         }
-        // On the phone, once, at pick time: the bike cut out with a white border, like a sticker. Off shows the photo.
-        val s0 = src
-        if (s0 != null || cutting) {
-            Spacer(Modifier.height(8.dp))
-            app.waylink.ui.components.ListCard(flat = true) {
-                app.waylink.ui.components.ListRow("Sticker", if (cutting) "Cutting out your bike…" else "Your bike cut out, with a white border",
-                    icon = "sparkles", chevron = false, compact = true, trailing = {
-                        app.waylink.ui.components.Switch(useCut && cut != null, "Sticker", {
-                            when {
-                                cutting || s0 == null -> {}
-                                useCut && cut != null -> useCut = false
-                                cut != null -> useCut = true
-                                else -> { cutting = true; vm.makeVehicleSticker(s0) { k -> cut = k; useCut = k != null; cutting = false } }
-                            }
-                        }, enabled = !cutting)
-                    })
-            }
-        }
+        // On the phone, once, at pick time: the bike is cut out with a thin white border, like a sticker.
+        if (cutting) Txt("Cutting out your bike…", T.rowSub.copy(fontSize = 12.sp, lineHeight = 16.sp), c.ink3, Modifier.padding(top = 8.dp))
     }
     // Older bikes have a plain display with no Bluetooth; then Waylink hides what it can't send to the bike.
     // The default follows what Bajaj says about this model; the rider can still change it.

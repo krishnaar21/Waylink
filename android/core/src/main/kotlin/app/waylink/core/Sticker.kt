@@ -8,7 +8,7 @@ import kotlin.math.sqrt
 
 /**
  * Turns a cut-out (a photo plus how sure the segmenter is that each pixel is the bike) into a die-cut sticker:
- * the bike, a thick white border that follows its outline with round corners, holes (inside the wheels, under
+ * the bike, a thin white border that follows its outline with round corners, holes (inside the wheels, under
  * the seat) filled white like a real sticker, and a soft shadow underneath. Cropped to the bike with room for
  * the shadow. Plain arrays, so it runs the same in tests and on any platform the app is ported to.
  */
@@ -36,9 +36,9 @@ object Sticker {
         for (y in 0 until h) for (x in 0 until w) if (kept[y * w + x]) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) }
         val size = max(x1 - x0 + 1, y1 - y0 + 1)
         // 2. Border and shadow scale with the bike, so a small cut-out and a big one look alike.
-        val border = max(4f, size * 0.035f)
-        val blur = border * 1.1f
-        val drop = border * 0.55f
+        val border = max(3f, size * 0.018f)
+        val blur = border * 1.6f
+        val drop = border * 0.8f
         val pad = ceil(border + blur * 2 + drop).toInt() + 2
         val cw = x1 - x0 + 1 + pad * 2; val ch = y1 - y0 + 1 + pad * 2
         val ox = x0 - pad; val oy = y0 - pad
