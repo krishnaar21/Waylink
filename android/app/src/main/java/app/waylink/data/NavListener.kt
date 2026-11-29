@@ -289,6 +289,8 @@ object NavApps {
 
     /** The maps app's own search for [query], around [near] when known: the rider picks a result and starts there. */
     fun find(ctx: Context, src: NavSource, query: String, near: Pair<Double, Double>? = null): Boolean {
+        // A Maps link with no readable spot: Maps opens the link itself; as a search or destination it finds nothing.
+        if (app.waylink.core.GeoLink.isLink(query)) return openLink(ctx, query.trim())
         val q = query.trim().take(120)
         if (q.isEmpty()) return false
         val pkg = src.packages.firstOrNull { p -> runCatching { ctx.packageManager.getPackageInfo(p, 0) }.isSuccess }
@@ -300,6 +302,14 @@ object NavApps {
             }
             add(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(q))))
         }
+        return tries.any { i -> runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+    }
+
+    /** Opens a pasted map link in Google Maps (or whatever handles it), where the rider taps Start. */
+    fun openLink(ctx: Context, url: String): Boolean {
+        if (!(url.startsWith("https://") || url.startsWith("geo:", true))) return false
+        val gm = "com.google.android.apps.maps".takeIf { p -> runCatching { ctx.packageManager.getPackageInfo(p, 0) }.isSuccess }
+        val tries = listOfNotNull(gm?.let { Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage(it) }, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         return tries.any { i -> runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
     }
 

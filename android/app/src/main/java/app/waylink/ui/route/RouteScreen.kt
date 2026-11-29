@@ -138,7 +138,7 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             if (spot != null) {
                 val label = "%.5f, %.5f".format(java.util.Locale.ROOT, spot.first, spot.second)
                 pickLat = spot.first; pickLng = spot.second; pickFor = label; dest = label; empty = null
-            } else empty = "That link has no location in it. In Maps, tap Share on the place and paste that link."
+            } else empty = if (app.waylink.core.GeoLink.isLink(q)) "Opens this link in ${src.name}. Tap Start there." else "Not a place Waylink can read."
             searching = false
             return@LaunchedEffect
         }
@@ -195,6 +195,7 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             Spacer(Modifier.height(12.dp))
             // A picked place navigates straight there; typed words open the maps app's search so the rider picks the right one.
             if (picked || q.isEmpty()) Btn("Navigate in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "nav")
+            else if (app.waylink.core.GeoLink.isLink(q)) Btn("Open link in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "map")
             else Btn("Search in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "map")
             Spacer(Modifier.height(16.dp))
             Hairline()

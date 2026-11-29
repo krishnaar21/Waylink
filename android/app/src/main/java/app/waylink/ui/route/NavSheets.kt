@@ -302,7 +302,7 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
                 lat = spot.first; lng = spot.second
                 if (app.waylink.core.GeoLink.isLink(q)) address = "%.5f, %.5f".format(java.util.Locale.ROOT, spot.first, spot.second)
                 spotFor = address.trim(); empty = null
-            } else empty = "That link has no location in it. Open the place in Maps, tap Share, and paste that link."
+            } else empty = if (app.waylink.core.GeoLink.isLink(q)) "Saved as a link. Navigate opens it in Google Maps, where you tap Start." else null
             searching = false
             return@LaunchedEffect
         }
@@ -558,12 +558,22 @@ fun LiveTurnsCard(s: AppState, openSheet: (String) -> Unit) {
 /** Saved places on the Route tab: tap one to navigate there or edit it. */
 @Composable
 fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit) {
+    val c = W.c
+    val ctx = LocalContext.current
+    val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
     val order = mapOf("home" to 0, "work" to 1)
     val places = s.places.sortedWith(compareBy<Place>({ order[it.kind] ?: 2 }, { -it.added }))
     ListCard {
         places.forEachIndexed { i, p ->
             if (i > 0) Hairline(66.dp)
-            ListRow(p.name, placeLine(p), icon = placeIcon(p), onClick = { openSheet("place-open:${p.id}") })
+            ListRow(p.name, placeLine(p), icon = placeIcon(p), chevron = false, onClick = { openSheet("place-open:${p.id}") }, trailing = {
+                // One tap to go; the row itself opens Navigate / Edit.
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(c.inkA(0.06f))
+                        .pressable(label = "Navigate to ${p.name}", scale = 0.9f) { if (!NavApps.go(ctx, src, p.address.ifBlank { p.name }, p.lat, p.lng)) toast("No app can open maps.") },
+                    contentAlignment = Alignment.Center,
+                ) { Ic("nav", size = 18.dp, tint = c.ink) }
+            })
         }
         if (places.isNotEmpty()) Hairline(66.dp)
         ListRow(if (places.isEmpty()) "Add a place" else "Add another", if (places.isEmpty()) "Home, work, the chai stop, or a pasted Maps link" else null, icon = "plus", onClick = { openSheet("place:new") })
@@ -573,7 +583,7 @@ fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit
 private fun placeIcon(p: Place) = when (p.kind) { "home" -> "home"; "work" -> "flag"; else -> "pin" }
 
 /** The address, or the coordinates when that's all there is. */
-private fun placeLine(p: Place): String = p.address.ifBlank {
+private fun placeLine(p: Place): String = if (app.waylink.core.GeoLink.isLink(p.address)) "Google Maps link" else p.address.ifBlank {
     if (p.lat != null && p.lng != null) "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng) else "Pinned spot"
 }
 
@@ -590,11 +600,11 @@ private fun PlaceOpenBody(s: AppState, p: Place, vm: AppViewModel, nav: SheetNav
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Txt(placeLine(p), T.rowTitle.copy(fontSize = 14.sp), c.ink, maxLines = 2)
-            Txt(if (exact) "Exact spot · goes straight there" else "Address · ${src.name} searches it", T.rowSub, c.ink3, maxLines = 1)
+            Txt(when { exact -> "Exact spot · goes straight there"; app.waylink.core.GeoLink.isLink(p.address) -> "Link · opens in Google Maps"; else -> "Address · ${src.name} searches it" }, T.rowSub, c.ink3, maxLines = 1)
         }
     }
     Spacer(Modifier.height(18.dp))
-    Btn(if (exact) "Navigate in ${src.name}" else "Search in ${src.name}", {
+    Btn(if (exact || app.waylink.core.GeoLink.isLink(p.address)) "Navigate in ${src.name}" else "Search in ${src.name}", {
         if (NavApps.go(ctx, src, p.address.ifBlank { p.name }, p.lat, p.lng)) nav.close() else vm.toast("No app can open maps.")
     }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = if (exact) "nav" else "map")
     Spacer(Modifier.height(8.dp))

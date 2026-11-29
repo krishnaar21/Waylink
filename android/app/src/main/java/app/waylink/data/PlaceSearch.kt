@@ -64,7 +64,13 @@ object PlaceSearch {
             try {
                 c.instanceFollowRedirects = false; c.connectTimeout = 6000; c.readTimeout = 6000; c.requestMethod = "GET"
                 c.setRequestProperty("User-Agent", "Waylink-Android")
-                val next = runCatching { if (c.responseCode in 300..399) c.getHeaderField("Location") else null }.getOrNull() ?: return@withContext null
+                val code = runCatching { c.responseCode }.getOrDefault(0)
+                // Some short links answer with a page instead of a redirect: look for the place's pin in it.
+                if (code == 200) return@withContext runCatching {
+                    val page = c.inputStream.bufferedReader().use { r -> CharArray(300_000).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } }
+                    app.waylink.core.GeoLink.parse(Regex("""!3d-?\d+\.\d+!4d-?\d+\.\d+|@-?\d+\.\d+,-?\d+\.\d+""").find(page)?.value)
+                }.getOrNull()
+                val next = (if (code in 300..399) c.getHeaderField("Location") else null) ?: return@withContext null
                 url = URL(URL(url), next).toString()
                 if (!url.startsWith("https://")) return@withContext null
                 app.waylink.core.GeoLink.parse(runCatching { java.net.URLDecoder.decode(url, "UTF-8") }.getOrDefault(url))?.let { return@withContext it }
