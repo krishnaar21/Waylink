@@ -364,7 +364,7 @@ private struct QTile: View {
                 .frame(width: 38, height: 38)
                 .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(qi.0))
             Spacer(minLength: 0)
-            Txt(title, T.body.with(size: 15.5, weight: 500, tracking: -0.155), live ? c.bg : c.ink, maxLines: 1)
+            Txt(title, T.body.with(size: 15.5, weight: 500, tracking: -0.01), live ? c.bg : c.ink, maxLines: 1)
             Gap(4)
             Txt(desc, T.row.with(size: 13.5, lineHeight: 19.6), live ? c.bg.opacity(0.7) : c.ink3, maxLines: 2)
         }
