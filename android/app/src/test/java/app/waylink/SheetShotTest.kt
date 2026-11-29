@@ -72,6 +72,8 @@ class SheetShotTest {
     @Test fun fuel() = shot("fuel") { vm, nav -> fuelSheet("fuel:new", sample, vm, nav) }
     @Test fun trip() = shot("trip") { vm, nav -> rideSheet("trip-detail:" + sample.vehicle.trips.first().id, sample, live, vm, nav) }
     @Test fun specs() = shot("specs") { vm, nav -> settingsSheet("specs", sample, live, vm, nav) }
+    @Test fun lookMore() = shot("look-more") { vm, nav -> settingsSheet("look-more", sample, live, vm, nav) }
+    @Test fun rideAuto() = shot("ride-auto") { vm, nav -> settingsSheet("ride-auto", sample, live, vm, nav) }
     @Test fun support() = shot("support") { vm, nav -> settingsSheet("support", sample, live, vm, nav) }
     @Test fun autoReply() = shot("autoreply") { vm, nav -> app.waylink.ui.route.navSheet("autoreply", sample, live, vm, nav, noop<ExtraHost>()) }
     @Test fun crash() = shot("crash") { vm, nav -> app.waylink.ui.route.navSheet("crash", sample, live, vm, nav, noop<ExtraHost>()) }

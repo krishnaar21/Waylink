@@ -85,6 +85,7 @@ import app.waylink.ui.components.Ic
 import app.waylink.ui.components.Input
 import app.waylink.ui.components.ListCard
 import app.waylink.ui.components.ListRow
+import app.waylink.ui.components.Switch
 import app.waylink.ui.components.Select
 import app.waylink.ui.components.Two
 import app.waylink.ui.components.Txt
@@ -201,6 +202,41 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             FormField("Backup") { Input(text, { text = it }, placeholder = "{\"format\":\"waylink-vault\", …}", label = "Backup text", multiline = true, maxLength = 5_000_000, caps = KeyboardCapitalization.None) }
             Spacer(Modifier.height(16.dp))
             Btn("Restore", { if (text.isBlank()) vm.toast("Paste a backup first.") else if (vm.restore(text)) nav.close() }, Modifier.fillMaxWidth())
+        }
+        "ride-auto" -> SheetSpec("Ride mode", "Riding") {
+            val c = W.c
+            val st = s.settings
+            Spacer(Modifier.height(8.dp))
+            Txt("What Waylink does by itself when you ride. Each one can be turned off.", T.sheetLead, c.ink2)
+            Spacer(Modifier.height(16.dp))
+            ListCard(flat = true) {
+                ListRow("Open ride mode by itself", "Above 15 km/h", icon = "speed", trailing = { Switch(st.autoRide, "Open ride mode by itself", { vm.toggleSetting("autoRide") }) })
+                Hairline(66.dp)
+                ListRow("Record rides by themselves", "When the bike links", icon = "route", trailing = { Switch(st.autoRecord, "Record rides by themselves", { vm.toggleSetting("autoRecord") }) })
+                Hairline(66.dp)
+                ListRow("Keep the screen on", "While in ride mode", icon = "sparkles", trailing = { Switch(st.wakeLock, "Keep the screen on", { vm.toggleSetting("wakeLock") }) })
+            }
+        }
+        "look-more" -> SheetSpec("Sound, icons & fonts", "Look & sound") {
+            val st = s.settings
+            Spacer(Modifier.height(16.dp))
+            ListCard(flat = true) {
+                ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { vm.toggleSetting("sounds") }) })
+            }
+            Spacer(Modifier.height(12.dp))
+            ListCard(flat = true) {
+                val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
+                val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
+                ListRow("Icons", "$appIcon · $look", icon = "sparkles", onClick = { nav.open("pick-brand") })
+                Hairline(66.dp)
+                val title = app.waylink.ui.theme.Fonts.TITLE_NAMES[st.font] ?: "System"
+                val body = app.waylink.ui.theme.Fonts.BODIES.firstOrNull { it.first == st.bodyFont }?.second ?: "System"
+                ListRow("Fonts", "$title · $body", icon = "font", onClick = { nav.open("pick-font") })
+                Hairline(66.dp)
+                ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { nav.open("pick-ridechart") })
+                Hairline(66.dp)
+                ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { nav.open("pick-progress") })
+            }
         }
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
             val c = W.c
