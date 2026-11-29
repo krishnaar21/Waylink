@@ -37,6 +37,7 @@ jobs:
           grep -E "^/.*error:" build.log | sort -u | sed 's|.*/ios/||' | head -n 150 || true
           grep -q "BUILD SUCCEEDED" build.log
       - name: Screenshots
+        timeout-minutes: 15
         run: |
           DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16') and 'Plus' not in x['name'] and 'Pro' not in x['name'] and 'e' != x['name'][-1]))")
           echo "device $DEV"
@@ -50,6 +51,7 @@ jobs:
             xcrun simctl launch "$DEV" app.waylink.ios -shot "$4" -theme "$2" -dark "$3" -sample 1 >/dev/null
             sleep 5
             xcrun simctl io "$DEV" screenshot "shots/$1.png" >/dev/null
+            echo "shot $1"
           }
           for t in today route trips alerts settings page:logbook page:fuel page:profile sheet:garage sheet:sos sheet:quick; do
             n=$(echo "$t" | tr ':' '-')
