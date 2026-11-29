@@ -457,6 +457,8 @@ private struct LinkHero: View {
         return k.last!.0
     }
 
+    private func ring(_ t: Double, _ delay: Double) -> Double { t < delay ? 0 : 1 - pow(1 - ((t - delay) / 2400).truncatingRemainder(dividingBy: 1), 2) }
+
     @ViewBuilder private func frame(_ t: Double) -> some View {
         let p = CubicBezier(0.2, 0.75, 0.25, 1)(min(1, t / 1400))
         let x = -190 * (1 - p)
@@ -469,7 +471,6 @@ private struct LinkHero: View {
         let beam = loop(t, 2800, 1600, [(0, 0), (1, 420), (1, 1960), (0.4, 2800)])
         let idle = loop(t, 2600, 1500, [(0, 0), (1, 1300), (0, 2600)])
         let dash = (t / 900).truncatingRemainder(dividingBy: 1)
-        func ring(_ delay: Double) -> Double { t < delay ? 0 : 1 - pow(1 - ((t - delay) / 2400).truncatingRemainder(dividingBy: 1), 2) }
         ZStack(alignment: .topLeading) {
             // .lk-glow: the shadow under the bike
             Ellipse().fill(RadialGradient(colors: [.black.opacity(0.18), .clear], center: .center, startRadius: 0, endRadius: 97))
@@ -495,7 +496,7 @@ private struct LinkHero: View {
             // .lk-bt: the badge pops in, two rings pulse out of it
             ZStack {
                 ForEach([2000.0, 3200.0], id: \.self) { d in
-                    let r = ring(d)
+                    let r = ring(t, d)
                     Circle().strokeBorder(c.accent, lineWidth: 1.5).scaleEffect(1 + 0.75 * r).opacity(0.7 * (1 - r) * badge)
                 }
                 ZStack {

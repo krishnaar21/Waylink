@@ -455,12 +455,13 @@ private struct WeatherBody: View {
 private struct WeatherSkeleton: View {
     @Environment(\.w) private var c
     @State private var dim = false
+    private func bar(_ w: CGFloat?, _ h: CGFloat, _ r: CGFloat = 8) -> some View {
+        RoundedRectangle(cornerRadius: r, style: .continuous).fill(c.inkA(0.07 * (dim ? 0.45 : 1)))
+            .frame(width: w, height: h).frame(maxWidth: w == nil ? .infinity : nil)
+    }
+
     var body: some View {
-        let fill = c.inkA(0.07 * (dim ? 0.45 : 1))
-        func bar(_ w: CGFloat?, _ h: CGFloat, _ r: CGFloat = 8) -> some View {
-            RoundedRectangle(cornerRadius: r, style: .continuous).fill(fill).frame(width: w, height: h).frame(maxWidth: w == nil ? .infinity : nil)
-        }
-        return VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) {
                 bar(44, 44, 12)
                 VStack(alignment: .leading, spacing: 8) { bar(96, 52, 10); bar(130, 18) }
