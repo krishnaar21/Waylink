@@ -31,7 +31,6 @@ struct Onboarding: View {
 
 
 
-@MainActor func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func devSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func linkSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }

@@ -28,11 +28,13 @@
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Waylink keeps recording your ride while the phone is in your pocket.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take a photo of your bike, your papers or where you parked.</string>
+	<string>Take a photo of your bike, your papers or where you parked, and scan the code to link a computer.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Pick a photo of your bike or your papers.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Crash detection feels for a hard fall while you ride.</string>
+	<key>NSAppleMusicUsageDescription</key>
+	<string>The handlebar button plays, pauses and skips your music.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
