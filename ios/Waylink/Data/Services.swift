@@ -87,7 +87,8 @@ enum Nearby {
             guard let la = Double(o["lat"] as? String ?? ""), let ln = Double(o["lon"] as? String ?? "") else { continue }
             els.append(["lat": la, "lon": ln, "tags": tags])
         }
-        return parse(kind, try JSONSerialization.data(withJSONObject: ["elements": els]), lat, lng)
+        let data = try JSONSerialization.data(withJSONObject: ["elements": els])
+        return try parse(kind, data, lat, lng)
     }
 
     static func parse(_ kind: Kind, _ json: Data, _ lat: Double, _ lng: Double) throws -> [Spot] {

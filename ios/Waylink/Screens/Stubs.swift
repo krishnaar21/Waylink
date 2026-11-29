@@ -14,7 +14,6 @@ struct Placeholder: View {
 }
 
 struct RouteScreen: View { var body: some View { Placeholder(title: "Route") } }
-struct RidesScreen: View { var body: some View { Placeholder(title: "Rides") } }
 struct AlertsScreen: View { var body: some View { Placeholder(title: "Alerts") } }
 struct SettingsScreen: View { var body: some View { Placeholder(title: "Settings") } }
 struct ProfileScreen: View { var body: some View { Placeholder(title: "Profile") } }
@@ -39,9 +38,7 @@ struct GarageList: View {
     var body: some View { Btn("Add a bike", action: onAdd) }
 }
 
-struct BrimPicture: View { var body: some View { EmptyView() } }
 
-@MainActor func fuelSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func rideSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func devSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }

@@ -207,34 +207,41 @@ private struct DialArc: View, Animatable {
 
     var body: some View {
         Canvas { ctx, size in
-            let k = size.width / 200
+            let k: CGFloat = size.width / 200
             let ctr = CGPoint(x: 100 * k, y: 100 * k)
             func arcPath(_ r: CGFloat, _ sweep: Double) -> Path {
                 var p = Path()
-                p.addArc(center: ctr, radius: r * k, startAngle: .degrees(150), endAngle: .degrees(150 + 240 * sweep), clockwise: false)
+                let end: Double = 150 + 240 * sweep
+                p.addArc(center: ctr, radius: r * k, startAngle: .degrees(150), endAngle: .degrees(end), clockwise: false)
                 return p
             }
-            ctx.fill(Path(ellipseIn: CGRect(x: ctr.x - 66 * k, y: ctr.y - 66 * k, width: 132 * k, height: 132 * k)),
-                     with: .radialGradient(Gradient(stops: [.init(color: accent.opacity(0.38), location: 0), .init(color: accent.opacity(0.12), location: 0.55), .init(color: accent.opacity(0), location: 1)]),
-                                           center: ctr, startRadius: 0, endRadius: 66 * k))
-            ctx.stroke(arcPath(83, 1), with: .radialGradient(Gradient(stops: [.init(color: accent.opacity(0.05), location: 0.66), .init(color: accent.opacity(0.55), location: 1)]),
-                                                             center: ctr, startRadius: 0, endRadius: 100 * k), lineWidth: 30 * k)
+            let glowStops: [Gradient.Stop] = [.init(color: accent.opacity(0.38), location: 0), .init(color: accent.opacity(0.12), location: 0.55), .init(color: accent.opacity(0), location: 1)]
+            let glowR: CGFloat = 66 * k
+            let glowRect = CGRect(x: ctr.x - glowR, y: ctr.y - glowR, width: 2 * glowR, height: 2 * glowR)
+            ctx.fill(Path(ellipseIn: glowRect), with: .radialGradient(Gradient(stops: glowStops), center: ctr, startRadius: 0, endRadius: glowR))
+            let trackStops: [Gradient.Stop] = [.init(color: accent.opacity(0.05), location: 0.66), .init(color: accent.opacity(0.55), location: 1)]
+            let trackW: CGFloat = 30 * k
+            ctx.stroke(arcPath(83, 1), with: .radialGradient(Gradient(stops: trackStops), center: ctr, startRadius: 0, endRadius: 100 * k), lineWidth: trackW)
             if shown > 0 {
                 ctx.stroke(arcPath(83, shown), with: .color(accent.opacity(0.22)), lineWidth: 36 * k)
                 ctx.stroke(arcPath(83, shown), with: .color(accent), lineWidth: 30 * k)
                 ctx.stroke(arcPath(97, shown), with: .color(ink.opacity(0.9)), style: StrokeStyle(lineWidth: 2.2 * k, lineCap: .round))
             }
+            func at(_ deg: Double, _ r: CGFloat) -> CGPoint {
+                let a = CGFloat(deg * .pi / 180)
+                return CGPoint(x: ctr.x + cos(a) * r * k, y: ctr.y + sin(a) * r * k)
+            }
             for i in 0..<15 {
-                let a = (165.0 + Double(i) * 15) * .pi / 180
+                let deg = 165.0 + Double(i) * 15
                 var p = Path()
-                p.move(to: CGPoint(x: ctr.x + cos(a) * 68 * k, y: ctr.y + sin(a) * 68 * k))
-                p.addLine(to: CGPoint(x: ctr.x + cos(a) * 99 * k, y: ctr.y + sin(a) * 99 * k))
+                p.move(to: at(deg, 68))
+                p.addLine(to: at(deg, 99))
                 ctx.stroke(p, with: .color(bg), lineWidth: 1.6 * k)
             }
-            let na = (150 + 240 * shown) * .pi / 180
+            let nd: Double = 150 + 240 * shown
             var n = Path()
-            n.move(to: CGPoint(x: ctr.x + cos(na) * 83 * k, y: ctr.y + sin(na) * 83 * k))
-            n.addLine(to: CGPoint(x: ctr.x + cos(na) * 97 * k, y: ctr.y + sin(na) * 97 * k))
+            n.move(to: at(nd, 83))
+            n.addLine(to: at(nd, 97))
             ctx.stroke(n, with: .color(ink), style: StrokeStyle(lineWidth: 2.6 * k, lineCap: .round))
         }
     }
