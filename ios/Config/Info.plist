@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Keys the build settings can't hold. Xcode merges these with the generated Info.plist. -->
+	<key>UIAppFonts</key>
+	<array>
+		<string>geist_regular.ttf</string>
+		<string>geist_semibold.ttf</string>
+		<string>jetbrains_mono_regular.ttf</string>
+		<string>jetbrains_mono_medium.ttf</string>
+		<string>onest_title.ttf</string>
+		<string>garamond_title.ttf</string>
+		<string>crimson_title.ttf</string>
+		<string>fraunces_title.ttf</string>
+		<string>atkinson_body.ttf</string>
+		<string>public_body.ttf</string>
+	</array>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>bluetooth-central</string>
+		<string>location</string>
+	</array>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Waylink links to your bike's Bluetooth display to show turn arrows, missed calls and the time.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Waylink uses your location to record rides, save where you parked and find petrol pumps and hospitals nearby.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Waylink keeps recording your ride while the phone is in your pocket.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Take a photo of your bike, your papers or where you parked.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pick a photo of your bike or your papers.</string>
+	<key>NSMotionUsageDescription</key>
+	<string>Crash detection feels for a hard fall while you ride.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>UIViewControllerBasedStatusBarAppearance</key>
+	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>comgooglemaps</string>
+		<string>waze</string>
+		<string>whatsapp</string>
+	</array>
+</dict>
+</plist>
