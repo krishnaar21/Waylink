@@ -61,16 +61,26 @@ jobs:
           shoot today-cool paper 0 today
           shoot today-night obsidian 1 today
           ls shots
-      - name: Small previews in the log
+      - name: Contact sheet in the log
         if: success()
         run: |
-          # A 390 px JPEG of each shot as base64, one line each, so a reviewer without artifact access can see them.
-          mkdir -p small
-          for f in shots/*.png; do
-            n=$(basename "$f" .png)
-            sips -s format jpeg -s formatOptions 55 --resampleWidth 390 "$f" --out "small/$n.jpg" >/dev/null
-            echo "SHOT $n $(base64 -i "small/$n.jpg" | tr -d '\n')"
-          done
+          # One small JPEG of the light screens, as base64 on the last log line, for reviewers without artifact access.
+          python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(f for f in glob.glob("shots/*-light.png"))
+          w, cols = 240, 4
+          ims = [Image.open(f).convert("RGB") for f in files]
+          h = int(ims[0].height * w / ims[0].width)
+          rows = (len(ims) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * w, rows * h), "white")
+          for i, im in enumerate(ims):
+              sheet.paste(im.resize((w, h)), ((i % cols) * w, (i // cols) * h))
+          b = io.BytesIO(); sheet.save(b, "JPEG", quality=45)
+          print("ORDER " + " ".join(f.split("/")[-1] for f in files))
+          print("SHEET " + base64.b64encode(b.getvalue()).decode())
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
