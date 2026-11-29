@@ -229,7 +229,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
             // Reading another maps app's turns is Android-only; an iPhone build leaves the row out. Opens the same picker as Route.
             if (app.waylink.core.Platform.caps.readNavApps) {
                 Hairline(66.dp)
-                ListRow("Live turns from", "Turn arrows from your maps app", icon = app.waylink.ui.route.navIcon(app.waylink.core.NavSource.of(st.navSource)), onClick = { act.sheet("nav-source") })
+                ListRow("Live turns from", app.waylink.core.NavSource.of(st.navSource).name, icon = app.waylink.ui.route.navIcon(app.waylink.core.NavSource.of(st.navSource)), onClick = { act.sheet("nav-source") })
             }
         }
         }
