@@ -197,10 +197,6 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             if (picked || q.isEmpty()) Btn("Navigate in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "nav")
             else if (app.waylink.core.GeoLink.isLink(q)) Btn("Open link in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "map")
             else Btn("Search in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "map")
-            Spacer(Modifier.height(16.dp))
-            Hairline()
-            Spacer(Modifier.height(14.dp))
-            FollowsMaps(src, openSheet)
         }
 
         SectionGap()
@@ -553,35 +549,6 @@ fun routeSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
 }
 
 /** The three steps behind "How this works" on the Route tab. */
-/**
- * Says plainly that starting navigation in the maps app is all it takes: Waylink picks the turns up by itself. Shows
- * whether it can (notification access), with the fix one tap away, and a way to open the maps app directly.
- */
-@Composable
-private fun FollowsMaps(src: app.waylink.core.NavSource, openSheet: (String) -> Unit) {
-    val c = W.c
-    val ctx = LocalContext.current
-    if (!app.waylink.core.Platform.caps.readNavApps) return
-    val tick = rememberResumeTick()
-    val allowed = remember(tick) { app.waylink.data.NavFeed.allowed(ctx) }
-    Row(verticalAlignment = Alignment.Top) {
-        Box(Modifier.padding(top = 6.dp).size(8.dp).clip(CircleShape).background(if (allowed) c.sage else c.amber))
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Txt(if (allowed) "Already in ${src.name}? Just start navigation." else "Waylink can’t read ${src.name} yet", T.rowTitle.copy(fontSize = 14.sp), c.ink)
-            Spacer(Modifier.height(2.dp))
-            Txt(
-                if (allowed) "Waylink picks up the turns by itself, here or from ${src.name}. Keep riding with ${src.name} open."
-                else "Allow notification access so the turns from ${src.name} reach your bike.",
-                T.row.copy(fontSize = 13.sp, lineHeight = 19.sp), c.ink3,
-            )
-        }
-    }
-    Spacer(Modifier.height(12.dp))
-    if (allowed) Btn("Open ${src.name}", { if (!app.waylink.data.NavApps.open(ctx, src)) openSheet("nav-source") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "map", small = true)
-    else Btn("Allow notification access", { openSheet("navaccess") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "bell", small = true)
-}
-
 @Composable
 fun HowToSteps(srcName: String) {
     val c = W.c

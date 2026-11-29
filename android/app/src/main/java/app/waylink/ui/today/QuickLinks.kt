@@ -51,11 +51,10 @@ object QuickLinks {
     // Most used first: fuel and service every week, parking and pumps most rides, then the planning
     // tiles, the paperwork, and the safety pair kept together at the end.
     // SOS lives in the header (always one tap away) and Hospitals inside the SOS sheet, so neither needs a tile.
-    // Rides came in from the old Shortcuts row.
+    // Rides (a tab), Saved places (on Route) and Rider (in Settings) were dropped: each is already one tap away.
     val ORDER = listOf(
         "log-fuel", "service", "parking", "pumps",
-        "rides", "weather", "places", "speed",
-        "papers", "visit", "profile",
+        "weather", "speed", "papers", "visit",
     )
 
     data class Link(val key: String, val icon: String, val title: String, val sub: String, val go: String, val dot: Boolean? = null) {
