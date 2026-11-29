@@ -300,8 +300,8 @@ private struct LogBody: View {
 
 private struct ProtocolBody: View {
     @Environment(\.w) private var c
+    private typealias P = ClusterProtocol
     var body: some View {
-        typealias P = ClusterProtocol
         let chars: [(String, String)] = [
             ("Service", P.Uuid.SERVICE),
             ("Turn-by-turn · \(P.TBT) B", P.Uuid.TBT),
