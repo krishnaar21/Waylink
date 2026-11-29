@@ -140,7 +140,7 @@ private struct PlaceBody: View {
                 .padding(.horizontal, 14).padding(.vertical, 12)
                 .card(16)
             } else {
-                Btn(busy ? "Finding you…" else "Use my current location", kind: .line, icon: "pin", fill: true) {
+                Btn(busy ? "Finding you…" : "Use my current location", kind: .line, icon: "pin", fill: true) {
                     guard !busy else { return }
                     nav.needLocation {
                         busy = true

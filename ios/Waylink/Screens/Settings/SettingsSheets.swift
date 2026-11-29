@@ -497,7 +497,7 @@ private struct ComputersBody: View {
                 }
                 Gap(12)
             }
-            Btn(m.linking ? "Linking…" else "Link a computer", icon: "camera", fill: true) { if !m.linking { scanning = true } }
+            Btn(m.linking ? "Linking…" : "Link a computer", icon: "camera", fill: true) { if !m.linking { scanning = true } }
             Hint("Locked end to end: the relay in between passes sealed data and can’t read it. Medical ID, emergency contacts, documents, call alerts, places and parking stay on this phone.")
         }
         .fullScreenCover(isPresented: $scanning) {
