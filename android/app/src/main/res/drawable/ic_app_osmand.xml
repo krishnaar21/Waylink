@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Waylink glyph suggesting osmand, drawn in the Hugeicons stroke style. Not the brand's logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="26" android:viewportHeight="26">
+  <group android:translateX="1" android:translateY="1">
+    <path android:pathData="M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0zM12 6.8l4 10l-4-2.3l-4 2.3z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+  </group>
+</vector>

@@ -187,7 +187,7 @@ private fun SourceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
             if (i > 0) Hairline(66.dp)
             val have = src.packages.isEmpty() || remember(tick, src.key) { NavApps.installed(ctx, src) }
             ListRow(
-                src.name, if (have) src.note else "Not on this phone", icon = if (src.readsNotifications) "map" else "route",
+                src.name, if (have) src.note else "Not on this phone", icon = navIcon(src),
                 chevron = false, onClick = { vm.setNavSource(src.key) }, compact = true,
                 trailing = { if (src.key == cur.key) Ic("check", size = 20.dp, tint = c.accent) },
             )
@@ -609,7 +609,7 @@ private fun PlaceOpenBody(s: AppState, p: Place, vm: AppViewModel, nav: SheetNav
     Spacer(Modifier.height(18.dp))
     Btn(if (exact || app.waylink.core.GeoLink.isLink(p.address)) "Navigate in ${src.name}" else "Search in ${src.name}", {
         if (NavApps.go(ctx, src, p.address.ifBlank { p.name }, p.lat, p.lng)) nav.close() else vm.toast("No app can open maps.")
-    }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = if (exact) "nav" else "map")
+    }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = if (exact) "nav" else navIcon(src))
     Spacer(Modifier.height(8.dp))
     Btn("Edit place", { nav.open("place:${p.id}") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "edit")
     if (Platform.caps.readNavApps) Hint("Waylink follows ${src.name}’s turns and sends them to your bike.")
@@ -664,7 +664,7 @@ private fun NearbyBody(kind: app.waylink.data.Nearby.Kind, s: AppState, live: Li
     }
     Spacer(Modifier.height(16.dp))
     // When the list can't help, the maps app's own search is the main way on.
-    Btn("Search in ${src.name}", { if (!NavApps.search(ctx, src, kind.search)) vm.toast("No app can open maps.") }, Modifier.fillMaxWidth(), kind = if (failed) BtnKind.INK else BtnKind.LINE, icon = "map")
+    Btn("Search in ${src.name}", { if (!NavApps.search(ctx, src, kind.search)) vm.toast("No app can open maps.") }, Modifier.fillMaxWidth(), kind = if (failed) BtnKind.INK else BtnKind.LINE, icon = navIcon(src))
     Hint("From OpenStreetMap, so a few may be missing. Tap one to navigate there${if (kind == app.waylink.data.Nearby.Kind.HOSPITAL) ". In an emergency, call 112 first" else ""}.")
 }
 
@@ -707,3 +707,6 @@ fun AttentionChip(s: AppState, live: Live, open: (String) -> Unit) {
         if (a.key.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Ic("chev", size = 13.dp, tint = c.ink3) }
     }
 }
+
+/** The glyph for a maps app: drawn in the app's own icon style, suggesting the app without using its logo. */
+internal fun navIcon(src: NavSource): String = if (src.readsNotifications) "app-${src.key}" else "route"

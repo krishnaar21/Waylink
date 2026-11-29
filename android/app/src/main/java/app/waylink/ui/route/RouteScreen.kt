@@ -195,8 +195,8 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             Spacer(Modifier.height(12.dp))
             // A picked place navigates straight there; typed words open the maps app's search so the rider picks the right one.
             if (picked || q.isEmpty()) Btn("Navigate in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "nav")
-            else if (app.waylink.core.GeoLink.isLink(q)) Btn("Open link in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "map")
-            else Btn("Search in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "map")
+            else if (app.waylink.core.GeoLink.isLink(q)) Btn("Open link in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = app.waylink.ui.route.navIcon(src))
+            else Btn("Search in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = app.waylink.ui.route.navIcon(src))
         }
 
         SectionGap()

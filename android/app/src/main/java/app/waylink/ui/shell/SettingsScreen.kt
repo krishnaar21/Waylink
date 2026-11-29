@@ -229,7 +229,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
             // Reading another maps app's turns is Android-only; an iPhone build leaves the row out. Opens the same picker as Route.
             if (app.waylink.core.Platform.caps.readNavApps) {
                 Hairline(66.dp)
-                ListRow("Live turns from", "Google Maps, Waze, OsmAnd or Organic Maps", icon = "nav", end = app.waylink.core.NavSource.of(st.navSource).name, onClick = { act.sheet("nav-source") })
+                ListRow("Live turns from", "Turn arrows from your maps app", icon = app.waylink.ui.route.navIcon(app.waylink.core.NavSource.of(st.navSource)), onClick = { act.sheet("nav-source") })
             }
         }
         }
@@ -390,7 +390,7 @@ private fun ProfileCard(s: AppState, onOpen: () -> Unit) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Txt(shortName(p.name).ifEmpty { "Add your name" }, T.cardTitle.copy(lineHeight = 24.15.sp), c.ink, maxLines = 1)
-                Txt(if (rows.isNotEmpty()) "Rider profile" else "Licence, blood group, emergency contact", T.row, c.ink3, maxLines = if (rows.isNotEmpty()) 1 else 2)
+                Txt(if (rows.isNotEmpty()) "Rider profile" else "Licence, blood group, SOS contact", T.row, c.ink3, maxLines = 1)
             }
             Spacer(Modifier.width(12.dp))
             Ic("chev", size = 16.dp, tint = c.ink3)
