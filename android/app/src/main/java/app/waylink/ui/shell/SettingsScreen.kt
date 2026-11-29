@@ -204,11 +204,9 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
         ) {
         SectionHead("Riding", help = { act.help("riding") })
         ListCard {
-            ListRow("Open ride mode by itself", "Above 15 km/h", icon = "speed", trailing = { Switch(st.autoRide, "Open ride mode by itself", { act.toggle("autoRide") }) })
-            Hairline(66.dp)
-            ListRow("Record rides by themselves", "When the bike links", icon = "route", trailing = { Switch(st.autoRecord, "Record rides by themselves", { act.toggle("autoRecord") }) })
-            Hairline(66.dp)
-            ListRow("Keep the screen on", "While in ride mode", icon = "sparkles", trailing = { Switch(st.wakeLock, "Keep the screen on", { act.toggle("wakeLock") }) })
+            // The three ride-mode switches live together in one sheet.
+            val autoOn = listOf(st.autoRide, st.autoRecord, st.wakeLock).count { it }
+            ListRow("Ride mode", "Opens, records, keeps the screen on", icon = "speed", end = if (autoOn == 0) "Off" else "$autoOn of 3 on", onClick = { act.sheet("ride-auto") })
             Hairline(66.dp)
             ListRow("Speed alert", "Buzz when you pass a speed", icon = "alert", end = if (st.speedAlert > 0) "${st.speedAlert} km/h" else "Off", onClick = { act.sheet("speed") })
             Hairline(66.dp)
@@ -517,33 +515,13 @@ private fun LookCard(s: AppState, act: SettingsActions) {
             }
         }
         Hairline()
-        var open by rememberSaveable { mutableStateOf(false) }
-        val turn by animateFloatAsState(if (open) -90f else 90f, androidx.compose.animation.core.tween(200), label = "tc")
+        // Sound, icons, fonts and chart styles open in one sheet, so this card stays short.
         Row(
-            Modifier.fillMaxWidth().rowPress(label = "Sound, icons & fonts") { open = !open; act.click(open) }.padding(horizontal = 18.dp, vertical = 14.dp),
+            Modifier.fillMaxWidth().rowPress(label = "Sound, icons & fonts") { act.sheet("look-more") }.padding(horizontal = 18.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Txt("Sound, icons & fonts", T.body.copy(fontSize = 15.sp, lineHeight = 22.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink, Modifier.weight(1f), maxLines = 1)
-            Ic("chev", Modifier.rotate(turn), size = 16.dp, tint = c.ink3)
-        }
-        AnimatedVisibility(open) {
-            val st = s.settings
-            Column {
-                Hairline()
-                ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { act.toggle("sounds") }) })
-                Hairline(66.dp)
-                val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
-                val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
-                ListRow("Icons", icon = "sparkles", end = "$appIcon · $look", onClick = { act.sheet("pick-brand") })
-                Hairline(66.dp)
-                val title = app.waylink.ui.theme.Fonts.TITLE_NAMES[st.font] ?: "System"
-                val body = app.waylink.ui.theme.Fonts.BODIES.firstOrNull { it.first == st.bodyFont }?.second ?: "System"
-                ListRow("Fonts", icon = "font", end = "$title · $body", onClick = { act.sheet("pick-font") })
-                Hairline(66.dp)
-                ListRow("Ride chart", icon = "trips", end = RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], onClick = { act.sheet("pick-ridechart") })
-                Hairline(66.dp)
-                ListRow("Progress style", icon = "progress", end = app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", onClick = { act.sheet("pick-progress") })
-            }
+            Ic("chev", size = 15.dp, tint = c.ink3)
         }
     }
 }
