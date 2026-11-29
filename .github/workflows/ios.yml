@@ -61,6 +61,16 @@ jobs:
           shoot today-cool paper 0 today
           shoot today-night obsidian 1 today
           ls shots
+      - name: Small previews in the log
+        if: success()
+        run: |
+          # A 390 px JPEG of each shot as base64, one line each, so a reviewer without artifact access can see them.
+          mkdir -p small
+          for f in shots/*.png; do
+            n=$(basename "$f" .png)
+            sips -s format jpeg -s formatOptions 55 --resampleWidth 390 "$f" --out "small/$n.jpg" >/dev/null
+            echo "SHOT $n $(base64 -i "small/$n.jpg" | tr -d '\n')"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
