@@ -112,6 +112,7 @@ final class AppModel: ObservableObject {
         computers = ComputerStore.load()
         if preview != nil { realState = s; return }
         billing.start()
+        calls.onChange = { [weak self] ch in self?.phoneCall(ch) }
         Location.shared.onFix = { [weak self] l in
             self?.onFix(l.coordinate.latitude, l.coordinate.longitude, l.speed >= 0 ? l.speed : nil, l.horizontalAccuracy, Int(l.timestamp.timeIntervalSince1970 * 1000))
         }
@@ -547,6 +548,26 @@ final class AppModel: ObservableObject {
             guard let self, !Task.isCancelled, let c = self.live.call, c.ringing else { return }
             self.live.call = nil; self.beat = 0
             if !test { self.commit { var x = $0; x.alerts = self.logAlert(x.alerts, "missed", c.name); x.alerts.missed.append(NamedEvent(name: c.name, ts: nowMs())); return x } }
+        }
+    }
+
+    private let calls = CallWatch()
+
+    /// A real call on the phone: shown on the bike as "Phone call" (iOS keeps the caller's name private).
+    private func phoneCall(_ ch: CallWatch.Change) {
+        guard s.settings.alerts.calls, s.vehicle.display else { return }
+        switch ch {
+        case .ringing:
+            ring("Phone call")
+            commit { var x = $0; x.alerts = self.logAlert(x.alerts, "call", "Phone call"); return x }
+        case .answered:
+            if live.call?.ringing == true { answerCall() }
+        case .ended(let missed):
+            let was = live.call
+            ringTask?.cancel(); live.call = nil; beat = 0
+            if missed, was != nil {
+                commit { var x = $0; x.alerts = self.logAlert(x.alerts, "missed", "Phone call"); x.alerts.missed.append(NamedEvent(name: "Phone call", ts: nowMs())); return x }
+            }
         }
     }
 
