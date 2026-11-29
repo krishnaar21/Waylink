@@ -72,6 +72,7 @@ import app.waylink.core.modelName
 import app.waylink.core.vehicleTitle
 import app.waylink.data.AppViewModel
 import app.waylink.data.Live
+import app.waylink.data.StickerMaker
 import app.waylink.ui.components.BikeArt
 import app.waylink.ui.components.Btn
 import app.waylink.ui.components.BtnKind
@@ -309,9 +310,19 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     var odo by rememberSaveable(key) { mutableStateOf(v?.odo?.let { if (it % 1 == 0.0) it.toLong().toString() else it.toString() } ?: "") }
     var colour by rememberSaveable(key) { mutableStateOf(v?.colour ?: Catalog.COLOURS[s.vehicles.size % Catalog.COLOURS.size].first) }
     var picking by remember { mutableStateOf(false) }
-    var photo by rememberSaveable(key) { mutableStateOf(v?.photo) }
+    // The photo as picked, the sticker cut from it, and which one shows. Old photos without a sticker start as photos.
+    var src by rememberSaveable(key) { mutableStateOf(v?.photoSrc ?: v?.photo) }
+    var cut by rememberSaveable(key) { mutableStateOf(v?.photo?.takeIf { StickerMaker.isSticker(it) }) }
+    var useCut by rememberSaveable(key) { mutableStateOf(cut != null) }
+    var cutting by remember { mutableStateOf(false) }
+    val photo = if (useCut && cut != null) cut else src
     var display by rememberSaveable(key) { mutableStateOf(v?.display ?: (Catalog.model(v?.model ?: "ns200").connect != null)) }
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) vm.importVehiclePhoto(uri) { photo = it } }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            cutting = true
+            vm.importVehiclePhoto(uri) { s0, k -> if (s0 != null) { src = s0; cut = k; useCut = k != null }; cutting = false }
+        }
+    }
     Spacer(Modifier.height(16.dp))
     // The bike in the picture wears the picked colour as soon as a swatch is tapped.
     BikeArt(Modifier.fillMaxWidth().height(150.dp), 20.dp, colour, photo)
@@ -357,7 +368,25 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
             Btn(if (photo != null) "Replace" else "Add photo", {
                 pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }, kind = BtnKind.LINE, small = true, icon = "camera")
-            if (photo != null) Btn("Remove", { photo = null }, kind = BtnKind.GHOST, small = true)
+            if (photo != null) Btn("Remove", { src = null; cut = null; useCut = false }, kind = BtnKind.GHOST, small = true)
+        }
+        // On the phone, once, at pick time: the bike cut out with a white border, like a sticker. Off shows the photo.
+        val s0 = src
+        if (s0 != null || cutting) {
+            Spacer(Modifier.height(8.dp))
+            app.waylink.ui.components.ListCard(flat = true) {
+                app.waylink.ui.components.ListRow("Sticker", if (cutting) "Cutting out your bike…" else "Your bike cut out, with a white border",
+                    icon = "sparkles", chevron = false, compact = true, trailing = {
+                        app.waylink.ui.components.Switch(useCut && cut != null, "Sticker", {
+                            when {
+                                cutting || s0 == null -> {}
+                                useCut && cut != null -> useCut = false
+                                cut != null -> useCut = true
+                                else -> { cutting = true; vm.makeVehicleSticker(s0) { k -> cut = k; useCut = k != null; cutting = false } }
+                            }
+                        }, enabled = !cutting)
+                    })
+            }
         }
     }
     // Older bikes have a plain display with no Bluetooth; then Waylink hides what it can't send to the bike.
@@ -376,7 +405,7 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     }, T.rowSub.copy(fontSize = 12.sp, lineHeight = 16.sp), c.ink3, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
     Spacer(Modifier.height(24.dp))
     Btn(if (id == null) "Add to garage" else "Save", {
-        val err = vm.saveVehicle(id, model, nick, plate, parseNum(odo), colour, photo, display)
+        val err = vm.saveVehicle(id, model, nick, plate, parseNum(odo), colour, photo, display, photoSrc = src)
         if (err != null) vm.toast(err) else nav.close()
     }, Modifier.fillMaxWidth())
     if (id != null && s.vehicles.size > 1) {

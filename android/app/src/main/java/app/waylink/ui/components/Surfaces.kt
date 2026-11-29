@@ -178,14 +178,17 @@ fun Sheet(
     }
 }
 
-/** The one Waylink bike picture, or the rider's own photo later. Sits on --bg with a soft ground shadow. */
+/** The one Waylink bike picture, or the rider's own photo or sticker. Sits on --bg with a soft ground shadow. */
 @Composable
 fun BikeArt(modifier: Modifier, radius: androidx.compose.ui.unit.Dp, colour: String? = null, photo: String? = null) {
     val c = W.c
     // A rider's own photo wins over the drawing (web vehicleArt).
     val pic = rememberPhoto(photo)
     if (pic != null) {
-        Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(c.bg), contentScale = ContentScale.Crop)
+        // A sticker shows whole, border and shadow included; a plain photo fills the frame.
+        if (app.waylink.data.StickerMaker.isSticker(photo))
+            Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(c.bg).padding(4.dp), contentScale = ContentScale.Fit)
+        else Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(c.bg), contentScale = ContentScale.Crop)
         return
     }
     // The bike's body (tank and tail) takes the vehicle's colour: a shading layer tinted by it, then the highlights.

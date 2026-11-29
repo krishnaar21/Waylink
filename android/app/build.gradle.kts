@@ -58,6 +58,7 @@ dependencies {
     implementation(libs.play.billing)
     implementation(libs.play.ads)
     implementation(libs.play.code.scanner)
+    implementation(libs.play.subject.segmentation)
     implementation(libs.ump)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
