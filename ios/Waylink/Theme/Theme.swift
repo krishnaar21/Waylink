@@ -162,3 +162,14 @@ enum Motion {
     static func ease(_ ms: Double) -> Animation { .timingCurve(0.25, 0.1, 0.25, 1, duration: ms / 1000) }
     static func tween(_ ms: Double) -> Animation { .timingCurve(0.4, 0, 0.2, 1, duration: ms / 1000) }
 }
+
+extension Color {
+    /// Mixes two colours in sRGB, [t] of the way from [a] to [b].
+    static func lerp(_ a: Color, _ b: Color, _ t: Double) -> Color {
+        var ar: CGFloat = 0, ag: CGFloat = 0, ab: CGFloat = 0, aa: CGFloat = 0, br: CGFloat = 0, bg: CGFloat = 0, bb: CGFloat = 0, ba: CGFloat = 0
+        UIColor(a).getRed(&ar, green: &ag, blue: &ab, alpha: &aa)
+        UIColor(b).getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+        let k = CGFloat(t)
+        return Color(.sRGB, red: Double(ar + (br - ar) * k), green: Double(ag + (bg - ag) * k), blue: Double(ab + (bb - ab) * k), opacity: Double(aa + (ba - aa) * k))
+    }
+}

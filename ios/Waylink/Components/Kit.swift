@@ -496,3 +496,10 @@ func numText(_ n: Double?) -> String {
     if n == n.rounded(.down) && abs(n) < 1e15 { return String(Int64(n)) }
     return String(n)
 }
+
+/// A text binding that passes every edit through [f] (digits only, a length cap).
+func filtered(_ b: Binding<String>, _ f: @escaping (String) -> String) -> Binding<String> {
+    Binding(get: { b.wrappedValue }, set: { b.wrappedValue = f($0) })
+}
+func digitsOnly(_ n: Int) -> (String) -> String { { String($0.filter(\.isNumber).prefix(n)) } }
+func decimalOnly(_ n: Int) -> (String) -> String { { String($0.filter { $0.isNumber || $0 == "." }.prefix(n)) } }

@@ -17,8 +17,6 @@ struct RouteScreen: View { var body: some View { Placeholder(title: "Route") } }
 struct RidesScreen: View { var body: some View { Placeholder(title: "Rides") } }
 struct AlertsScreen: View { var body: some View { Placeholder(title: "Alerts") } }
 struct SettingsScreen: View { var body: some View { Placeholder(title: "Settings") } }
-struct LogbookScreen: View { var body: some View { Placeholder(title: "Logbook") } }
-struct FuelScreen: View { var body: some View { Placeholder(title: "Fuel") } }
 struct ProfileScreen: View { var body: some View { Placeholder(title: "Profile") } }
 
 struct Onboarding: View {
@@ -34,12 +32,6 @@ struct Onboarding: View {
     }
 }
 
-struct SearchPage: View {
-    let onClose: () -> Void
-    let onPick: (String) -> Void
-    @Environment(\.w) private var c
-    var body: some View { ZStack { c.bg.ignoresSafeArea(); Btn("Close", action: onClose) } }
-}
 
 struct GarageList: View {
     let onPick: (String) -> Void
@@ -49,7 +41,6 @@ struct GarageList: View {
 
 struct BrimPicture: View { var body: some View { EmptyView() } }
 
-@MainActor func logbookSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func fuelSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func rideSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }
 @MainActor func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? { nil }

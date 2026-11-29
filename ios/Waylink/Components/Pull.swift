@@ -79,14 +79,14 @@ private struct Wheel: View {
             let k = size.width / 100
             ctx.scaleBy(x: k, y: k)
             ctx.translateBy(x: 50, y: 50); ctx.rotate(by: .degrees(roll)); ctx.translateBy(x: -50, y: -50)
-            ctx.stroke(Path(ellipseIn: CGRect(x: 12, y: 12, width: 76, height: 76)), with: .color(ink.opacity(0.22 * draw)), lineWidth: 12)
+            ctx.stroke(Path(ellipseIn: CGRect(x: 12, y: 12, width: 76, height: 76)), with: .color(ink.opacity(0.22 * Double(draw))), lineWidth: 12)
             var a = Path()
-            a.addArc(center: CGPoint(x: 50, y: 50), radius: 44.5, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * draw), clockwise: false)
+            a.addArc(center: CGPoint(x: 50, y: 50), radius: 44.5, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * Double(draw)), clockwise: false)
             ctx.stroke(a, with: .color(ink), lineWidth: 4.5)
             ctx.stroke(Path(ellipseIn: CGRect(x: 18.5, y: 18.5, width: 63, height: 63)), with: .color(rim), lineWidth: 3.5)
             for t in TREAD {
                 var l = Path(); l.move(to: CGPoint(x: t[0], y: t[1])); l.addLine(to: CGPoint(x: t[2], y: t[3]))
-                ctx.stroke(l, with: .color(ink.opacity(draw)), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
+                ctx.stroke(l, with: .color(ink.opacity(Double(draw))), style: StrokeStyle(lineWidth: 3.6, lineCap: .round))
             }
         }
     }
