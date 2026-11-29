@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Waylink glyph suggesting gmaps, drawn in the Hugeicons stroke style. Not the brand's logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="26" android:viewportHeight="26">
+  <group android:translateX="1" android:translateY="1">
+    <path android:pathData="M12 21.5s-6.5-5.9-6.5-11.3a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11.3-6.5 11.3zM14.3 10.2a2.3 2.3 0 1 1-4.6 0a2.3 2.3 0 0 1 4.6 0zM10.4 11.8L6.9 15.3"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+  </group>
+</vector>

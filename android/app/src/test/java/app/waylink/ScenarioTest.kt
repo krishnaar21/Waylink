@@ -276,6 +276,12 @@ class ScenarioTest {
         assertEquals("only one Home", 1, ps.count { it.kind == "home" })
         vm.deletePlace(ps.first().id)
         assertEquals(1, vm.state.value.places.size)
+        // Other takes the rider's own kind; Home and Work drop it.
+        assertNull(vm.savePlace(null, "Raju's", "pin", "MG Road", null, null, "  Cafe  "))
+        assertEquals("Cafe", vm.state.value.places.first { it.name == "Raju's" }.label)
+        assertNull(vm.savePlace(null, "Office", "work", "Hebbal", null, null, "Cafe"))
+        assertEquals("", vm.state.value.places.first { it.name == "Office" }.label)
+        vm.state.value.places.filter { it.name == "Raju's" || it.name == "Office" }.forEach { vm.deletePlace(it.id) }
 
         // Place suggestions: named places first, then the area; a street address reads as one; bad coordinates go.
         val hits = app.waylink.data.PlaceSearch.parsePhoton("""{"features":[

@@ -981,15 +981,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     }
 
     // ---------- Saved places ----------
-    fun savePlace(id: String?, name: String, kind: String, address: String, lat: Double?, lng: Double?): String? {
+    fun savePlace(id: String?, name: String, kind: String, address: String, lat: Double?, lng: Double?, label: String = ""): String? {
         val n = name.trim().take(30)
         if (n.isEmpty()) return "Give it a name."
         if (address.isBlank() && (lat == null || lng == null)) return "Add an address, or pin where you are."
         val k = if (kind in listOf("home", "work", "pin")) kind else "pin"
         commit { s ->
             // Only one Home and one Work: saving a new one moves the label.
-            val others = s.places.map { if (k != "pin" && it.kind == k && it.id != id) it.copy(kind = "pin") else it }
-            val p = app.waylink.core.Place(id = id ?: app.waylink.core.uid(), name = n, kind = k, lat = lat?.let(::r6), lng = lng?.let(::r6), address = address.trim().take(600), added = others.firstOrNull { it.id == id }?.added ?: System.currentTimeMillis())
+            val others = s.places.map { if (k != "pin" && it.kind == k && it.id != id) it.copy(kind = "pin", label = "") else it }
+            val p = app.waylink.core.Place(id = id ?: app.waylink.core.uid(), name = n, kind = k, label = if (k == "pin") label.trim().take(20) else "", lat = lat?.let(::r6), lng = lng?.let(::r6), address = address.trim().take(600), added = others.firstOrNull { it.id == id }?.added ?: System.currentTimeMillis())
             s.copy(places = if (others.any { it.id == p.id }) others.map { if (it.id == p.id) p else it } else others + p)
         }
         toast(if (id == null) "Place saved." else "Saved.")

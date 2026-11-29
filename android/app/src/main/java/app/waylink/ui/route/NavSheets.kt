@@ -187,7 +187,7 @@ private fun SourceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
             if (i > 0) Hairline(66.dp)
             val have = src.packages.isEmpty() || remember(tick, src.key) { NavApps.installed(ctx, src) }
             ListRow(
-                src.name, if (have) src.note else "Not on this phone", icon = if (src.readsNotifications) "map" else "route",
+                src.name, if (have) src.note else "Not on this phone", icon = navIcon(src),
                 chevron = false, onClick = { vm.setNavSource(src.key) }, compact = true,
                 trailing = { if (src.key == cur.key) Ic("check", size = 20.dp, tint = c.accent) },
             )
@@ -277,6 +277,7 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
     val key = p?.id ?: "new"
     var name by rememberSaveable(key) { mutableStateOf(p?.name ?: "") }
     var kind by rememberSaveable(key) { mutableStateOf(p?.kind ?: "pin") }
+    var label by rememberSaveable(key) { mutableStateOf(p?.label ?: "") }
     var address by rememberSaveable(key) { mutableStateOf(p?.address ?: "") }
     var lat by rememberSaveable(key) { mutableStateOf(p?.lat) }
     var lng by rememberSaveable(key) { mutableStateOf(p?.lng) }
@@ -315,12 +316,19 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
 
     FormField("Name") { Input(name, { name = it }, placeholder = "Chai stop", label = "Name", caps = KeyboardCapitalization.Words, maxLength = 30) }
     FormField("Kind") {
+        // Pills hug their words; Other opens a box for the rider's own kind.
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("home" to "Home", "work" to "Work", "pin" to "Other").forEach { (k, t) ->
                 Chip(t, {
                     kind = k
                     if (name.isBlank() || name == "Home" || name == "Work") name = if (k == "pin") "" else t
-                }, Modifier.weight(1f), on = kind == k)
+                }, on = kind == k)
+            }
+        }
+        androidx.compose.animation.AnimatedVisibility(kind == "pin", enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+            Column {
+                Spacer(Modifier.height(10.dp))
+                Input(label, { label = it }, placeholder = "Cafe, garage, friend’s place", label = "Kind of place", caps = KeyboardCapitalization.Sentences, maxLength = 20)
             }
         }
     }
@@ -373,7 +381,7 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
     Hint(if (pinned) "Navigation goes straight to this spot." else "Pick a suggestion, paste a Google Maps link or coordinates (12.97, 77.59), or use where you are now, so navigation goes straight there. A typed address is searched in your maps app.")
     Spacer(Modifier.height(24.dp))
     Btn("Save", {
-        val err = vm.savePlace(p?.id, name, kind, address, lat, lng)
+        val err = vm.savePlace(p?.id, name, kind, address, lat, lng, label)
         if (err != null) vm.toast(err) else nav.close()
     }, Modifier.fillMaxWidth())
     if (p != null) {
@@ -586,9 +594,9 @@ fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit
 private fun placeIcon(p: Place) = when (p.kind) { "home" -> "home"; "work" -> "flag"; else -> "pin" }
 
 /** The address, or the coordinates when that's all there is. */
-private fun placeLine(p: Place): String = if (app.waylink.core.GeoLink.isLink(p.address)) "Google Maps link" else p.address.ifBlank {
+private fun placeLine(p: Place): String = (if (app.waylink.core.GeoLink.isLink(p.address)) "Google Maps link" else p.address.ifBlank {
     if (p.lat != null && p.lng != null) "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng) else "Pinned spot"
-}
+}).let { line -> if (p.kind == "pin" && p.label.isNotBlank()) "${p.label} · $line" else line }
 
 /** A saved place, tapped: navigate there (the main action), or edit it. */
 @Composable
@@ -609,7 +617,7 @@ private fun PlaceOpenBody(s: AppState, p: Place, vm: AppViewModel, nav: SheetNav
     Spacer(Modifier.height(18.dp))
     Btn(if (exact || app.waylink.core.GeoLink.isLink(p.address)) "Navigate in ${src.name}" else "Search in ${src.name}", {
         if (NavApps.go(ctx, src, p.address.ifBlank { p.name }, p.lat, p.lng)) nav.close() else vm.toast("No app can open maps.")
-    }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = if (exact) "nav" else "map")
+    }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = if (exact) "nav" else navIcon(src))
     Spacer(Modifier.height(8.dp))
     Btn("Edit place", { nav.open("place:${p.id}") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "edit")
     if (Platform.caps.readNavApps) Hint("Waylink follows ${src.name}’s turns and sends them to your bike.")
@@ -664,7 +672,7 @@ private fun NearbyBody(kind: app.waylink.data.Nearby.Kind, s: AppState, live: Li
     }
     Spacer(Modifier.height(16.dp))
     // When the list can't help, the maps app's own search is the main way on.
-    Btn("Search in ${src.name}", { if (!NavApps.search(ctx, src, kind.search)) vm.toast("No app can open maps.") }, Modifier.fillMaxWidth(), kind = if (failed) BtnKind.INK else BtnKind.LINE, icon = "map")
+    Btn("Search in ${src.name}", { if (!NavApps.search(ctx, src, kind.search)) vm.toast("No app can open maps.") }, Modifier.fillMaxWidth(), kind = if (failed) BtnKind.INK else BtnKind.LINE, icon = navIcon(src))
     Hint("From OpenStreetMap, so a few may be missing. Tap one to navigate there${if (kind == app.waylink.data.Nearby.Kind.HOSPITAL) ". In an emergency, call 112 first" else ""}.")
 }
 
@@ -707,3 +715,6 @@ fun AttentionChip(s: AppState, live: Live, open: (String) -> Unit) {
         if (a.key.isNotEmpty()) { Spacer(Modifier.width(6.dp)); Ic("chev", size = 13.dp, tint = c.ink3) }
     }
 }
+
+/** The glyph for a maps app: drawn in the app's own icon style, suggesting the app without using its logo. */
+internal fun navIcon(src: NavSource): String = if (src.readsNotifications) "app-${src.key}" else "route"
