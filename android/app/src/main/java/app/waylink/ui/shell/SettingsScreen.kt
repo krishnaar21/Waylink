@@ -267,9 +267,8 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
             Hairline(66.dp)
             ListRow("Linked computers", "See your garage on a bigger screen", icon = "grid", end = if (computers == 0) "None" else "$computers", onClick = { act.sheet("computers") })
             Hairline(66.dp)
-            ListRow(if (s.sample) "Erase sample data" else "Erase everything", icon = "trash", danger = true, onClick = { act.sheet("erase") })
-            Hairline(66.dp)
-            ListRow("Reset the app", "Like a fresh install", icon = "refresh", danger = true, onClick = { act.sheet("reset") })
+            // One row; the sheet offers the two strengths (data only, or a fresh install).
+            ListRow("Erase & reset", if (s.sample) "Clear the sample data, or start fresh" else "Clear your data, or start fresh", icon = "trash", danger = true, onClick = { act.sheet("wipe") })
         }
 
         SectionGap()

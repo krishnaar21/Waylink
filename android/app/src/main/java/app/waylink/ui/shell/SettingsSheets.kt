@@ -202,6 +202,19 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             Spacer(Modifier.height(16.dp))
             Btn("Restore", { if (text.isBlank()) vm.toast("Paste a backup first.") else if (vm.restore(text)) nav.close() }, Modifier.fillMaxWidth())
         }
+        "wipe" -> SheetSpec("Erase & reset", "Backup") {
+            val c = W.c
+            Spacer(Modifier.height(8.dp))
+            Txt("Both can’t be undone. Export a backup first if you might want anything back.", T.sheetLead, c.ink2)
+            Spacer(Modifier.height(16.dp))
+            ListCard(flat = true) {
+                ListRow(if (s.sample) "Erase sample data" else "Erase my data", "Bikes, rides, fuel, service, alerts and profile. Settings stay.", icon = "trash", danger = true, onClick = { nav.open("erase") })
+                Hairline(66.dp)
+                ListRow("Reset the app", "Everything, like a fresh install", icon = "refresh", danger = true, onClick = { nav.open("reset") })
+            }
+            Spacer(Modifier.height(12.dp))
+            Btn("Backup first", { nav.open("backup") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "down", small = true)
+        }
         "erase" -> SheetSpec(if (s.sample) "Erase sample data?" else "Erase everything?", "Backup") {
             Confirm("Bikes, rides, fuel, service and alerts on this phone will go. Export a backup first if you want to keep them.", "Erase", "Keep my data", { nav.close(); vm.eraseAll() }, nav::close)
         }

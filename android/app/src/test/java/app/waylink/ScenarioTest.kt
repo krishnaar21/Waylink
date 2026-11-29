@@ -469,7 +469,7 @@ class ScenarioTest {
             val s = vm.state.value; val v = s.vehicle
             keys.clear()
             keys += listOf("odo", "trip:A", "trip:B", "svc-edit:new", "rec:new", "fuel:new", "fuelprice", "vehicle:new", "vehicle:${v.id}",
-                "specs", "country", "pick-ridechart", "backup", "erase", "reset", "faq", "report", "about", "models", "support", "avatar",
+                "specs", "country", "pick-ridechart", "backup", "wipe", "erase", "reset", "faq", "report", "about", "models", "support", "avatar",
                 "prof:about", "prof:licence", "prof:medical", "weather", "pick-brand", "pick-font", "pick-progress", "log", "protocol",
                 "pair-intro", "auto-ask", "pair", "parking", "glovebox", "doc:rc", "quick", "turn-test", "garage", "sos", "clear:clear-wa",
                 "nav-source", "place:new", "speed", "perms", "nearby:fuel", "nearby:hospital", "help:brim", "route-howto", "cluster:all", "cluster:turn", "cluster:call")
