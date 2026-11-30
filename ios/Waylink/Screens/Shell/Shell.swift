@@ -149,7 +149,8 @@ struct RootView: View {
         // CI screenshots: open the screen or sheet asked for at launch.
         .onReceive(NotificationCenter.default.publisher(for: .waylinkShot)) { n in
             guard let k = n.object as? String else { return }
-            if k.hasPrefix("sheet:") { nav.openSheet(String(k.dropFirst(6))) } else { nav.openKey(k.contains(":") ? k : "tab:" + k) }
+            if k == "sheet:svc" { if let it = m.s.vehicle.service.last { nav.openSheet("svc:\(it.id)") } }
+            else if k.hasPrefix("sheet:") { nav.openSheet(String(k.dropFirst(6))) } else { nav.openKey(k.contains(":") ? k : "tab:" + k) }
         }
         .onChange(of: phase) { _, p in m.onForeground(p == .active) }
     }
