@@ -1,0 +1,657 @@
+import SwiftUI
+import UIKit
+import WaylinkCore
+
+enum Tab: String, CaseIterable, Identifiable {
+    case today, route, trips, alerts, settings
+    var id: String { rawValue }
+    var label: String { ["today": "Today", "route": "Route", "trips": "Rides", "alerts": "Alerts", "settings": "Settings"][rawValue]! }
+    var icon: String { rawValue }
+    var index: Int { Tab.allCases.firstIndex(of: self)! }
+}
+
+/// Room the tab bar takes at the bottom of every page.
+let TABBAR_H: CGFloat = 80
+
+let PAGES: Set<String> = ["logbook", "fuel", "profile"]
+
+/// A sheet: its headline, a small eyebrow, and what it shows.
+struct SheetSpec {
+    let title: String
+    let eyebrow: String?
+    let content: AnyView
+    init<V: View>(_ title: String, _ eyebrow: String? = nil, @ViewBuilder content: () -> V) {
+        self.title = title; self.eyebrow = eyebrow; self.content = AnyView(VStack(alignment: .leading, spacing: 0) { content() })
+    }
+}
+
+/// Where the app is: tab, pushed page, open sheets (newest last) and search. The Android AppRoot's remembered state.
+@MainActor
+final class Shell: ObservableObject {
+    @Published var tab: Tab = .today
+    @Published var page: String? = nil
+    @Published private(set) var stack: [String] = []
+    @Published var searching = false
+    /// The last screen change was a push onto an inner page (slides in from the side) rather than a tab change.
+    @Published private(set) var pushed = false
+    weak var m: AppModel?
+
+    // SheetNav
+    func open(_ key: String) { withAnimation(Motion.spring(400)) { stack.append(key) } }
+    func back() { withAnimation(Motion.spring(400)) { _ = stack.popLast() } }
+    func close() { withAnimation(Motion.easeIn(300)) { stack = [] } }
+    func openSheet(_ key: String) { withAnimation(Motion.spring(500)) { stack = [key] } }
+    func help(_ key: String) { openSheet("help:\(key)") }
+
+    func goPage(_ key: String?) {
+        let push = key != nil && page == nil
+        pushed = push
+        withAnimation(push ? Motion.spring(450) : Motion.ease(200)) { page = key }
+    }
+    func goTab(_ t: Tab) {
+        pushed = false
+        withAnimation(Motion.ease(200)) { page = nil; tab = t }
+    }
+    /// From an extra sheet: close the sheets and show an inner page.
+    func showPage(_ key: String) { stack = []; goPage(key) }
+
+    /// Recording and parking ask for location the first time; the simulated bike needs none.
+    func needLocation(_ then: @escaping () -> Void) {
+        let loc = Location.shared
+        if m?.live.simulated == true || loc.allowed { then(); return }
+        if loc.undetermined {
+            loc.ask { [weak self] in
+                if loc.allowed { then() } else { self?.m?.toast("Location is off. Allow it in iOS Settings, or use the simulated bike.") }
+            }
+        } else {
+            m?.toast("Location is off. Allow it in iOS Settings, or use the simulated bike.")
+        }
+    }
+
+    func beginRec() { needLocation { [weak self] in self?.m?.startRecording() } }
+
+    /// Quick Actions and search targets: "tab:<key>", "page:<key>", "record", "ride", "weather", "search", else a sheet key.
+    func openKey(_ key: String) {
+        guard let m else { return }
+        if key.hasPrefix("tab:") { if let t = Tab(rawValue: String(key.dropFirst(4))) { goTab(t) } }
+        else if key.hasPrefix("page:") { goPage(String(key.dropFirst(5))) }
+        else if key == "record" { beginRec() }
+        else if key == "ride" { m.openRideMode(true) }
+        else if key == "weather" { openWeather() }
+        else if key == "search" { withAnimation(Motion.spring(260)) { searching = true } }
+        else if key == "fuel-go" { needLocation { m.goNearestPump() } }
+        else if key.hasPrefix("layout:") { m.setTileLayout(String(key.dropFirst(7))) }
+        else { openSheet(key) }
+    }
+
+    func openWeather() {
+        guard let m else { return }
+        if case .ready = m.live.weather {} else { m.refreshWeather() }
+        openSheet("weather")
+    }
+}
+
+/// What every sheet builder gets: the state, the live readings, the model for actions and the shell for moving around.
+struct SheetCtx {
+    let s: AppState
+    let live: Live
+    let m: AppModel
+    let nav: Shell
+    var f: Fmt { Fmt(s.country.locale) }
+}
+
+/// The app's root: onboarding or the main screens, with the developer previews, loading screen, splash and toasts over them.
+struct RootView: View {
+    @EnvironmentObject var m: AppModel
+    @StateObject private var nav = Shell()
+    @Environment(\.w) private var c
+    @Environment(\.scenePhase) private var phase
+
+    var body: some View {
+        let s = m.s, live = m.live
+        ZStack {
+            c.bg.ignoresSafeArea()
+            Grain().ignoresSafeArea()
+            Group {
+                if !s.onboarded {
+                    Onboarding(s: s, preview: false).transition(.opacity)
+                } else {
+                    MainView().environmentObject(nav).transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.26), value: s.onboarded)
+            // Developer: onboarding as a preview over the app. Nothing it asks is saved.
+            if live.onbTest && s.onboarded {
+                ZStack { c.bg.ignoresSafeArea(); Grain().ignoresSafeArea(); Onboarding(s: freshState(), preview: true) }
+                    .transition(.opacity.animation(.easeInOut(duration: 0.26)))
+            }
+            if let text = live.loading {
+                LoadingScreen(text: text).transition(.opacity.animation(.easeInOut(duration: 0.25)))
+                    .task(id: text) { try? await Task.sleep(nanoseconds: 3_200_000_000); m.hideLoading() }
+            }
+            // The splash: 2 s at launch, 6 s (or a tap) from Developer; fades out over .35 s.
+            if live.splash > 0 {
+                Splash(replay: live.splash) { m.hideSplash() }
+                    .transition(.asymmetric(insertion: .identity, removal: .opacity.animation(.easeOut(duration: 0.35))))
+                    .task(id: live.splash) { try? await Task.sleep(nanoseconds: live.splash == 1 ? 2_050_000_000 : 6_000_000_000); m.hideSplash() }
+                    .zIndex(5)
+            }
+            ToastHost(toast: live.toast) { m.clearToast() }.zIndex(6)
+        }
+        .onAppear { nav.m = m }
+        // Free riders and Friends: Google's consent check, then AdMob. Never during CI screenshots.
+        .task(id: s.onboarded && !s.settings.adFree) {
+            if s.onboarded && !s.settings.adFree && Launch.shot == nil { AdMobHost.shared.consentAndStart() }
+            if s.settings.adFree { AdMobHost.shared.clear() }
+        }
+        // CI screenshots: open the screen or sheet asked for at launch.
+        .onReceive(NotificationCenter.default.publisher(for: .waylinkShot)) { n in
+            guard let k = n.object as? String else { return }
+            if k == "sheet:svc" { if let it = m.s.vehicle.service.last { nav.openSheet("svc:\(it.id)") } }
+            else if k.hasPrefix("sheet:") { nav.openSheet(String(k.dropFirst(6))) } else { nav.openKey(k.contains(":") ? k : "tab:" + k) }
+        }
+        .onChange(of: phase) { _, p in m.onForeground(p == .active) }
+    }
+}
+
+private struct MainView: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+    @State private var wasSlow = true
+    @State private var tapTab: Tab? = nil
+    /// The home indicator's room, read by SwiftUI itself. Asking UIKit for the window's insets while SwiftUI draws
+    /// froze every redraw after launch (taps landed, the screen never changed).
+    @State private var safeBottom: CGFloat = 0
+    /// Phones with a home indicator: the tab bar and + sit 20 pt into its room, as on Android's gesture bar.
+    private var tabDrop: CGFloat { safeBottom > 0 ? 20 : 0 }
+
+    var body: some View {
+        let s = m.s, live = m.live
+        let key = nav.page ?? nav.tab.rawValue
+        let shownTab: Tab = nav.page == "logbook" || nav.page == "fuel" ? .today : nav.page == "profile" ? .settings : nav.tab
+        ZStack {
+            PullToRefresh(enabled: nav.stack.isEmpty && !live.rideMode, onRefresh: { if nav.page == nil { m.pullRefresh(tab: nav.tab.rawValue) } }) {
+                ZStack {
+                    screen(key).id(key).transition(nav.pushed ? .pushIn : .fadeIn)
+                }
+            }
+            VStack { Spacer(); TabBar(current: tapTab ?? shownTab, onSwipe: { dir in
+                if let t = Tab.allCases.getOrNull(shownTab.index + dir) { m.uiSwipe(dir); select(t) }
+            }) { t in
+                if t != shownTab { select(t) } else if nav.page != nil { nav.goPage(nil) }
+            } }
+            // Laid out inside the safe area (so it stays tappable), then nudged down into the home indicator's room.
+            // The keyboard covers it rather than lifting it up the page.
+            .offset(y: tabDrop)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
+            livePill
+            fab
+            if nav.searching && !live.rideMode {
+                SearchPage(onClose: { withAnimation(.easeOut(duration: 0.14)) { nav.searching = false } }) { k in
+                    nav.searching = false; nav.openKey(k)
+                }
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 24)).animation(Motion.spring(260)), removal: .opacity.animation(.easeOut(duration: 0.14))))
+                .zIndex(2)
+            }
+            SheetHost().zIndex(3)
+            if live.rideMode {
+                RideMode(s: s, live: live, onSettings: { m.gotoRiding(); nav.goTab(.settings) }) { m.openRideMode(false) }
+                    .transition(.opacity.animation(.easeInOut(duration: 0.2))).zIndex(4)
+            }
+            if let call = live.call {
+                CallOverlay(call: call, onAnswer: m.answerCall, onDecline: m.declineCall, onEnd: m.endCall)
+                    .transition(.opacity.animation(.easeInOut(duration: 0.2))).zIndex(4)
+            }
+            // The crash countdown sits over everything, calls included.
+            if let since = live.crash { CrashOverlay(s: s, since: since, test: live.crashTest, ok: m.crashOk, callNow: m.callForHelp).zIndex(5) }
+        }
+        // Swipe in from the left edge to go back: a sheet first, then search, then an inner page (Android's back).
+        .background(
+            GeometryReader { g in
+                Color.clear
+                    .onAppear { safeBottom = g.safeAreaInsets.bottom }
+                    .onChange(of: g.safeAreaInsets.bottom) { _, b in safeBottom = b }
+            }
+            .ignoresSafeArea(.keyboard)
+        )
+        .edgeBack((nav.page != nil || !nav.stack.isEmpty || nav.searching) && !live.rideMode && live.call == nil && live.crash == nil) {
+            if !nav.stack.isEmpty { nav.stack.count > 1 ? nav.back() : nav.close() }
+            else if nav.searching { withAnimation(.easeOut(duration: 0.14)) { nav.searching = false } }
+            else if nav.page != nil { nav.goPage(nil) }
+        }
+        // Ride mode opens by itself when you pass 15 km/h, if that's switched on.
+        .onChange(of: live.speed) { _, v in
+            let fast = v > 15
+            if fast && wasSlow && s.settings.autoRide && !live.rideMode { m.openRideMode(true) }
+            wasSlow = !fast
+        }
+        // After the first link, ask once whether rides should start by themselves (web auto-ask).
+        .task(id: live.link) {
+            guard live.link == .connected, !s.settings.autoAsked, m.takeAutoAsk() else { return }
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if nav.stack.isEmpty { nav.openSheet("auto-ask") }
+        }
+        // Once a day, with no bike linked or paired, Today offers to pair (web pair-intro nudge).
+        .task(id: nav.tab) {
+            guard !Launch.uitest, nav.tab == .today, s.onboarded, live.scenario == nil, s.vehicle.bike.id == nil, live.link == .idle else { return }
+            let d0 = LocalDay.today(); let day = "\(d0.year)-\(d0.month)-\(d0.day)"
+            if UserDefaults.standard.string(forKey: "pair-nudge") == day { return }
+            try? await Task.sleep(nanoseconds: 2_600_000_000)
+            if Task.isCancelled { return }
+            if nav.stack.isEmpty && nav.page == nil { UserDefaults.standard.set(day, forKey: "pair-nudge"); nav.openSheet("pair-intro") }
+        }
+        // A sheet asked for from outside the tabs, e.g. "Pair your bike" at the end of onboarding.
+        .task(id: live.ask) {
+            guard let a = live.ask else { return }
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            nav.openSheet(a); m.clearAsk()
+        }
+        // The screen stays on while a ride records, so GPS keeps flowing.
+        .onChange(of: live.rec != nil || (live.rideMode && s.settings.wakeLock), initial: true) { _, on in UIApplication.shared.isIdleTimerDisabled = on }
+    }
+
+    /// The tapped tab lights up on the very next frame; the screen swaps one frame later.
+    private func select(_ t: Tab) {
+        tapTab = t
+        DispatchQueue.main.async { nav.goTab(t); tapTab = nil }
+    }
+
+    @ViewBuilder private func screen(_ key: String) -> some View {
+        switch key {
+        case "logbook": LogbookScreen()
+        case "fuel": FuelScreen()
+        case "profile": ProfileScreen()
+        case "today": TodayScreen()
+        case "route": RouteScreen()
+        case "trips": RidesScreen()
+        case "settings": SettingsScreen()
+        default: AlertsScreen()
+        }
+    }
+
+    /// .live-pill: while a ride records (or a route runs), a dark pill in the page header shows km and time.
+    @ViewBuilder private var livePill: some View {
+        let live = m.live
+        let on = (live.nav != nil || live.rec != nil) && !live.rideMode && nav.page == nil && nav.stack.isEmpty &&
+            !(live.nav != nil ? nav.tab == .route : nav.tab == .trips || nav.tab == .today)
+        VStack {
+            HStack {
+                Spacer()
+                if on {
+                    LivePill(live: live) { nav.goTab(live.nav != nil ? .route : .trips) }
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.8)).animation(Motion.spring(350)), removal: .opacity.animation(.easeOut(duration: 0.16))))
+                }
+            }
+            // On Today it sits beside the 42 pt SOS button, centred on it; elsewhere it takes the header's top corner.
+            .padding(.top, nav.tab == .today ? 36 : 22).padding(.trailing, nav.tab == .today ? 70 : 20)
+            Spacer()
+        }
+        .animation(Motion.spring(350), value: on)
+    }
+
+    /// Quick actions on Today, like the web's + button: a 57 pt ink disc with a soft ring of the page colour.
+    @ViewBuilder private var fab: some View {
+        let on = nav.page == nil && nav.tab == .today
+        VStack {
+            Spacer()
+            HStack {
+                Spacer()
+                if on {
+                    ZStack {
+                        Circle().fill(c.ink).shadow(color: c.ink.opacity(0.3), radius: 8, y: 3)
+                        Circle().strokeBorder(c.bg.opacity(0.18), lineWidth: 1).padding(2)
+                        Ic("plus", size: 25.5, tint: c.bg)
+                    }
+                    .frame(width: 57, height: 57)
+                    .padding(3).background(Circle().fill(c.bg.opacity(0.5))).padding(1)
+                    .overlay(Circle().strokeBorder(c.inkA(0.07), lineWidth: 1))
+                    .pressable(label: "Quick actions", scale: 0.9) { if nav.page == nil && nav.tab == .today && tapTab == nil { nav.openSheet("quick") } }
+                    .accessibilityIdentifier("fab")
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.6)).animation(Motion.spring(320)),
+                        removal: .opacity.combined(with: .scale(scale: 0.82)).combined(with: .offset(y: 24)).animation(Motion.spring(320))))
+                }
+            }
+            .padding(.trailing, 16).padding(.bottom, TABBAR_H + 22)
+        }
+        .offset(y: tabDrop)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .animation(Motion.spring(320), value: on)
+    }
+}
+
+private struct FadeOffset: ViewModifier {
+    let a: Double, x: CGFloat, y: CGFloat
+    func body(content: Content) -> some View { content.opacity(a).offset(x: x, y: y) }
+}
+
+extension AnyTransition {
+    /// .view.push-in: from 26 % right and 20 % opacity over .45 s spring; the old screen fades out quickly.
+    static var pushIn: AnyTransition {
+        .asymmetric(insertion: .modifier(active: FadeOffset(a: 0.2, x: UIScreen.main.bounds.width * 0.26, y: 0), identity: FadeOffset(a: 1, x: 0, y: 0)).animation(Motion.spring(450)),
+                    removal: .opacity.animation(.linear(duration: Motion.still ? 0 : 0.09)))
+    }
+    /// .view.fade-in: up from a few points and part-visible, so a tab tap reads as instant.
+    static var fadeIn: AnyTransition {
+        .asymmetric(insertion: .modifier(active: FadeOffset(a: 0.25, x: 0, y: 6), identity: FadeOffset(a: 1, x: 0, y: 0)).animation(Motion.ease(200)),
+                    removal: .opacity.animation(.linear(duration: Motion.still ? 0 : 0.06)))
+    }
+}
+
+/// One sheet host. The top of the stack shows; sheets under it keep what was typed into them.
+private struct SheetHost: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let ctx = SheetCtx(s: m.s, live: m.live, m: m, nav: nav)
+        let specs = nav.stack.map { ($0, buildSheet($0, ctx)) }
+        let top = specs.last
+        // Dismissing an explainer stacked on another sheet goes back to that sheet; anything else closes all.
+        let info = top != nil && specs.count > 1 && (top!.0.hasPrefix("help:") || top!.0.hasPrefix("cluster:"))
+        ZStack(alignment: .bottom) {
+            if !specs.isEmpty {
+                c.backdrop.ignoresSafeArea()
+                    .onTapGesture { info ? nav.back() : nav.close() }
+                    .transition(.opacity.animation(.easeOut(duration: 0.3)))
+                    .accessibilityHidden(true)
+                SheetFrame(title: top?.1?.title ?? "", onBack: specs.count > 1 ? { nav.back() } : nil, onClose: { info ? nav.back() : nav.close() }) {
+                    ZStack(alignment: .topLeading) {
+                        ForEach(Array(specs.enumerated()), id: \.element.0) { i, e in
+                            let isTop = i == specs.count - 1
+                            (e.1?.content ?? AnyView(EmptyView()))
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(height: isTop ? nil : 0, alignment: .top).clipped()
+                                .opacity(isTop ? 1 : 0).allowsHitTesting(isTop).accessibilityHidden(!isTop)
+                        }
+                    }
+                }
+                .transition(.move(edge: .bottom))
+            }
+        }
+        .animation(Motion.spring(400), value: nav.stack)
+        .task(id: nav.stack) {
+            // A sheet whose subject is gone (a deleted service item) closes itself.
+            if let t = specs.last, t.1 == nil { nav.back() }
+        }
+    }
+}
+
+/// Every sheet the app can show, by key ("svc:<id>", "help:reminders", "garage").
+@MainActor
+func buildSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
+    if let v = logbookSheet(key, x) { return v }
+    if let v = fuelSheet(key, x) { return v }
+    if let v = rideSheet(key, x) { return v }
+    if let v = settingsSheet(key, x) { return v }
+    if let v = devSheet(key, x) { return v }
+    if let v = linkSheet(key, x) { return v }
+    if let v = extraSheet(key, x) { return v }
+    if let v = routeSheet(key, x) { return v }
+    if let v = navSheet(key, x) { return v }
+    let arg = key.substringAfter(":", "")
+    let s = x.s, nav = x.nav, m = x.m
+    switch key.substringBefore(":") {
+    case "garage":
+        return SheetSpec("Your bikes", "Garage") {
+            GarageList(onPick: { m.switchVehicle($0); nav.close() }, onAdd: { nav.open("vehicle:new") })
+        }
+    case "sos":
+        return SheetSpec("SOS", "Emergency · \(s.country.name)") { SosSheet(s: s, nearby: { nav.open("nearby:hospital") }) { nav.close(); nav.showPage("profile") } }
+    case "clear":
+        let wa = arg == "clear-wa"
+        let n = wa ? s.alerts.wa.count : s.alerts.missed.count
+        return SheetSpec(wa ? "Clear WhatsApp alerts?" : "Clear missed calls?", "Alerts") {
+            Gap(12)
+            Lead("\(plural(n, wa ? "chat" : "call", wa ? "chats" : "calls")) will be removed here and the count on your bike goes to zero. Your phone keeps its own history.")
+            Gap(24)
+            Btn("Clear", kind: .danger, fill: true) { if wa { m.clearWa() } else { m.clearMissed() }; nav.close() }
+            Gap(8)
+            Btn("Keep them", kind: .line, fill: true) { nav.close() }
+        }
+    case "help":
+        guard let h = HELP[arg] else { return nil }
+        return SheetSpec(h.title, h.eyebrow) { HelpBody(key: arg, h: h) { nav.close() } }
+    default:
+        return nil
+    }
+}
+
+private struct HelpBody: View {
+    let key: String
+    let h: Help
+    let done: () -> Void
+    @Environment(\.w) private var c
+    var body: some View {
+        if key == "brim" { Gap(12); BrimPicture() }
+        ForEach(Array(h.paras.enumerated()), id: \.offset) { i, p in
+            Gap(i == 0 ? 12 : 10)
+            Txt(p, i == 0 ? T.sheetLead : T.sheetLead.with(size: 15), i == 0 ? c.ink2 : c.ink3)
+        }
+        Gap(24)
+        Btn("Got it", fill: true, action: done)
+    }
+}
+
+/// .tabbar: near-opaque page colour, hairline, a soft fade above it, padding 12 22 10, tabs up to 76 wide.
+private struct TabBar: View {
+    let current: Tab
+    var onSwipe: (Int) -> Void = { _ in }
+    let onTab: (Tab) -> Void
+    @EnvironmentObject var m: AppModel
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let v = m.s.vehicle, live = m.live
+        let needs = needsYou(v) > 0 || fuelStats(v).onReserve
+        let alerts = m.s.alerts.missed.count + m.s.alerts.wa.count > 0 || needs
+        VStack(spacing: 0) {
+            LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.85)], startPoint: .top, endPoint: .bottom).frame(height: 36).allowsHitTesting(false)
+            VStack(spacing: 0) {
+                c.inkA(0.09).frame(height: 0.5)
+                HStack(spacing: 4) {
+                    ForEach(Tab.allCases) { t in
+                        let pip: Color? = {
+                            switch t {
+                            case .today: return needs ? c.red : nil
+                            case .route: return live.nav != nil ? c.sageInk : nil
+                            case .trips: return live.rec != nil ? c.accent : nil
+                            case .alerts: return alerts ? c.red : nil
+                            case .settings: return nil
+                            }
+                        }()
+                        TabItem(t: t, on: t == current, pip: pip) { onTab(t) }.frame(maxWidth: 76)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 10)
+                .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
+            }
+            .background(c.bg.opacity(0.985).ignoresSafeArea(edges: .bottom))
+        }
+    }
+}
+
+private struct TabItem: View {
+    let t: Tab
+    let on: Bool
+    let pip: Color?
+    let action: () -> Void
+    @Environment(\.w) private var c
+
+    var body: some View {
+        Button(action: action) {
+            ZStack(alignment: .top) {
+                // .tab::before: 22 × 3 bar at the bar's top edge, fading in and widening from 30 %
+                UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3).fill(c.ink).frame(width: 22, height: 3)
+                    .opacity(on ? 1 : 0).scaleEffect(x: on ? 1 : 0.3, y: 1).offset(y: -12)
+                    .animation(Motion.spring(300), value: on)
+                VStack(spacing: 4) {
+                    TabIcon(icon: t.icon, tint: on ? c.ink : c.ink4)
+                        .overlay(alignment: .topLeading) {
+                            if let pip {
+                                Circle().fill(pip).frame(width: 7, height: 7).padding(2).background(Circle().fill(c.bg))
+                                    .offset(x: 22.5, y: 1)
+                            }
+                        }
+                    Txt(t.label, T.tab.with(weight: on ? 700 : 500), on ? c.ink : c.ink4, maxLines: 1)
+                }
+                .padding(.vertical, 4)
+                .animation(.easeInOut(duration: 0.2), value: on)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TabPress())
+        .accessibilityLabel(t.label)
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("tab-\(t.rawValue)")
+    }
+}
+
+/// .tab:active svg { scale(.88) } over .25 s spring.
+private struct TabPress: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.environment(\.tabPressed, configuration.isPressed)
+    }
+}
+
+private struct TabPressedKey: EnvironmentKey { static let defaultValue = false }
+private extension EnvironmentValues {
+    var tabPressed: Bool { get { self[TabPressedKey.self] } set { self[TabPressedKey.self] = newValue } }
+}
+
+private struct TabIcon: View {
+    let icon: String
+    let tint: Color
+    @Environment(\.tabPressed) private var pressed
+    var body: some View {
+        Ic(icon, size: 29, tint: tint).scaleEffect(pressed ? 0.88 : 1).animation(Motion.spring(250), value: pressed)
+    }
+}
+
+/// Toasts: an ink pill 96 above the bottom; longer messages stay up longer (55 ms a character, 2.6 to 7 s).
+private struct ToastHost: View {
+    let toast: Toast?
+    let clear: () -> Void
+    @Environment(\.w) private var c
+
+    var body: some View {
+        VStack {
+            Spacer()
+            if let t = toast {
+                Txt(t.text, T.row.with(size: 15, lineHeight: 21.75), c.bg)
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(c.ink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
+                    .id(t.id)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)).combined(with: .offset(y: 14)).animation(Motion.spring(400)),
+                                            removal: .opacity.animation(.easeOut(duration: 0.25))))
+                    .task(id: t.id) {
+                        let ms = min(max(t.text.count * 55, 2600), 7000)
+                        try? await Task.sleep(nanoseconds: UInt64(ms) * 1_000_000)
+                        if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { clear() } }
+                    }
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .onAppear { UIAccessibility.post(notification: .announcement, argument: t.text) }
+            }
+        }
+        .padding(.horizontal, 20).padding(.bottom, 96)
+        .allowsHitTesting(false)
+        .animation(Motion.spring(400), value: toast)
+    }
+}
+
+/// .live-pill: 32 tall, ink, the turn or a blinking dot, then distance or km and time.
+private struct LivePill: View {
+    let live: Live
+    let action: () -> Void
+    @Environment(\.w) private var c
+    @State private var dim = false
+
+    var body: some View {
+        let f = Fmt()
+        TimelineView(.periodic(from: .now, by: 1)) { tl in
+            HStack(spacing: 8) {
+                if live.rec != nil {
+                    Circle().fill(c.accent).frame(width: 8, height: 8).opacity(Motion.still ? 1 : (dim ? 0.25 : 1))
+                }
+                if let n = live.nav { TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, sw: 11).frame(width: 18, height: 22).padding(.horizontal, 1) }
+                let text: String = {
+                    if let n = live.nav { let (v, u) = distText(n.stepMeters, f); return "\(v) \(u)" }
+                    if let r = live.rec { return "\(f.num(r.km, 1)) km · \(clock(tl.date.timeIntervalSince1970 - Double(r.start) / 1000))" }
+                    return ""
+                }()
+                Txt(text, T.rowSub.with(size: 13.5, weight: 600), c.bg, maxLines: 1).monospacedDigit()
+            }
+            .padding(.leading, 9).padding(.trailing, 12).frame(height: 32)
+            .background(c.ink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: .black.opacity(0.45), radius: 8, y: 3)
+        }
+        .pressable(label: live.nav != nil ? "Back to the route" : "Back to the ride", action: action)
+        .onAppear { if !Motion.still { withAnimation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true)) { dim = true } } }
+    }
+}
+
+/// web sheet 'sos': numbers to tap (big on the right), the emergency contact, nearest hospitals, then the blood-group card.
+private struct SosSheet: View {
+    let s: AppState
+    let nearby: () -> Void
+    let profile: () -> Void
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let co = s.country, p = s.profile
+        Gap(8)
+        Txt("Tap to call. If it doesn’t dial, the number is right there.", T.sheetLead, c.ink2)
+        Gap(16)
+        ListCard(flat: true) {
+            tel(co.amb, "Ambulance", "Medical emergency", "ambulance"); Hairline(start: 66)
+            tel(co.sos, "Emergency", "All services", "siren"); Hairline(start: 66)
+            tel(co.police, "Police", "Police help", "shield"); Hairline(start: 66)
+            tel(co.rsa, "Highway help", "Roadside assistance", "wrench"); Hairline(start: 66)
+            // A contact's number is long: it goes under the name, with a call button at the end.
+            if !p.icePhone.isEmpty {
+                ListRow(p.iceName.ifEmpty("Emergency contact"), desc: p.icePhone + " · your emergency contact", icon: "heart", chevron: false, onClick: { NavApps.dial(p.icePhone) }) {
+                    Circle().fill(c.ink).frame(width: 36, height: 36).overlay(Ic("phone", size: 17, tint: c.bg)).padding(.leading, 10)
+                }
+            } else {
+                ListRow("Add an emergency contact", desc: "Someone to call first", icon: "heart", onClick: profile)
+            }
+            Hairline(start: 66)
+            ListRow("Nearest hospitals", desc: "Nearest first, tap to go", icon: "hospital", onClick: nearby)
+        }
+        Gap(12)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Txt("Blood group \(p.blood.ifEmpty("—"))", T.rowSub.with(size: 13, weight: 600), c.red)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(c.tintRed, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Txt(p.medical.ifEmpty("No medical notes yet. Tap to add."), T.rowSub.with(size: 14, lineHeight: 20), c.ink3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Ic("chev", size: 16, tint: c.ink4)
+        }
+        .padding(18)
+        .background(c.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .rowPress(label: "Medical ID", action: profile)
+    }
+
+    private func tel(_ n: String, _ t: String, _ d: String, _ ic: String) -> some View {
+        ListRow(t, desc: d, icon: ic, chevron: false, onClick: { NavApps.dial(n) }) {
+            Txt(n, T.big(24), c.ink, maxLines: 1).padding(.leading, 10)
+        }
+    }
+}
+
+/// A sheet's opening paragraph: sheet lead type in the second ink.
+struct Lead: View {
+    let text: String
+    var size: CGFloat? = nil
+    var faint = false
+    @Environment(\.w) private var c
+    init(_ text: String, size: CGFloat? = nil, faint: Bool = false) { self.text = text; self.size = size; self.faint = faint }
+    var body: some View { Txt(text, size.map { T.sheetLead.with(size: $0) } ?? T.sheetLead, faint ? c.ink3 : c.ink2) }
+}
