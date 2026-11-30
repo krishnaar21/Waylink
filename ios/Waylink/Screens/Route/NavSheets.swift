@@ -378,6 +378,7 @@ private struct PlaceOpenBody: View {
             .card(16)
             Gap(18)
             Btn("Ride with Waylink", kind: .accent, icon: "nav", fill: true) {
+                if NavApps.alreadyThere(p.lat, p.lng) { m.toast("You’re already at \(p.name)."); return }
                 if let la = p.lat, let ln = p.lng { m.rideWithWaylink(lat: la, lng: ln, name: p.name) }
                 else if let g = GeoLink.parse(p.address) { m.rideWithWaylink(lat: g.0, lng: g.1, name: p.name) }
                 else { m.rideWithWaylink(query: p.address.ifBlank(p.name)) }
@@ -385,6 +386,7 @@ private struct PlaceOpenBody: View {
             }
             Gap(8)
             Btn("Open in \(MapsApp.name), phone only", kind: .line, icon: exact ? "nav" : MapsApp.icon, fill: true) {
+                if NavApps.alreadyThere(p.lat, p.lng) { m.toast("You’re already at \(p.name). Maps apps can’t route a few metres."); return }
                 if NavApps.go(MapsApp.source, p.address.ifBlank(p.name), p.lat, p.lng) { nav.close() } else { m.toast("No app can open maps.") }
             }
             Gap(8)

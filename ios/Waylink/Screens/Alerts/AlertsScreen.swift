@@ -210,6 +210,7 @@ private struct CountRow: View {
     let f: Fmt
     let open: (String, String, String)?
     let onClear: () -> Void
+    @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
     var body: some View {
         ListRow(label, desc: n > 0 ? "\(f.short(Double(n))) on your bike" : "None waiting", icon: icon, chevron: false) {

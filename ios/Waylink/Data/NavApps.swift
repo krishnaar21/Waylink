@@ -31,6 +31,12 @@ enum NavApps {
     }
 
     /// Where to. With [lat]/[lng] navigation starts straight away; with only typed words it opens the maps app's search.
+    /// The phone's last known spot is within ~150 m of [lat, lng]: maps apps can't route there and say so unhelpfully.
+    @MainActor static func alreadyThere(_ lat: Double?, _ lng: Double?) -> Bool {
+        guard let lat, let lng, let l = Location.shared.lastLocation, -l.timestamp.timeIntervalSinceNow < 300 else { return false }
+        return TurnShape.meters((lat, lng), (l.coordinate.latitude, l.coordinate.longitude)) < 150
+    }
+
     static func go(_ src: NavSource, _ query: String, _ lat: Double? = nil, _ lng: Double? = nil, near: (Double, Double)? = nil) -> Bool {
         guard let lat, let lng else { return find(src, query, near: near) }
         let at = "\(lat),\(lng)"

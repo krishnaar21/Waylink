@@ -42,6 +42,7 @@ private struct Planner: View {
     private func openMaps() {
         let d = dest.trimmed
         if d.isEmpty { m.toast("Where to?"); return }
+        if picked && NavApps.alreadyThere(pickLat, pickLng) { m.toast("You’re already there."); return }
         if !NavApps.go(MapsApp.source, d, picked ? pickLat : nil, picked ? pickLng : nil, near: near) { m.toast("No app can open maps.") }
     }
 
@@ -49,6 +50,7 @@ private struct Planner: View {
     private func rideWaylink() {
         let d = dest.trimmed
         if d.isEmpty { m.toast("Where to?"); return }
+        if picked && NavApps.alreadyThere(pickLat, pickLng) { m.toast("You’re already there."); return }
         if picked, let la = pickLat, let ln = pickLng { m.rideWithWaylink(lat: la, lng: ln, name: d); return }
         if GeoLink.isLink(d) {
             if let g = GeoLink.parse(d) { m.rideWithWaylink(lat: g.0, lng: g.1, name: "the pinned place") }
