@@ -265,6 +265,10 @@ private struct EnRoute: View {
                         T.subtitle, c.ink3, maxLines: 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if n.mode == "apple" {
+                    // A demo ride along this route, to see the riding view without moving.
+                    Btn(m.demo ? "Stop" : "Live", kind: m.demo ? .accent : .line, icon: m.demo ? "stop" : "play", small: true) { m.toggleDemo() }
+                }
                 Btn("End", kind: .line, icon: "x", small: true) { m.endNav(); m.toast("Navigation ended.") }
             }
             .padding(.top, 7).padding(.bottom, 24)
@@ -350,7 +354,9 @@ private struct EnRoute: View {
                     .transition(.opacity.combined(with: .offset(y: -6)))
                     Gap(12)
                 }
-                TurnTimeline(steps: r.steps, idx: n.idx, stepMeters: n.stepMeters, f: f, places: m.stepPlaces)
+                TurnTimeline(steps: r.steps, idx: n.idx, stepMeters: n.stepMeters, f: f, places: m.stepPlaces, eta: n.eta)
+                Gap(20)
+                Btn("End ride", kind: .line, icon: "x", fill: true) { m.endNav(); m.toast("Navigation ended.") }
             }
             if n.mode == "rehearse" {
                 SectionGap()
@@ -407,6 +413,7 @@ private struct TurnTimeline: View {
     let stepMeters: Double
     let f: Fmt
     let places: [Int: (town: String, area: String)]
+    let eta: Int
     @Environment(\.w) private var c
     @State private var open: Set<String> = []
 
@@ -455,8 +462,26 @@ private struct TurnTimeline: View {
                 if isOpen {
                     ForEach(Array(g.items.enumerated()), id: \.element.id) { k, e in
                         let (v, u) = distText(away(e.st), f)
+                        let last = e.st.maneuver == "DESTINATION_REACHED"
                         VStack(spacing: 0) {
                             if k > 0 { Hairline(start: 74) }
+                            if last {
+                                // The finish: an accent tile with the flag, the place, and when you'll be there.
+                                HStack(alignment: .center, spacing: 16) {
+                                    TurnArrow(glyph: "destination", faint: 0.25, sw: 11)
+                                        .frame(width: 34, height: 42)
+                                        .frame(width: 58, height: 58)
+                                        .background(c.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Txt(e.st.say, T.rowTitle.with(size: 17), c.ink, maxLines: 2)
+                                        Txt("\(v) \(u) · arrive \(tShort(eta))", T.row, c.accent, maxLines: 1)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .padding(12)
+                                .background(c.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .padding(.top, 8)
+                            } else {
                             HStack(alignment: .center, spacing: 16) {
                                 TurnArrow(glyph: Maneuvers.of(e.st.maneuver).glyph, exit: e.st.exit, faint: 0.25, sw: 11)
                                     .frame(width: 34, height: 42)
@@ -473,6 +498,7 @@ private struct TurnTimeline: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .padding(.vertical, 12)
+                            }
                         }
                         // A passed turn slides up and out; the rest move up smoothly.
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 16)), removal: .opacity.combined(with: .offset(y: -24))))

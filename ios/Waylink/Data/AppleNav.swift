@@ -132,6 +132,20 @@ final class AppleNav {
         return .on(step: i, stepMeters: max(0, steps[i].at - along), totalMeters: left)
     }
 
+    /// How far along the route the rider is, in metres.
+    var progress: Double { along }
+
+    /// The point [m] metres along the route, for the demo ride.
+    func point(at m: Double) -> (Double, Double)? {
+        guard pts.count > 1 else { return pts.first }
+        let d = min(max(0, m), total)
+        var i = 0
+        while i < cum.count - 2 && cum[i + 1] < d { i += 1 }
+        let seg = cum[i + 1] - cum[i]
+        let t = seg > 0 ? (d - cum[i]) / seg : 0
+        return (pts[i].0 + (pts[i + 1].0 - pts[i].0) * t, pts[i].1 + (pts[i + 1].1 - pts[i].1) * t)
+    }
+
     /// Distance from p to the segment a–b in metres, and how far along it (0–1) the closest point is.
     private func project(_ p: (Double, Double), _ a: (Double, Double), _ b: (Double, Double)) -> (Double, Double) {
         let k = cos(a.0 * .pi / 180) * 111_320.0, m = 110_540.0

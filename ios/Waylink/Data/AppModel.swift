@@ -373,7 +373,8 @@ final class AppModel: ObservableObject {
         lastFix = (lat, lng, ts)
         let speed = max(0, Int((kmh ?? 0).rounded()))
         if var r = rec { r.top = max(r.top, speed); rec = r }
-        live.speed = speed; live.rec = rec; live.gpsErr = false
+        if !demo { live.speed = speed }
+        live.rec = rec; live.gpsErr = false
         checkSpeed(speed)
         crashWatcher.speed(kmh ?? 0)
         autoRideCheck(speed)
@@ -812,6 +813,7 @@ final class AppModel: ObservableObject {
     }
 
     func endNav() {
+        stopDemo()
         navTask?.cancel(); navTask = nil; live.nav = nil
         planTask?.cancel(); planTask = nil
         if apple != nil { apple = nil; others = []; routeOptions = []; placesTask?.cancel(); stepPlaces = [:]; ensureGeo() }
@@ -938,7 +940,41 @@ final class AppModel: ObservableObject {
                        street: st.street, say: st.say, exit: st.exit, eta: eta)
     }
 
-    private func appleFix(_ l: CLLocation) {
+    // ---------- Live demo: rides the planned route without moving ----------
+    @Published private(set) var demo = false
+    private var demoTask: Task<Void, Never>?
+
+    /// Plays the route at about 50 km/h, slowing for turns, feeding the same path a real GPS fix takes.
+    func toggleDemo() {
+        if demo { stopDemo(); return }
+        guard let n = apple else { return }
+        demo = true
+        openRideMode(true)
+        toast("Live demo: riding the route for you. Tap Stop on En route to end it.")
+        var at = n.progress
+        demoTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                guard let self, self.demo, let cur = self.apple, let nv = self.live.nav, nv.mode == "apple" else { return }
+                // Slower into a turn, quicker on the open road.
+                let kmh: Double = nv.stepMeters < 120 ? 22 : nv.stepMeters < 400 ? 38 : 52
+                at += kmh / 3.6 * 0.5
+                guard let p = cur.point(at: at) else { return }
+                self.live.speed = Int(kmh.rounded())
+                self.appleFix(CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.0, longitude: p.1), altitude: 0,
+                                         horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Date()), demo: true)
+            }
+        }
+    }
+
+    func stopDemo() {
+        demoTask?.cancel(); demoTask = nil
+        if demo { demo = false; live.speed = 0 }
+    }
+
+    private func appleFix(_ l: CLLocation, demo fromDemo: Bool = false) {
+        // While the demo runs, the real GPS stays out of it.
+        if demo && !fromDemo { return }
         guard let n = apple, live.nav?.mode == "apple", l.horizontalAccuracy >= 0, l.horizontalAccuracy < 200 else { return }
         switch n.update((l.coordinate.latitude, l.coordinate.longitude), accuracy: l.horizontalAccuracy) {
         case let .on(step, m, total): showApple(step: step, stepMeters: m, total: total)
@@ -953,7 +989,7 @@ final class AppModel: ObservableObject {
             replan(n, why: "New route from here.")
         }
         // Every 5 minutes, ask again with today's traffic; switch if another way now saves 3+ minutes.
-        if nowMs() - lastFasterCheck > 300_000, !planning, let cur = live.nav, cur.mode == "apple" {
+        if !demo, nowMs() - lastFasterCheck > 300_000, !planning, let cur = live.nav, cur.mode == "apple" {
             lastFasterCheck = nowMs()
             let leftSec = Double(cur.eta - nowMs()) / 1000
             replan(n, why: nil, ifFasterThan: leftSec)

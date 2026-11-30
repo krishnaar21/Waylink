@@ -126,12 +126,13 @@ struct RideMode: View {
                         }
                         ZStack(alignment: .leading) {
                             Capsule().fill(c.segOff)
-                            Capsule().fill(c.accent).frame(width: max(0, (geo.size.width - 48) * p))
+                            Capsule().fill(c.accent).frame(width: max(0, (geo.size.width - 72) * p))
                         }
                         .frame(height: 3)
-                        .opacity(p > 0 ? 1 : 0.5)
+                        // Only while you hold.
+                        .opacity(p > 0 ? 1 : 0)
                     }
-                    .padding(.horizontal, 24).padding(.bottom, 12)
+                    .padding(.horizontal, 36).padding(.bottom, 12)
                 }
             }
             .contentShape(Rectangle())
