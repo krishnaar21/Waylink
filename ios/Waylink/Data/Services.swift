@@ -238,9 +238,9 @@ final class Location: NSObject, CLLocationManagerDelegate {
         watching = false
     }
 
-    /// One fix; nil after 12 s without one.
-    func one(_ done: @escaping (CLLocation?) -> Void) {
-        if let l = lm.location, -l.timestamp.timeIntervalSinceNow < 600 { done(l); return }
+    /// One fix; nil after 12 s without one. [fresh] asks iOS for a new one rather than taking one up to 10 minutes old.
+    func one(fresh: Bool = false, _ done: @escaping (CLLocation?) -> Void) {
+        if let l = lm.location, -l.timestamp.timeIntervalSinceNow < (fresh ? 5 : 600) { done(l); return }
         once.append(done)
         lm.requestLocation()
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in self?.finishOnce(nil) }

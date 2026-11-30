@@ -171,7 +171,7 @@ private struct MainView: View {
         let key = nav.page ?? nav.tab.rawValue
         let shownTab: Tab = nav.page == "logbook" || nav.page == "fuel" ? .today : nav.page == "profile" ? .settings : nav.tab
         ZStack {
-            PullToRefresh(enabled: nav.stack.isEmpty && !live.rideMode, onRefresh: { if nav.page == nil && nav.tab == .today { m.refreshWeather() } }) {
+            PullToRefresh(enabled: nav.stack.isEmpty && !live.rideMode, onRefresh: { if nav.page == nil { m.pullRefresh(tab: nav.tab.rawValue) } }) {
                 ZStack {
                     screen(key).id(key).transition(nav.pushed ? .pushIn : .fadeIn)
                 }

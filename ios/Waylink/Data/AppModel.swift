@@ -943,6 +943,30 @@ final class AppModel: ObservableObject {
                        street: st.street, say: st.say, exit: st.exit, eta: eta)
     }
 
+    // ---------- Pull to refresh ----------
+    /// Pulled down on a tab: refresh what that tab shows from where the phone is now, never the whole ride.
+    func pullRefresh(tab: String) {
+        switch tab {
+        case "today": refreshWeather(); refreshNav(quiet: true)
+        case "route": refreshNav(quiet: false)
+        default: break
+        }
+    }
+
+    /// A fresh GPS fix through the usual path: the current turn, distances, arrival and the turns ahead catch up.
+    /// The route itself stays; only a fix off the route asks for a new one, as it would anyway.
+    func refreshNav(quiet: Bool) {
+        guard let n = apple, live.nav?.mode == "apple", !demo else { return }
+        Location.shared.one(fresh: true) { [weak self] l in
+            guard let self else { return }
+            guard let l else { if !quiet { self.toast("Couldn’t get your location. Try again in a moment.") }; return }
+            self.slowSince = nil; self.live.navPaused = false
+            self.appleFix(l)
+            if self.stepPlaces.isEmpty { self.namePlaces(n) }
+            if !quiet { self.toast("Updated from where you are.") }
+        }
+    }
+
     // ---------- Live demo: rides the planned route without moving ----------
     @Published private(set) var demo = false
     private var demoTask: Task<Void, Never>?
