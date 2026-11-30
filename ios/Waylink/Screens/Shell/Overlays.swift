@@ -185,18 +185,20 @@ private struct SpeedDial: View {
         func lab(_ t: String, _ x: CGFloat, _ y: CGFloat, _ px: CGFloat, _ w: CGFloat, _ col: Color, _ anchor: Int) -> some View {
             let st = TStyle(face: .body, size: px * k, weight: w, lineHeight: px * k)
             let f = Fonts.uiFont(st, looks: looks)
+            // A zero-size box pinned at (x, y) on the 200-unit dial, with the text hanging off it by its baseline and its
+            // start, middle or end, so long labels never widen the dial (which pushed it right of centre).
+            let h: HorizontalAlignment = anchor == 0 ? .leading : anchor == 1 ? .center : .trailing
             return Text(verbatim: t).font(Font(f)).foregroundStyle(col).fixedSize()
-                .alignmentGuide(.leading) { d in anchor == 0 ? 0 : anchor == 1 ? d.width / 2 : d.width }
-                .alignmentGuide(.top) { d in d[.firstTextBaseline] }
-                .offset(x: x * k, y: y * k)
+                .frame(width: 0, height: 0, alignment: Alignment(horizontal: h, vertical: .firstTextBaseline))
+                .position(x: x * k, y: y * k)
         }
-        return ZStack(alignment: .topLeading) {
-            Color.clear
+        return ZStack {
             lab("km/h", 100, 62, 9, 600, c.ink2, 1)
             lab("0", 44, 146, 11, 700, c.ink, 0)
             lab("\(max)", 156, 146, 11, 700, c.ink, 2)
             lab(sub, 100, 146, 9.5, 500, c.ink3, 1)
         }
+        .frame(width: side, height: side)
     }
 }
 

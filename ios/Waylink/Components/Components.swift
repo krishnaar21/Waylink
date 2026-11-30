@@ -19,12 +19,9 @@ struct Ic: View {
         let l = look ?? looks.icons
         let asset = (l == "duo" ? IconMap.duo[name] : l == "fill" ? IconMap.fill[name] : nil) ?? IconMap.byName[name]
         if let asset {
-            if name.hasPrefix("app-") {
-                Image(asset).resizable().scaledToFit().frame(width: size, height: size).accessibilityHidden(true)
-            } else {
-                Image(asset).renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size)
-                    .foregroundStyle(tint ?? c.ink2).accessibilityHidden(true)
-            }
+            // Every icon, the maps-app marks included, is a one-colour line drawing tinted to the theme.
+            Image(asset).renderingMode(.template).resizable().scaledToFit().frame(width: size, height: size)
+                .foregroundStyle(tint ?? c.ink2).accessibilityHidden(true)
         }
     }
 }

@@ -12,6 +12,14 @@ enum Tab: String, CaseIterable, Identifiable {
 
 /// Room the tab bar takes at the bottom of every page.
 let TABBAR_H: CGFloat = 80
+
+/// The home indicator's height on this phone (0 on phones with a Home button).
+@MainActor var safeBottom: CGFloat {
+    (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom ?? 0
+}
+/// Space under the tab icons: Android pads only its slim gesture bar, so the iPhone's 34 pt home indicator is mostly
+/// shared with the bar's own 10 pt rather than added to it.
+@MainActor var tabBottomPad: CGFloat { max(10, safeBottom - 10) }
 let PAGES: Set<String> = ["logbook", "fuel", "profile"]
 
 /// A sheet: its headline, a small eyebrow, and what it shows.
@@ -178,7 +186,7 @@ private struct MainView: View {
             }) { t in
                 if t != shownTab { select(t) } else if nav.page != nil { nav.goPage(nil) }
             } }
-            // The bar sits above the home indicator (Android pads the nav bar inset); its paper runs to the edge.
+            .ignoresSafeArea(.container, edges: .bottom)
             livePill
             fab
             if nav.searching && !live.rideMode {
@@ -297,8 +305,9 @@ private struct MainView: View {
                         removal: .opacity.combined(with: .scale(scale: 0.82)).combined(with: .offset(y: 24)).animation(Motion.spring(320))))
                 }
             }
-            .padding(.trailing, 16).padding(.bottom, TABBAR_H + 22)
+            .padding(.trailing, 16).padding(.bottom, tabBottomPad - 10 + TABBAR_H + 22)
         }
+        .ignoresSafeArea(.container, edges: .bottom)
         .animation(Motion.spring(320), value: on)
     }
 }
@@ -448,7 +457,7 @@ private struct TabBar: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 10)
+                .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, tabBottomPad)
                 .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
             }
             .background(c.bg.opacity(0.985).ignoresSafeArea(edges: .bottom))
