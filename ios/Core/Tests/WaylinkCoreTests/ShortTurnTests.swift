@@ -23,4 +23,12 @@ final class ShortTurnTests: XCTestCase {
         XCTAssertNil(ShortTurn.attention(maneuver: "TURN_LEFT", exit: 0, name: "", meters: 300))
         XCTAssertEqual(ShortTurn.attention(maneuver: "TURN_LEFT", exit: 0, name: "", meters: 100), .init(lead: "Turn left now", name: ""))
     }
+    func testFlyover() {
+        XCTAssertEqual(ShortTurn.attention(maneuver: "KEEP_RIGHT", exit: 0, name: "Mehdipatnam Flyover", meters: 300, say: "Keep right onto Mehdipatnam Flyover"),
+                       .init(lead: "Take the flyover", name: "Keep right to go up"))
+        XCTAssertEqual(ShortTurn.attention(maneuver: "KEEP_LEFT", exit: 0, name: "NH 44 Service Rd", meters: 300, say: "Keep left onto NH 44 Service Road"),
+                       .init(lead: "Stay below", name: "Keep left for the service road"))
+        XCTAssertEqual(ShortTurn.attention(maneuver: "STRAIGHT", exit: 0, name: "", meters: 200, say: "Continue onto the flyover"),
+                       .init(lead: "Take the flyover", name: "Stay in the lane going up"))
+    }
 }

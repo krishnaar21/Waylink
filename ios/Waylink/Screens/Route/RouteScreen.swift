@@ -299,7 +299,7 @@ private struct EnRoute: View {
                     .padding(.top, 10).padding(.bottom, 24)
                 Hairline()
                 // Close to a turn that needs care, what to do takes the place of the figures.
-                if let att = n.mode == "apple" ? ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters) : nil {
+                if let att = n.mode == "apple" ? ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters, say: n.say) : nil {
                     AttentionRow(a: att, done: n.maneuver == "DESTINATION_REACHED").padding(.top, 18)
                         .transition(.opacity.combined(with: .offset(y: 6)))
                 } else {

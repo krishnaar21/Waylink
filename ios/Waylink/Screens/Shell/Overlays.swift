@@ -432,7 +432,7 @@ private struct NavRide: View {
     /// Engine (when the bike sends it), trip and distance left.
     /// Near a turn that needs care, what to do; otherwise the usual figures.
     @ViewBuilder private var lower: some View {
-        if n.mode == "apple", let a = ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters) {
+        if n.mode == "apple", let a = ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters, say: n.say) {
             AttentionRow(a: a, done: n.maneuver == "DESTINATION_REACHED", big: true).transition(.opacity)
         } else {
             HStack(spacing: 0) { stats }.transition(.opacity)

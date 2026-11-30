@@ -48,9 +48,13 @@ public enum ShortTurn {
     /// What to do right now, for the half of the turn card that usually shows arrival and distance. Only when the
     /// turn is close and needs care: a roundabout, a lane choice, a ramp, a merge, a U-turn, or the finish (from
     /// 400 m), any other turn from 150 m. nil means show the usual figures.
-    public static func attention(maneuver: String, exit: Int, name: String, meters: Double) -> Parts? {
-        let side = maneuver.hasSuffix("LEFT") ? "left" : maneuver.hasSuffix("RIGHT") ? "right" : ""
+    public static func attention(maneuver: String, exit: Int, name: String, meters: Double, say: String = "") -> Parts? {
+        let side = maneuver == "STRAIGHT" ? "" : maneuver.hasSuffix("LEFT") ? "left" : maneuver.hasSuffix("RIGHT") ? "right" : ""
         let on = name.isEmpty ? "" : name
+        // Up the flyover or along the road beneath it: Apple has no flag for this, but its words and the road names
+        // usually say so ("Keep right to take the flyover", "Continue onto Mehdipatnam Flyover", "... Service Road").
+        let lane = ["KEEP_LEFT", "KEEP_RIGHT", "FORK_LEFT", "FORK_RIGHT", "RAMP_LEFT", "RAMP_RIGHT", "STRAIGHT", "MERGE"].contains(maneuver)
+        if lane, meters < 400, let f = flyover(say, side: side) { return f }
         switch maneuver {
         case "ROUNDABOUT_LEFT", "ROUNDABOUT_RIGHT":
             guard meters < 400 else { return nil }
@@ -76,6 +80,19 @@ public enum ShortTurn {
             guard meters < 150, !side.isEmpty else { return nil }
             return Parts(lead: "Turn \(side) now", name: on.isEmpty ? "" : "onto \(on)")
         }
+    }
+
+    /// "Take the flyover" or "Stay below" when the words name a flyover or the service road under one.
+    public static func flyover(_ say: String, side: String) -> Parts? {
+        let t = say.lowercased()
+        let keep = side.isEmpty ? "" : "Keep \(side) "
+        if ["service road", "service rd", "underpass", "below the flyover", "under the flyover"].contains(where: { t.contains($0) }) {
+            return Parts(lead: "Stay below", name: side.isEmpty ? "Use the service road, not the flyover" : "\(keep)for the service road")
+        }
+        if ["flyover", "overpass", "elevated", "skyway", "fly over"].contains(where: { t.contains($0) }) {
+            return Parts(lead: "Take the flyover", name: side.isEmpty ? "Stay in the lane going up" : "\(keep)to go up")
+        }
+        return nil
     }
 
     private static func drop(_ s: String, prefixes: [String]) -> String {
