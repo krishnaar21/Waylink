@@ -269,35 +269,36 @@ private struct EnRoute: View {
             }
             .padding(.top, 7).padding(.bottom, 24)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Circle().fill(linked ? c.sage : c.ink4).frame(width: 7, height: 7)
-                    Txt(linked ? "On the bike" : "Phone only · link the bike to see turns", T.rowSub.with(weight: 500), linked ? c.sageInk : c.ink3, maxLines: 1)
-                }
-                .padding(.bottom, 14)
-                // Row 1: the distance on the left, the arrow on the right. Row 2: the words, full width.
-                HStack(alignment: .center, spacing: 16) {
-                    HStack(alignment: .lastTextBaseline, spacing: 0) {
-                        Txt(dv, T.big(64), c.ink, maxLines: 1).minimumScaleFactor(0.6)
-                        Txt(" \(du)", T.serif.with(size: 24), c.ink2)
+                // The arrow takes the top-right corner; the bike status and the distance stack on the left.
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 8) {
+                            Circle().fill(linked ? c.sage : c.ink4).frame(width: 7, height: 7)
+                            Txt(linked ? "On the bike" : "Phone only · link the bike", T.rowSub.with(weight: 500), linked ? c.sageInk : c.ink3, maxLines: 1)
+                        }
+                        HStack(alignment: .lastTextBaseline, spacing: 0) {
+                            Txt(dv, T.big(76), c.ink, maxLines: 1).minimumScaleFactor(0.6)
+                            Txt(" \(du)", T.serif.with(size: 26), c.ink2)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     TurnArrow(glyph: man.glyph, exit: n.exit)
-                        .frame(width: 76, height: 94)
+                        .frame(width: 84, height: 104)
                         .opacity(blink && dim ? 0.25 : 1)
                 }
-                Txt(n.say.ifEmpty(man.label), T.body.with(size: 20, lineHeight: 26), c.ink, maxLines: 3)
+                Txt(n.say.ifEmpty(man.label), T.body.with(size: 21, lineHeight: 27), c.ink, maxLines: 3)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 10)
-                .padding(.bottom, 18)
+                    .padding(.top, 10).padding(.bottom, 24)
                 Hairline()
                 HStack(spacing: 0) {
                     EnStat(k: "Arrive", v: tShort(n.eta))
                     EnStat(k: "Left", v: "\(tv) \(tu)")
                     if n.mode == "apple" { EnStat(k: "Time", v: mins(Double(n.eta - nowMs()) / 1000)) }
                 }
-                .padding(.top, 14)
+                .padding(.top, 22)
             }
-            .padding(20)
+            .padding(22)
             .card(24)
             .onAppear { if blink { withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { dim = true } } }
             .onChange(of: blink) { _, b in
@@ -398,7 +399,7 @@ private struct EnStat: View {
     }
 }
 
-/// The turns still ahead as a timeline: a rail with a dot per turn, the arrow, what to do and how far from here.
+/// The turns still ahead: each a big arrow tile, how far from here, and what to do, with hairlines between.
 private struct TurnTimeline: View {
     let steps: [AppleNav.Step]
     let idx: Int
@@ -411,30 +412,27 @@ private struct TurnTimeline: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(ahead.enumerated()), id: \.element.offset) { k, e in
                 let (v, u) = distText(max(0, e.element.at - base + stepMeters), f)
-                HStack(alignment: .top, spacing: 14) {
-                    // The rail: a line through every dot, stopping at the last.
-                    ZStack(alignment: .top) {
-                        Rectangle().fill(c.inkA(0.12)).frame(width: 2)
-                            .padding(.top, k == 0 ? 26 : 0).padding(.bottom, k == ahead.count - 1 ? 40 : 0)
-                        Circle().fill(k == 0 ? c.accent : c.ink4).frame(width: 10, height: 10).padding(.top, 22)
-                    }
-                    .frame(width: 12)
+                if k > 0 { Hairline(start: 74) }
+                HStack(alignment: .center, spacing: 16) {
                     TurnArrow(glyph: Maneuvers.of(e.element.maneuver).glyph, exit: e.element.exit, faint: 0.25, sw: 11)
                         .frame(width: 34, height: 42)
-                        .frame(width: 56, height: 56)
-                        .background(c.raised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                        .frame(width: 58, height: 58)
+                        .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     VStack(alignment: .leading, spacing: 3) {
-                        Txt("in \(v) \(u)", T.big(20), c.ink, maxLines: 1).monospacedDigit()
-                        Txt(e.element.say, T.body.with(size: 16.5, lineHeight: 22), c.ink2, maxLines: 2)
+                        HStack(alignment: .lastTextBaseline, spacing: 3) {
+                            Txt(v, T.big(22), c.ink, maxLines: 1).monospacedDigit()
+                            Txt(u, T.rowSub, c.ink3)
+                        }
+                        Txt(e.element.say, T.body.with(size: 16, lineHeight: 22), c.ink2, maxLines: 3)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 2)
                 }
-                .padding(.bottom, 18)
+                .padding(.vertical, 12)
             }
             if ahead.isEmpty { Txt("Nothing after this. You’re nearly there.", T.row, c.ink3) }
         }
-        .padding(.horizontal, 4).padding(.top, 2)
+        .padding(.horizontal, 2)
     }
 }
 

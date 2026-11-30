@@ -334,73 +334,75 @@ private struct NavRide: View {
         let (dv, du) = distText(n.stepMeters, f)
         let man = Maneuvers.of(n.maneuver)
         VStack(spacing: 0) {
-            HStack(alignment: .center) {
-                HStack(spacing: 8) {
-                    RmBars(bars: fs.bars, low: fs.onReserve).padding(.top, -10)
-                    if let r = fs.range { Txt("≈\(f.num(r)) km", T.rowSub.with(size: 13, weight: 600), fs.onReserve ? c.red : c.ink3, maxLines: 1) }
+            // Fuel on the left, arrival on the right, both labelled, a little below the status bar.
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Txt("Fuel", T.rowSub.with(size: 12, lineHeight: 15), c.ink3)
+                    HStack(alignment: .bottom, spacing: 8) {
+                        RmBars(bars: fs.bars, low: fs.onReserve).padding(.top, -10)
+                        if let r = fs.range { Txt("≈\(f.num(r)) km", T.rowSub.with(size: 13, weight: 600), fs.onReserve ? c.red : c.ink2, maxLines: 1) }
+                    }
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 0) {
+                VStack(alignment: .trailing, spacing: 2) {
                     Txt("Arrive", T.rowSub.with(size: 12, lineHeight: 15), c.ink3)
                     Txt(tShort(n.eta), T.big(22), c.ink, maxLines: 1).monospacedDigit()
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 14).padding(.top, 22)
             if navFirst {
-                // Turns first: the arrow top left with the distance and words under it; engine, trip and distance left
-                // stacked on the right; the speed in the card below.
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 96, height: 118)
-                        HStack(alignment: .lastTextBaseline, spacing: 4) {
-                            Txt(dv, T.big(88), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.5)
-                            Txt(du, T.rowSub.with(size: 20), c.ink3)
-                        }
+                // Turns first: arrow, distance and words large down the left, then speed and stats in one card.
+                VStack(alignment: .leading, spacing: 0) {
+                    TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 104, height: 128)
+                    HStack(alignment: .lastTextBaseline, spacing: 6) {
+                        Txt(dv, T.big(108), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.5)
+                        Txt(du, T.rowSub.with(size: 24), c.ink3)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 18) { stats }
+                    .padding(.top, 14)
+                    Txt(n.say.ifEmpty(man.label), T.body.with(size: 24, lineHeight: 31), c.ink, maxLines: 3)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 8)
                 }
-                .padding(.top, 34)
-                Txt(n.say.ifEmpty(man.label), T.body.with(size: 22, lineHeight: 29), c.ink, maxLines: 3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-                Spacer(minLength: 16)
-                HStack(alignment: .lastTextBaseline, spacing: 8) {
-                    Txt(f.num(live.speed), T.big(72), c.ink, maxLines: 1).monospacedDigit()
-                    Txt("km/h", T.rowSub.with(size: 16), c.ink3)
-                    Spacer()
-                    tags
-                }
-                .padding(.horizontal, 22).padding(.vertical, 22)
-                .card(26)
-            } else {
-                // Speed first: the dial a little lower, then the tall turn card.
-                VStack(spacing: 0) {
-                    SpeedDial(speed: Double(live.speed), max: maxKmh(s.model.engine), sub: "\(trip) km", big: f.num(live.speed), screenW: screenW * 0.9)
-                    tags.padding(.top, 12)
-                }
-                .padding(.top, 36)
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 14).padding(.top, 34)
+                Spacer(minLength: 20)
                 VStack(alignment: .leading, spacing: 0) {
-                    // Row 1: the distance, and the arrow on the right. Row 2: the words, full width.
-                    HStack(alignment: .center, spacing: 14) {
-                        HStack(alignment: .lastTextBaseline, spacing: 4) {
-                            Txt(dv, T.big(64), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.6)
-                            Txt(du, T.rowSub.with(size: 17), c.ink3)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 76, height: 94)
+                    HStack(alignment: .lastTextBaseline, spacing: 8) {
+                        Txt(f.num(live.speed), T.big(72), c.ink, maxLines: 1).monospacedDigit()
+                        Txt("km/h", T.rowSub.with(size: 16), c.ink3)
+                        Spacer()
+                        tags
                     }
-                    Txt(n.say.ifEmpty(man.label), T.body.with(size: 20, lineHeight: 26), c.ink, maxLines: 2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 10)
-                    Spacer().frame(height: 28)
-                    c.inkA(0.09).frame(height: 0.5)
-                    Spacer().frame(height: 18)
+                    DashedRule().padding(.vertical, 22)
                     HStack(spacing: 0) { stats }
                 }
-                .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 22)
+                .padding(.horizontal, 22).padding(.vertical, 24)
+                .card(26)
+            } else {
+                // Speed first: the dial sits just above the turn card.
+                Spacer(minLength: 12)
+                SpeedDial(speed: Double(live.speed), max: maxKmh(s.model.engine), sub: "\(trip) km", big: f.num(live.speed), screenW: screenW * 0.9)
+                tags.padding(.top, 10)
+                Spacer().frame(height: 22)
+                VStack(alignment: .leading, spacing: 0) {
+                    // Row 1: the distance, with the arrow up in the top-right corner. Row 2: the words, full width.
+                    HStack(alignment: .top, spacing: 14) {
+                        HStack(alignment: .lastTextBaseline, spacing: 4) {
+                            Txt(dv, T.big(76), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.6)
+                            Txt(du, T.rowSub.with(size: 18), c.ink3)
+                        }
+                        .padding(.top, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 78, height: 96).padding(.top, -6)
+                    }
+                    Txt(n.say.ifEmpty(man.label), T.body.with(size: 21, lineHeight: 27), c.ink, maxLines: 2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                    c.inkA(0.09).frame(height: 0.5).padding(.vertical, 24)
+                    HStack(spacing: 0) { stats }
+                }
+                .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 22)
                 .card(26)
             }
             // Which view: two dots, the swipe's only hint.
@@ -441,7 +443,19 @@ private struct NavRide: View {
                 Txt(u, T.rowSub.with(size: 12), c.ink3)
             }
         }
-        .frame(maxWidth: navFirst ? nil : .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A dashed hairline, for dividing the speed from the stats.
+private struct DashedRule: View {
+    @Environment(\.w) private var c
+    var body: some View {
+        GeometryReader { g in
+            Path { p in p.move(to: CGPoint(x: 0, y: 0.5)); p.addLine(to: CGPoint(x: g.size.width, y: 0.5)) }
+                .stroke(c.inkA(0.18), style: StrokeStyle(lineWidth: 1, dash: [5, 5]))
+        }
+        .frame(height: 1)
     }
 }
 
