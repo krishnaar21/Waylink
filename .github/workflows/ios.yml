@@ -73,7 +73,7 @@ jobs:
           NAME=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
           set -o pipefail
           xcodebuild test -project Waylink.xcodeproj -scheme Waylink -destination "platform=iOS Simulator,name=$NAME" \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || { grep -E "error|failed|XCTAssert|Test Case" test.log | tail -n 60; exit 1; }
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || { sed -n '/UITREE-BEGIN/,/UITREE-END/p' test.log | head -n 150; grep -E "error:|failed|XCTAssert|Test Case" test.log | tail -n 40; exit 1; }
           grep -E "Test Case|Executed" test.log | tail -n 20
       - name: Contact sheet in the log
         if: success()

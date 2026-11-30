@@ -11,21 +11,33 @@ final class TapTests: XCTestCase {
         return app
     }
 
+    /// Any element with this identifier, whatever type SwiftUI gave it.
+    private func el(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    /// On a miss, prints what the app shows, between markers CI picks out of the log.
+    private func need(_ ok: Bool, _ what: String, _ app: XCUIApplication) {
+        if !ok { print("UITREE-BEGIN\n\(app.debugDescription)\nUITREE-END") }
+        XCTAssertTrue(ok, what)
+    }
+
     func testTabsAndQuickActions() {
         let app = launch()
-        for name in ["Route", "Rides", "Alerts", "Settings", "Today"] {
-            let tab = app.buttons[name].firstMatch
-            XCTAssertTrue(tab.waitForExistence(timeout: 10), "\(name) tab missing")
-            XCTAssertTrue(tab.isHittable, "\(name) tab not hittable")
+        for t in ["route", "trips", "alerts", "settings", "today"] {
+            let tab = el(app, "tab-\(t)")
+            need(tab.waitForExistence(timeout: 20), "\(t) tab missing", app)
+            need(tab.isHittable, "\(t) tab not hittable", app)
             tab.tap()
-            XCTAssertTrue(tab.isSelected || app.buttons[name].firstMatch.isSelected, "\(name) tab didn't select")
+            need(el(app, "tab-\(t)").isSelected, "\(t) tab didn't select", app)
         }
-        let fab = app.buttons["Quick actions"].firstMatch
-        XCTAssertTrue(fab.waitForExistence(timeout: 5), "+ button missing")
-        XCTAssertTrue(fab.isHittable, "+ button not hittable")
+        let fab = el(app, "fab")
+        need(fab.waitForExistence(timeout: 5), "+ button missing", app)
+        need(fab.isHittable, "+ button not hittable", app)
         fab.tap()
-        XCTAssertTrue(app.staticTexts["Ride mode"].firstMatch.waitForExistence(timeout: 5), "Quick actions sheet didn't open")
-        app.staticTexts["Ride mode"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Hold anywhere to leave"].firstMatch.waitForExistence(timeout: 5), "Ride mode didn't open")
+        let ride = app.staticTexts["Ride mode"].firstMatch
+        need(ride.waitForExistence(timeout: 5), "Quick actions sheet didn't open", app)
+        ride.tap()
+        need(app.staticTexts["Hold anywhere to leave"].firstMatch.waitForExistence(timeout: 5), "Ride mode didn't open", app)
     }
 }

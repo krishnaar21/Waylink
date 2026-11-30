@@ -300,6 +300,7 @@ private struct MainView: View {
                     .padding(3).background(Circle().fill(c.bg.opacity(0.5))).padding(1)
                     .overlay(Circle().strokeBorder(c.inkA(0.07), lineWidth: 1))
                     .pressable(label: "Quick actions", scale: 0.9) { if nav.page == nil && nav.tab == .today && tapTab == nil { nav.openSheet("quick") } }
+                    .accessibilityIdentifier("fab")
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.6)).animation(Motion.spring(320)),
                         removal: .opacity.combined(with: .scale(scale: 0.82)).combined(with: .offset(y: 24)).animation(Motion.spring(320))))
@@ -498,6 +499,7 @@ private struct TabItem: View {
         .buttonStyle(TabPress())
         .accessibilityLabel(t.label)
         .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("tab-\(t.rawValue)")
     }
 }
 
