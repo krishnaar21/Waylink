@@ -375,7 +375,7 @@ private struct NavRide: View {
                         tags
                     }
                     DashedRule().padding(.vertical, 22)
-                    HStack(spacing: 0) { stats }
+                    lower
                 }
                 .padding(.horizontal, 22).padding(.vertical, 24)
                 .card(26)
@@ -401,7 +401,7 @@ private struct NavRide: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)
                     DashedRule().padding(.vertical, 24)
-                    HStack(spacing: 0) { stats }
+                    lower
                 }
                 .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 22)
                 .card(26)
@@ -430,6 +430,15 @@ private struct NavRide: View {
     }
 
     /// Engine (when the bike sends it), trip and distance left.
+    /// Near a turn that needs care, what to do; otherwise the usual figures.
+    @ViewBuilder private var lower: some View {
+        if n.mode == "apple", let a = ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters) {
+            AttentionRow(a: a, done: n.maneuver == "DESTINATION_REACHED", big: true).transition(.opacity)
+        } else {
+            HStack(spacing: 0) { stats }.transition(.opacity)
+        }
+    }
+
     @ViewBuilder private var stats: some View {
         let (tv, tu) = distText(n.totalMeters, f)
         if let e = live.engine { stat("Engine", "\(e)", "°C") }

@@ -16,4 +16,11 @@ final class ShortTurnTests: XCTestCase {
     func testArrival() {
         XCTAssertEqual(ShortTurn.parts("Arrive at Charminar", maneuver: "DESTINATION_REACHED"), .init(lead: "Arrive at", name: "Charminar"))
     }
+    func testAttention() {
+        XCTAssertEqual(ShortTurn.attention(maneuver: "ROUNDABOUT_RIGHT", exit: 3, name: "Gowrelly Rd", meters: 250), .init(lead: "Take exit 3", name: "for Gowrelly Rd"))
+        XCTAssertNil(ShortTurn.attention(maneuver: "ROUNDABOUT_RIGHT", exit: 3, name: "", meters: 900))
+        XCTAssertEqual(ShortTurn.attention(maneuver: "KEEP_LEFT", exit: 0, name: "NH 65", meters: 300), .init(lead: "Keep left", name: "for NH 65"))
+        XCTAssertNil(ShortTurn.attention(maneuver: "TURN_LEFT", exit: 0, name: "", meters: 300))
+        XCTAssertEqual(ShortTurn.attention(maneuver: "TURN_LEFT", exit: 0, name: "", meters: 100), .init(lead: "Turn left now", name: ""))
+    }
 }

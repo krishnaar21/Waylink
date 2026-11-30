@@ -885,6 +885,8 @@ final class AppModel: ObservableObject {
     }
 
     private func use(_ n: AppleNav, others: [AppleNav]) {
+        // A new ride (not a reroute): start the clock and the odometer for the arrival card.
+        if apple == nil { navStart = nowMs(); navMeters = 0; navSeconds = 0; lastNavFix = nil; arrival = nil }
         apple = n
         self.others = others
         routeOptions = others.enumerated().map { i, o in RouteOption(id: i, via: o.via, km: o.total / 1000, minutes: Int((o.seconds / 60).rounded())) }
@@ -969,7 +971,16 @@ final class AppModel: ObservableObject {
 
     // ---------- Live demo: rides the planned route without moving ----------
     @Published private(set) var demo = false
+    /// How fast the demo plays: 1×, 5× or 20× real time.
+    @Published private(set) var demoRate = 20
+    func cycleDemoRate() { demoRate = demoRate == 1 ? 5 : demoRate == 5 ? 20 : 1; buzz(8) }
     private var demoTask: Task<Void, Never>?
+
+    /// The ride that just finished, for the arrival card on Route.
+    struct Arrival: Equatable { let name: String; let meters: Double; let seconds: Double; let at: Int; let demo: Bool }
+    @Published var arrival: Arrival?
+    private var navStart = 0, navMeters = 0.0, navSeconds = 0.0
+    private var lastNavFix: (Double, Double, Int)?
     private var slowSince: Int?
 
     /// Plays the route at about 50 km/h, slowing for turns, feeding the same path a real GPS fix takes.
@@ -978,7 +989,7 @@ final class AppModel: ObservableObject {
         guard let n = apple else { return }
         demo = true
         openRideMode(true)
-        toast("Live demo: riding the route for you. Tap Stop on En route to end it.")
+        toast("Fake ride: playing the route for you. Tap Stop on En route to end it.")
         var at = n.progress
         var held: Set<Int> = [], holdTicks = 0
         demoTask = Task { [weak self] in
@@ -986,10 +997,11 @@ final class AppModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard let self, self.demo, let cur = self.apple, let nv = self.live.nav, nv.mode == "apple" else { return }
                 // Slower into a turn, quicker on the open road; every other turn, a 10 s stop (a red light) to show the pause.
-                if nv.stepMeters < 50, nv.idx % 2 == 1, !held.contains(nv.idx) { held.insert(nv.idx); holdTicks = 20 }
+                if nv.stepMeters < 50, nv.idx % 3 == 1, !held.contains(nv.idx) { held.insert(nv.idx); holdTicks = 11 }
                 let kmh: Double = holdTicks > 0 ? 0 : nv.stepMeters < 120 ? 22 : nv.stepMeters < 400 ? 38 : 52
                 if holdTicks > 0 { holdTicks -= 1 }
-                at += kmh / 3.6 * 0.5
+                // Faster plays cover more road per tick; the speed shown stays a real riding speed.
+                at += kmh / 3.6 * 0.5 * Double(self.demoRate)
                 guard let p = cur.point(at: at) else { return }
                 self.live.speed = Int(kmh.rounded())
                 self.appleFix(CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.0, longitude: p.1), altitude: 0,
@@ -1018,11 +1030,22 @@ final class AppModel: ObservableObject {
             slowSince = nil
             if live.navPaused { live.navPaused = false; lastReroute = nowMs() }
         }
+        // The odometer and clock for the arrival card (a demo's time counts at its play speed).
+        let here = (l.coordinate.latitude, l.coordinate.longitude), t = nowMs()
+        if let p = lastNavFix {
+            let d = TurnShape.meters((p.0, p.1), here)
+            if d < 2000 { navMeters += d }
+            navSeconds += Double(t - p.2) / 1000 * (fromDemo ? Double(demoRate) : 1)
+        }
+        lastNavFix = (here.0, here.1, t)
         switch n.update((l.coordinate.latitude, l.coordinate.longitude), accuracy: l.horizontalAccuracy) {
         case let .on(step, m, total): showApple(step: step, stepMeters: m, total: total)
         case .arrived:
             buzz(20)
+            let done = Arrival(name: n.name, meters: navMeters, seconds: navSeconds, at: nowMs(), demo: demo)
             endNav()
+            arrival = done
+            openRideMode(false)
             toast("You’ve arrived at \(n.name).")
         case .off:
             // Off the route: a new one from here, at most every 20 s.

@@ -66,6 +66,7 @@ private struct Planner: View {
         let mine = q.count >= 2 && !picked ? Array(s.places.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.address.localizedCaseInsensitiveContains(q) }.prefix(3)) : []
         Page(bottom: TABBAR_H) {
             PageHead("Route", sub: "Turns on your bike")
+            if let a = m.arrival { ArrivedCard(a: a) { withAnimation(Motion.spring(380)) { m.arrival = nil } }; Gap(16) }
             AttentionChip { nav.openKey($0) }
             Gap(6)
             SectionHead("Where to?")
@@ -265,9 +266,10 @@ private struct EnRoute: View {
                         T.subtitle, c.ink3, maxLines: 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if n.mode == "apple" {
-                    // A demo ride along this route, to see the riding view without moving.
-                    Btn(m.demo ? "Stop" : "Live", kind: m.demo ? .accent : .line, icon: m.demo ? "stop" : "play", small: true) { m.toggleDemo() }
+                if n.mode == "apple" && SHOW_FAKE_RIDE {
+                    // A fake ride along this route, to see the riding view without moving. Tap the speed to change it.
+                    if m.demo { Btn("\(m.demoRate)×", kind: .line, small: true) { m.cycleDemoRate() } }
+                    Btn(m.demo ? "Stop" : "Fake", kind: m.demo ? .accent : .line, icon: m.demo ? "stop" : "play", small: true) { m.toggleDemo() }
                 }
                 Btn("End", kind: .line, icon: "x", small: true) { m.endNav(); m.toast("Navigation ended.") }
             }
@@ -296,12 +298,19 @@ private struct EnRoute: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 10).padding(.bottom, 24)
                 Hairline()
-                HStack(spacing: 0) {
-                    EnStat(k: "Arrive", v: tShort(n.eta))
-                    EnStat(k: "Left", v: "\(tv) \(tu)")
-                    if n.mode == "apple" { EnStat(k: "Time", v: mins(Double(n.eta - nowMs()) / 1000)) }
+                // Close to a turn that needs care, what to do takes the place of the figures.
+                if let att = n.mode == "apple" ? ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters) : nil {
+                    AttentionRow(a: att, done: n.maneuver == "DESTINATION_REACHED").padding(.top, 18)
+                        .transition(.opacity.combined(with: .offset(y: 6)))
+                } else {
+                    HStack(spacing: 0) {
+                        EnStat(k: "Arrive", v: tShort(n.eta))
+                        EnStat(k: "Left", v: "\(tv) \(tu)")
+                        if n.mode == "apple" { EnStat(k: "Time", v: mins(Double(n.eta - nowMs()) / 1000)) }
+                    }
+                    .padding(.top, 22)
+                    .transition(.opacity)
                 }
-                .padding(.top, 22)
             }
             .padding(22)
             .card(24)
@@ -467,21 +476,29 @@ private struct TurnTimeline: View {
                         VStack(spacing: 0) {
                             if k > 0 { Hairline(start: 74) }
                             if last {
-                                // The finish: an accent tile with the flag, the place, and when you'll be there.
-                                HStack(alignment: .center, spacing: 16) {
-                                    TurnArrow(glyph: "destination", faint: 0.25, sw: 9)
-                                        .frame(width: 34, height: 42)
-                                        .frame(width: 58, height: 58)
-                                        .background(c.sage.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        TurnSay(say: e.st.say, maneuver: e.st.maneuver, style: T.rowTitle.with(size: 17))
-                                        Txt("\(v) \(u) · arrive \(tShort(eta))", T.row, c.sageInk, maxLines: 1)
+                                // The finish, in green: the place big, then how far, when, and how long from here.
+                                VStack(alignment: .leading, spacing: 16) {
+                                    HStack(alignment: .center, spacing: 16) {
+                                        TurnArrow(glyph: "destination", faint: 0.25, sw: 9)
+                                            .frame(width: 40, height: 50)
+                                            .frame(width: 68, height: 68)
+                                            .background(c.sage.opacity(0.2), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Txt("Destination", T.rowSub.with(weight: 600), c.sageInk, maxLines: 1)
+                                            Txt(ShortTurn.parts(e.st.say, maneuver: e.st.maneuver).name, T.rowTitle.with(size: 20, lineHeight: 25), c.ink, maxLines: 2)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .leading)
                                     }
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    HStack(spacing: 0) {
+                                        EnStat(k: "Arrive", v: tShort(eta))
+                                        EnStat(k: "Distance", v: "\(v) \(u)")
+                                        EnStat(k: "Time", v: mins(Double(eta - nowMs()) / 1000))
+                                    }
                                 }
-                                .padding(12)
-                                .background(c.sage.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                                .padding(.top, 8)
+                                .padding(18)
+                                .background(c.sage.opacity(0.10), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(c.sage.opacity(0.35), lineWidth: 1))
+                                .padding(.top, 10)
                             } else {
                             HStack(alignment: .center, spacing: 16) {
                                 TurnArrow(glyph: Maneuvers.of(e.st.maneuver).glyph, exit: e.st.exit, faint: 0.25, sw: 9)
@@ -745,5 +762,68 @@ struct NumberedSteps: View {
         }
         .padding(.horizontal, 20).padding(.vertical, 18)
         .card(20)
+    }
+}
+
+/// Set false to hide the Fake ride button (it can move to developer settings later).
+let SHOW_FAKE_RIDE = true
+
+/// The guidance that replaces the arrival figures near a turn that needs care: amber, or green for the finish.
+struct AttentionRow: View {
+    let a: ShortTurn.Parts
+    var done = false
+    var big = false
+    @Environment(\.w) private var c
+    var body: some View {
+        let tint = done ? c.sage : c.amber
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 2, style: .continuous).fill(tint).frame(width: 4)
+            VStack(alignment: .leading, spacing: 3) {
+                Txt(a.lead, T.big(big ? 30 : 26), done ? c.sageInk : c.ink, maxLines: 1).minimumScaleFactor(0.7)
+                if !a.name.isEmpty { Txt(a.name, T.body.with(size: big ? 18 : 16, lineHeight: big ? 23 : 21), c.ink2, maxLines: 2) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.vertical, 12).padding(.horizontal, 12)
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// After the finish: where you got to and how the ride went, until you close it.
+private struct ArrivedCard: View {
+    let a: AppModel.Arrival
+    let onClose: () -> Void
+    @EnvironmentObject var m: AppModel
+    @Environment(\.w) private var c
+    var body: some View {
+        let f = m.fmt()
+        let (dv, du) = distText(a.meters, f)
+        let avg = a.seconds > 30 ? a.meters / a.seconds * 3.6 : 0
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 16) {
+                TurnArrow(glyph: "destination", sw: 9).frame(width: 40, height: 50)
+                    .frame(width: 72, height: 72)
+                    .background(c.sage.opacity(0.2), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Txt(a.demo ? "Fake ride finished" : "You’ve arrived", T.rowSub.with(weight: 600), c.sageInk, maxLines: 1)
+                    Txt(a.name, T.big(26), c.ink, maxLines: 2).minimumScaleFactor(0.7)
+                    Txt("at \(tShort(a.at))", T.row, c.ink3, maxLines: 1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Ic("x", size: 16, tint: c.ink3).frame(width: 36, height: 36).pressable(label: "Close", action: onClose)
+            }
+            Hairline()
+            HStack(spacing: 0) {
+                EnStat(k: "Ridden", v: "\(dv) \(du)")
+                EnStat(k: "Ride time", v: mins(a.seconds))
+                EnStat(k: "Average", v: avg > 0 ? "\(Int(avg.rounded())) km/h" : "–")
+            }
+        }
+        .padding(20)
+        .background(c.sage.opacity(0.10), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(c.sage.opacity(0.35), lineWidth: 1))
+        .transition(.opacity.combined(with: .scale(scale: 0.97)))
     }
 }

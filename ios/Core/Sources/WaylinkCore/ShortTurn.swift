@@ -45,6 +45,39 @@ public enum ShortTurn {
         return out.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
 
+    /// What to do right now, for the half of the turn card that usually shows arrival and distance. Only when the
+    /// turn is close and needs care: a roundabout, a lane choice, a ramp, a merge, a U-turn, or the finish (from
+    /// 400 m), any other turn from 150 m. nil means show the usual figures.
+    public static func attention(maneuver: String, exit: Int, name: String, meters: Double) -> Parts? {
+        let side = maneuver.hasSuffix("LEFT") ? "left" : maneuver.hasSuffix("RIGHT") ? "right" : ""
+        let on = name.isEmpty ? "" : name
+        switch maneuver {
+        case "ROUNDABOUT_LEFT", "ROUNDABOUT_RIGHT":
+            guard meters < 400 else { return nil }
+            return exit > 0 ? Parts(lead: "Take exit \(exit)", name: on.isEmpty ? "Count the exits as you go round" : "for \(on)")
+                            : Parts(lead: "Roundabout ahead", name: on.isEmpty ? "Slow down and give way" : "for \(on)")
+        case "KEEP_LEFT", "KEEP_RIGHT", "FORK_LEFT", "FORK_RIGHT":
+            guard meters < 400 else { return nil }
+            return Parts(lead: "Keep \(side)", name: on.isEmpty ? "Move into the \(side) lane" : "for \(on)")
+        case "RAMP_LEFT", "RAMP_RIGHT":
+            guard meters < 400 else { return nil }
+            return Parts(lead: "Exit on the \(side)", name: on.isEmpty ? "Move into the \(side) lane" : "for \(on)")
+        case "MERGE":
+            guard meters < 400 else { return nil }
+            return Parts(lead: "Merge ahead", name: "Check your mirrors")
+        case "U_TURN_LEFT", "U_TURN_RIGHT":
+            guard meters < 400 else { return nil }
+            return Parts(lead: "U-turn ahead", name: "Slow down")
+        case "DESTINATION_REACHED":
+            guard meters < 400 else { return nil }
+            return Parts(lead: "Almost there", name: on.isEmpty ? "Your stop is ahead" : on)
+        case "STRAIGHT": return nil
+        default:
+            guard meters < 150, !side.isEmpty else { return nil }
+            return Parts(lead: "Turn \(side) now", name: on.isEmpty ? "" : "onto \(on)")
+        }
+    }
+
     private static func drop(_ s: String, prefixes: [String]) -> String {
         for p in prefixes where s.lowercased().hasPrefix(p.lowercased()) { return String(s.dropFirst(p.count)) }
         return s
