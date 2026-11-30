@@ -224,7 +224,9 @@ private struct CountRow: View {
                         .frame(width: 40, height: 40)
                         .background(c.raised, in: Circle())
                         .overlay(Circle().strokeBorder(c.line, lineWidth: 1))
-                        .pressable(label: open.0) { if let u = URL(string: open.2) { UIApplication.shared.open(u) } }
+                        .pressable(label: open.0) {
+                            if open.2 == "whatsapp://" { WhatsAppApp.open(nav) } else if let u = URL(string: open.2) { UIApplication.shared.open(u) }
+                        }
                 }
             }
         }
@@ -291,5 +293,54 @@ private struct FeedRow: View {
         .padding(.horizontal, 14).padding(.vertical, 12)
         .background(c.card, in: shape)
         .overlay(shape.strokeBorder(c.line, lineWidth: 1))
+    }
+}
+
+/// Which WhatsApp the Open button starts when the phone has both. Plain whatsapp:// goes to whichever app iOS picks,
+/// so each app's own address is tried: the regular app answers to whatsapp-consumer://, Business to whatsapp-smb://
+/// (or whatsapp-business://). When iOS can't tell them apart, it falls back to whatsapp://.
+@MainActor
+enum WhatsAppApp {
+    private static let key = "waApp"
+    private static func can(_ s: String) -> Bool { URL(string: s).map { UIApplication.shared.canOpenURL($0) } ?? false }
+    static var personal: String? { can("whatsapp-consumer://") ? "whatsapp-consumer://" : nil }
+    static var business: String? { can("whatsapp-smb://") ? "whatsapp-smb://" : can("whatsapp-business://") ? "whatsapp-business://" : nil }
+    /// Both apps found by their own addresses, so the rider can choose.
+    static var both: Bool { personal != nil && business != nil }
+    /// "personal", "business", or nil before the rider chose.
+    static var choice: String? {
+        get { UserDefaults.standard.string(forKey: key) }
+        set { UserDefaults.standard.set(newValue, forKey: key) }
+    }
+
+    static func open(_ nav: Shell) {
+        if both && choice == nil { nav.openSheet("wa-pick"); return }
+        let url = both ? (choice == "business" ? business : personal) : nil
+        if let u = URL(string: url ?? "whatsapp://") { UIApplication.shared.open(u) }
+    }
+
+    static func pick(_ which: String, _ nav: Shell, open: Bool) {
+        choice = which
+        nav.close()
+        guard open else { return }
+        if let u = URL(string: (which == "business" ? business : personal) ?? "whatsapp://") { UIApplication.shared.open(u) }
+    }
+}
+
+/// Asked once when both WhatsApps are on the phone; Settings can change it later.
+struct WhatsAppPickBody: View {
+    /// From the Open button (open the app after choosing) or from Settings (only save).
+    let thenOpen: Bool
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Gap(8)
+            Txt("You have WhatsApp and WhatsApp Business. Which one should Waylink open? You can change this in Settings.", T.sheetLead, c.ink2)
+            Gap(18)
+            Btn("WhatsApp", kind: WhatsAppApp.choice == "business" ? .line : .ink, icon: "chat", fill: true) { WhatsAppApp.pick("personal", nav, open: thenOpen) }
+            Gap(8)
+            Btn("WhatsApp Business", kind: WhatsAppApp.choice == "business" ? .ink : .line, icon: "chat", fill: true) { WhatsAppApp.pick("business", nav, open: thenOpen) }
+        }
     }
 }

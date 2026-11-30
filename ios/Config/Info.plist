@@ -54,6 +54,9 @@
 		<string>comgooglemaps</string>
 		<string>waze</string>
 		<string>whatsapp</string>
+		<string>whatsapp-consumer</string>
+		<string>whatsapp-smb</string>
+		<string>whatsapp-business</string>
 	</array>
 </dict>
 </plist>

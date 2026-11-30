@@ -217,6 +217,10 @@ private struct PhoneCard: View {
             if !Platform.caps.readMessages {
                 Hairline(start: 66)
                 ListRow("Answer from the handlebar", desc: "Auto-Answer and a helmet headset", icon: "phone") { nav.openSheet("ios-answer") }
+                if WhatsAppApp.both {
+                    Hairline(start: 66)
+                    ListRow("WhatsApp opens", desc: "Regular or Business", icon: "chat", end: WhatsAppApp.choice == "business" ? "Business" : "WhatsApp") { nav.openSheet("wa-pick:set") }
+                }
                 Hairline(start: 66)
                 ListRow("Caller names", desc: "iPhone shows “Phone call” on the bike", icon: "info") { nav.openSheet("ios-callers") }
             }

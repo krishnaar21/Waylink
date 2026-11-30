@@ -36,6 +36,7 @@ func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "cluster":
         // The Street names switch lives here, beside the sample it changes.
         return SheetSpec("On your bike", "Sample display") { ClusterSheetBody(kind: arg.ifEmpty("all")) }
+    case "wa-pick": return SheetSpec("Open which WhatsApp?", "Alerts") { WhatsAppPickBody(thenOpen: arg != "set") }
     case "ios-focus": return SheetSpec("Auto-reply on iPhone", "Riding") { IosGuide.focus }
     case "ios-answer": return SheetSpec("Answer from the handlebar", "Calls") { IosGuide.answer }
     case "ios-callers": return SheetSpec("Caller names", "Calls") { IosGuide.callers }
