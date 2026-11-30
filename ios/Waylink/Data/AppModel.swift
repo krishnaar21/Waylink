@@ -814,7 +814,7 @@ final class AppModel: ObservableObject {
     func endNav() {
         navTask?.cancel(); navTask = nil; live.nav = nil
         planTask?.cancel(); planTask = nil
-        if apple != nil { apple = nil; others = []; routeOptions = []; ensureGeo() }
+        if apple != nil { apple = nil; others = []; routeOptions = []; placesTask?.cancel(); stepPlaces = [:]; ensureGeo() }
     }
 
     // ---------- Waylink navigation (Apple Maps routes) ----------
@@ -884,6 +884,37 @@ final class AppModel: ObservableObject {
         self.others = others
         routeOptions = others.enumerated().map { i, o in RouteOption(id: i, via: o.via, km: o.total / 1000, minutes: Int((o.seconds / 60).rounded())) }
         showApple(step: 0, stepMeters: n.steps.first?.at ?? n.total, total: n.total)
+        namePlaces(n)
+    }
+
+    /// Where each turn is (town, and the area within it), for grouping the En route list. Looked up one at a time in
+    /// the background, gently, since Apple's geocoder allows about one a second.
+    @Published private(set) var stepPlaces: [Int: (town: String, area: String)] = [:]
+    private var placesTask: Task<Void, Never>?
+    private func namePlaces(_ n: AppleNav) {
+        placesTask?.cancel()
+        stepPlaces = [:]
+        let pts = n.steps.enumerated().map { ($0.offset, $0.element.lat, $0.element.lng) }
+        placesTask = Task { [weak self] in
+            let geo = CLGeocoder()
+            var last: (Double, Double, String, String)? = nil
+            for (i, lat, lng) in pts {
+                if Task.isCancelled { return }
+                guard lat != 0 || lng != 0 else { continue }
+                // Turns close together share a place, which saves lookups in town.
+                if let l = last, TurnShape.meters((l.0, l.1), (lat, lng)) < 700 {
+                    self?.stepPlaces[i] = (l.2, l.3); continue
+                }
+                guard let pm = try? await geo.reverseGeocodeLocation(CLLocation(latitude: lat, longitude: lng)).first else {
+                    try? await Task.sleep(nanoseconds: 2_000_000_000); continue
+                }
+                let town = pm.locality ?? pm.subAdministrativeArea ?? pm.administrativeArea ?? ""
+                let area = pm.subLocality ?? pm.thoroughfare ?? town
+                last = (lat, lng, town, area)
+                self?.stepPlaces[i] = (town, area)
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+            }
+        }
     }
 
     /// Rides the other route the rider picked on En route.

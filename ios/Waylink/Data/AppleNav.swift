@@ -7,7 +7,7 @@ import WaylinkCore
 /// the cluster, rerouting when the rider leaves the line.
 @MainActor
 final class AppleNav {
-    struct Step { let maneuver: String; let exit: Int; let say: String; let street: String; let at: Double }
+    struct Step { let maneuver: String; let exit: Int; let say: String; let street: String; let at: Double; var lat = 0.0, lng = 0.0 }
 
     enum Progress { case on(step: Int, stepMeters: Double, totalMeters: Double), off, arrived }
 
@@ -97,13 +97,13 @@ final class AppleNav {
             if !words.isEmpty, !prevLine.isEmpty, let a = reach(prevLine, 25, fromEnd: true), let b = prevLine.last, let o = reach(line, 25, fromEnd: false), let s0 = line.first {
                 let d = TurnShape.delta(TurnShape.bearing(a, b), TurnShape.bearing(s0, o))
                 let (man, exit) = TurnShape.maneuver(words, turn: d, leftHand: leftHand)
-                out.append(Step(maneuver: man, exit: exit, say: words, street: TurnShape.street(words), at: min(at, total)))
+                out.append(Step(maneuver: man, exit: exit, say: words, street: TurnShape.street(words), at: min(at, total), lat: s0.0, lng: s0.1))
             }
             at += st.distance
             prevLine = line
         }
         if out.last?.maneuver != "DESTINATION_REACHED" {
-            out.append(Step(maneuver: "DESTINATION_REACHED", exit: 0, say: "Arrive at \(name)", street: "", at: total))
+            out.append(Step(maneuver: "DESTINATION_REACHED", exit: 0, say: "Arrive at \(name)", street: "", at: total, lat: dest.latitude, lng: dest.longitude))
         }
         steps = out
     }

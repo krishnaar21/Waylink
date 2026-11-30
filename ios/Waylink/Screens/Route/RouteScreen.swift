@@ -350,7 +350,7 @@ private struct EnRoute: View {
                     .transition(.opacity.combined(with: .offset(y: -6)))
                     Gap(12)
                 }
-                TurnTimeline(steps: r.steps, idx: n.idx, stepMeters: n.stepMeters, f: f)
+                TurnTimeline(steps: r.steps, idx: n.idx, stepMeters: n.stepMeters, f: f, places: m.stepPlaces)
             }
             if n.mode == "rehearse" {
                 SectionGap()
@@ -399,40 +399,86 @@ private struct EnStat: View {
     }
 }
 
-/// The turns still ahead: each a big arrow tile, how far from here, and what to do, with hairlines between.
+/// Every turn still ahead, grouped by the place it's in (the town on a long ride, the area within a city), so the
+/// route reads as a few stops rather than one long list. The group you're in is open; tap the others to open them.
 private struct TurnTimeline: View {
     let steps: [AppleNav.Step]
     let idx: Int
     let stepMeters: Double
     let f: Fmt
+    let places: [Int: (town: String, area: String)]
     @Environment(\.w) private var c
+    @State private var open: Set<String> = []
+
+    private struct Item: Identifiable { let id: Int; let st: AppleNav.Step }
+    private struct Group: Identifiable { let id: String; let name: String; var items: [Item] }
+
+    private func groups(_ ahead: [(Int, AppleNav.Step)]) -> [Group] {
+        // A ride that stays in one town groups by area; otherwise by town.
+        let towns = Set(ahead.compactMap { places[$0.0]?.town }.filter { !$0.isEmpty })
+        let byArea = towns.count <= 1
+        var out: [Group] = []
+        for (i, st) in ahead {
+            let p = places[i]
+            let name = (byArea ? p?.area : p?.town).flatMap { $0.isEmpty ? nil : $0 } ?? (out.last?.name ?? "Ahead")
+            if out.last?.name == name { out[out.count - 1].items.append(Item(id: i, st: st)) }
+            else { out.append(Group(id: "\(i)-\(name)", name: name, items: [Item(id: i, st: st)])) }
+        }
+        return out
+    }
+
     var body: some View {
-        let ahead = Array(steps.enumerated().filter { $0.offset > idx }.prefix(8))
+        let ahead = steps.enumerated().filter { $0.offset > idx }.map { ($0.offset, $0.element) }
         let base = steps.indices.contains(idx) ? steps[idx].at : 0
+        let away: (AppleNav.Step) -> Double = { max(0, $0.at - base + stepMeters) }
+        let gs = groups(ahead)
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(ahead.enumerated()), id: \.element.offset) { k, e in
-                let (v, u) = distText(max(0, e.element.at - base + stepMeters), f)
-                VStack(spacing: 0) {
-                if k > 0 { Hairline(start: 74) }
-                HStack(alignment: .center, spacing: 16) {
-                    TurnArrow(glyph: Maneuvers.of(e.element.maneuver).glyph, exit: e.element.exit, faint: 0.25, sw: 11)
-                        .frame(width: 34, height: 42)
-                        .frame(width: 58, height: 58)
-                        .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(alignment: .lastTextBaseline, spacing: 3) {
-                            Txt(v, T.big(22), c.ink, maxLines: 1).monospacedDigit()
-                            Txt(u, T.rowSub, c.ink3)
-                        }
-                        Txt(e.element.say, T.body.with(size: 16, lineHeight: 22), c.ink2, maxLines: 3)
-                            .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array(gs.enumerated()), id: \.element.id) { gi, g in
+                let isOpen = gi == 0 || open.contains(g.name)
+                let (fv, fu) = distText(away(g.items.first!.st), f)
+                // The place, how far until it starts, and how many turns it holds.
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Txt(g.name, T.rowTitle.with(size: 16), c.ink, maxLines: 1)
+                        Txt(gi == 0 ? "Now · \(g.items.count) turn\(g.items.count == 1 ? "" : "s")" : "In \(fv) \(fu) · \(g.items.count) turn\(g.items.count == 1 ? "" : "s")", T.rowSub, c.ink3, maxLines: 1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    if gi > 0 { Ic("chev", size: 15, tint: c.ink3).rotationEffect(.degrees(isOpen ? 90 : 0)) }
                 }
-                .padding(.vertical, 12)
+                .padding(.top, gi == 0 ? 2 : 18).padding(.bottom, 6)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard gi > 0 else { return }
+                    withAnimation(Motion.spring(380)) { if open.contains(g.name) { open.remove(g.name) } else { open.insert(g.name) } }
                 }
-                // A passed turn slides up and out; the rest move up smoothly.
-                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 16)), removal: .opacity.combined(with: .offset(y: -24))))
+                .accessibilityAddTraits(gi > 0 ? .isButton : [])
+                if isOpen {
+                    ForEach(Array(g.items.enumerated()), id: \.element.id) { k, e in
+                        let (v, u) = distText(away(e.st), f)
+                        VStack(spacing: 0) {
+                            if k > 0 { Hairline(start: 74) }
+                            HStack(alignment: .center, spacing: 16) {
+                                TurnArrow(glyph: Maneuvers.of(e.st.maneuver).glyph, exit: e.st.exit, faint: 0.25, sw: 11)
+                                    .frame(width: 34, height: 42)
+                                    .frame(width: 58, height: 58)
+                                    .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(alignment: .lastTextBaseline, spacing: 3) {
+                                        Txt(v, T.big(22), c.ink, maxLines: 1).monospacedDigit()
+                                        Txt(u, T.rowSub, c.ink3)
+                                    }
+                                    Txt(e.st.say, T.body.with(size: 16, lineHeight: 22), c.ink2, maxLines: 3)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(.vertical, 12)
+                        }
+                        // A passed turn slides up and out; the rest move up smoothly.
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 16)), removal: .opacity.combined(with: .offset(y: -24))))
+                    }
+                }
+                if gi < gs.count - 1 { Hairline() .padding(.top, 6) }
             }
             if ahead.isEmpty { Txt("Nothing after this. You’re nearly there.", T.row, c.ink3) }
         }
