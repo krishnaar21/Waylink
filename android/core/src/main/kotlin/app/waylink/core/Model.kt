@@ -113,6 +113,8 @@ data class Settings(
     val alerts: AlertSettings = AlertSettings(),
     /** Where live turns come from: a NavSource key. */
     val navSource: String = "gmaps",
+    /** Which WhatsApp the Open button starts when the phone has both: "", "personal" or "business". */
+    val waApp: String = "",
     /** Speed alert limit in km/h; 0 is off. */
     val speedAlert: Int = 0,
     /** Auto-reply to WhatsApp chats and texts: off by default; [autoReplyWhen] is "riding" or "linked". */

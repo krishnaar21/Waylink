@@ -151,6 +151,8 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         "navaccess" -> SheetSpec("Notification access", null) { NavAccessBody(s) }
         "navlog" -> SheetSpec("Check live turns", "Live turns") { NavLogBody(s, vm, nav) }
         "handlebar" -> SheetSpec("Handlebar button", null) { HandlebarBody(s.model) }
+        // From the Open button (open the app after choosing) or from Settings ("wa-pick:set", only save).
+        "wa-pick" -> SheetSpec("Open which WhatsApp?", "Alerts") { WaPickBody(s, vm, nav, thenOpen = arg != "set") }
         "route-howto" -> SheetSpec("How this works", "Route") {
             val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
             Spacer(Modifier.height(12.dp))
@@ -205,6 +207,35 @@ private fun SourceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
             Btn("Allow notification access", { nav.open("navaccess") }, Modifier.fillMaxWidth(), icon = "bell")
         }
     }
+}
+
+/** Asked once when both WhatsApps are on the phone; Settings → Phone → "WhatsApp opens" changes it later. */
+@Composable
+private fun WaPickBody(s: AppState, vm: AppViewModel, nav: SheetNav, thenOpen: Boolean) {
+    val c = W.c
+    val ctx = LocalContext.current
+    val cur = s.settings.waApp
+    Spacer(Modifier.height(8.dp))
+    Txt("You have WhatsApp and WhatsApp Business. Which one should Waylink open?", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Spacer(Modifier.height(18.dp))
+    ListCard(flat = true) {
+        listOf(
+            Triple("personal", "WhatsApp", "Your regular chats"),
+            Triple("business", "WhatsApp Business", "Your business account"),
+        ).forEachIndexed { i, (key, name, note) ->
+            if (i > 0) Hairline(66.dp)
+            ListRow(
+                name, note, icon = "chat", chevron = false, compact = true,
+                onClick = {
+                    vm.setWaApp(key)
+                    nav.close()
+                    if (thenOpen) app.waylink.data.WhatsApps.open(ctx, key)
+                },
+                trailing = { if (key == cur) Ic("check", size = 20.dp, tint = c.accent) },
+            )
+        }
+    }
+    Hint("You can change this in Settings, under Phone.")
 }
 
 /**
