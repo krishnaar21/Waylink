@@ -72,7 +72,7 @@ struct RideMode: View {
                 c.bg.ignoresSafeArea()
                 if let n = live.nav {
                     NavRide(n: n, s: s, live: live, f: f, fs: fs, trip: trip, navFirst: navFirst, screenW: geo.size.width)
-                        .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 70)
+                        .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 100)
                 } else {
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {
@@ -109,7 +109,7 @@ struct RideMode: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 24).padding(.top, 42).padding(.bottom, 90)
+                .padding(.horizontal, 24).padding(.top, 42).padding(.bottom, 110)
                 }
                 // One quiet line at the bottom: how to leave on the left, the auto-open setting on the right, and under it
                 // a thin bar that fills while you hold, so nothing sits over the content.
@@ -119,7 +119,7 @@ struct RideMode: View {
                         HStack(alignment: .firstTextBaseline) {
                             HoldToLeave(p: p, onLeave: onLeave)
                             Spacer(minLength: 12)
-                            Text(s.settings.autoRide ? "Auto-opens · Settings › Riding" : "Auto-open · Settings › Riding")
+                            Text("Ride Settings")
                                 .tstyle(T.rowSub.with(size: 13)).underline().foregroundStyle(c.ink3).lineLimit(1)
                                 .padding(.vertical, 6)
                                 .contentShape(Rectangle()).onTapGesture(perform: onSettings).accessibilityAddTraits(.isButton)
@@ -365,7 +365,7 @@ private struct NavRide: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14).padding(.top, 34)
-                Spacer(minLength: 20)
+                Spacer().frame(height: 64)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .lastTextBaseline, spacing: 8) {
                         Txt(f.num(live.speed), T.big(72), c.ink, maxLines: 1).monospacedDigit()
@@ -383,7 +383,7 @@ private struct NavRide: View {
                 Spacer(minLength: 12)
                 SpeedDial(speed: Double(live.speed), max: maxKmh(s.model.engine), sub: "\(trip) km", big: f.num(live.speed), screenW: screenW * 0.9)
                 tags.padding(.top, 10)
-                Spacer().frame(height: 22)
+                Spacer().frame(height: 8)
                 VStack(alignment: .leading, spacing: 0) {
                     // Row 1: the distance, with the arrow up in the top-right corner. Row 2: the words, full width.
                     HStack(alignment: .top, spacing: 14) {
@@ -399,7 +399,7 @@ private struct NavRide: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)
-                    c.inkA(0.09).frame(height: 0.5).padding(.vertical, 24)
+                    DashedRule().padding(.vertical, 24)
                     HStack(spacing: 0) { stats }
                 }
                 .padding(.horizontal, 22).padding(.top, 20).padding(.bottom, 22)
@@ -413,6 +413,7 @@ private struct NavRide: View {
             }
             .padding(.top, 14)
             .accessibilityLabel(navFirst ? "Turns first. Swipe for speed first." : "Speed first. Swipe for turns first.")
+            if navFirst { Spacer(minLength: 0) }
         }
     }
 

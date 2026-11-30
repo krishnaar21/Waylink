@@ -412,6 +412,7 @@ private struct TurnTimeline: View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(ahead.enumerated()), id: \.element.offset) { k, e in
                 let (v, u) = distText(max(0, e.element.at - base + stepMeters), f)
+                VStack(spacing: 0) {
                 if k > 0 { Hairline(start: 74) }
                 HStack(alignment: .center, spacing: 16) {
                     TurnArrow(glyph: Maneuvers.of(e.element.maneuver).glyph, exit: e.element.exit, faint: 0.25, sw: 11)
@@ -429,10 +430,14 @@ private struct TurnTimeline: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .padding(.vertical, 12)
+                }
+                // A passed turn slides up and out; the rest move up smoothly.
+                .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 16)), removal: .opacity.combined(with: .offset(y: -24))))
             }
             if ahead.isEmpty { Txt("Nothing after this. You’re nearly there.", T.row, c.ink3) }
         }
         .padding(.horizontal, 2)
+        .animation(Motion.spring(450), value: idx)
     }
 }
 
