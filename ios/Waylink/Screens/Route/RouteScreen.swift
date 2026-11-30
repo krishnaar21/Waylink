@@ -274,21 +274,20 @@ private struct EnRoute: View {
                     Txt(linked ? "On the bike" : "Phone only · link the bike to see turns", T.rowSub.with(weight: 500), linked ? c.sageInk : c.ink3, maxLines: 1)
                 }
                 .padding(.bottom, 14)
-                HStack(spacing: 20) {
-                    TurnArrow(glyph: man.glyph, exit: n.exit)
-                        .frame(width: 84, height: 102)
-                        .opacity(blink && dim ? 0.25 : 1)
-                        .frame(width: 116, height: 116)
-                        .background(c.raised, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Txt(dv, T.big(58), c.ink, maxLines: 1).minimumScaleFactor(0.6)
-                            Txt(" \(du)", T.serif.with(size: 24), c.ink2)
-                        }
-                        Txt(n.say.ifEmpty(man.label), T.body.with(size: 18, lineHeight: 24), c.ink, maxLines: 3)
+                // Row 1: the distance on the left, the arrow on the right. Row 2: the words, full width.
+                HStack(alignment: .center, spacing: 16) {
+                    HStack(alignment: .lastTextBaseline, spacing: 0) {
+                        Txt(dv, T.big(64), c.ink, maxLines: 1).minimumScaleFactor(0.6)
+                        Txt(" \(du)", T.serif.with(size: 24), c.ink2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    TurnArrow(glyph: man.glyph, exit: n.exit)
+                        .frame(width: 76, height: 94)
+                        .opacity(blink && dim ? 0.25 : 1)
                 }
+                Txt(n.say.ifEmpty(man.label), T.body.with(size: 20, lineHeight: 26), c.ink, maxLines: 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 10)
                 .padding(.bottom, 18)
                 Hairline()
                 HStack(spacing: 0) {
