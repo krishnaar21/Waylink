@@ -58,6 +58,8 @@ struct RideMode: View {
     @State private var holdStart: Date? = nil
     @State private var holdTask: Task<Void, Never>? = nil
     @State private var release: (Date, Double)? = nil
+    /// While navigating, a sideways swipe flips between speed first and turns first; remembered.
+    @AppStorage("rideNavFirst") private var navFirst = false
 
     var body: some View {
         let f = Fmt(s.country.locale)
@@ -68,6 +70,10 @@ struct RideMode: View {
         GeometryReader { geo in
             ZStack(alignment: .bottom) {
                 c.bg.ignoresSafeArea()
+                if let n = live.nav {
+                    NavRide(n: n, s: s, live: live, f: f, fs: fs, trip: trip, navFirst: navFirst, screenW: geo.size.width)
+                        .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 180)
+                } else {
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {
                         SpeedDial(speed: Double(live.speed), max: maxKmh(s.model.engine), sub: "\(trip) km", big: f.num(live.speed), screenW: geo.size.width)
@@ -82,31 +88,6 @@ struct RideMode: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    if let n = live.nav {
-                        // Navigating: the turn is what matters, so it gets the room and the rest shrinks to one strip.
-                        let (dv, du) = distText(n.stepMeters, f)
-                        HStack(spacing: 18) {
-                            TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, exit: n.exit).frame(width: 80, height: 98)
-                            VStack(alignment: .leading, spacing: 6) {
-                                RmVal(v: dv, unit: du, size: 58)
-                                Txt(n.say, T.body.with(size: 16, lineHeight: 21), c.ink2, maxLines: 2)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .padding(.horizontal, 20).padding(.vertical, 20).card(24)
-                        Gap(10)
-                        TimelineView(.periodic(from: .now, by: 1)) { tl in
-                            let cal = Calendar.current
-                            let time = String(format: "%02d:%02d", cal.component(.hour, from: tl.date), cal.component(.minute, from: tl.date))
-                            HStack(spacing: 8) {
-                                RmMini(label: "Time", v: time)
-                                RmMini(label: "Arrive", v: tShort(n.eta))
-                                RmMini(label: live.engine != nil ? "Engine" : "Phone", v: live.engine.map { "\($0)°" } ?? live.battery.map { "\($0)%" } ?? "—")
-                                RmMini(label: "Fuel", v: fs.range.map { "≈\(f.num($0))" } ?? "—")
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
-                        }
-                    } else {
                     TimelineView(.periodic(from: .now, by: 1)) { tl in
                         let cal = Calendar.current
                         let d = tl.date
@@ -127,9 +108,9 @@ struct RideMode: View {
                         RmBox(label: rec != nil ? "This ride" : "Trip A") { RmVal(v: trip, unit: "km") }
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
                 .padding(.horizontal, 24).padding(.top, 42).padding(.bottom, 180)
+                }
                 Text(s.settings.autoRide ? "Auto-opens · Settings › Riding" : "Auto-open · Settings › Riding")
                     .tstyle(T.rowSub.with(size: 12.5)).underline().foregroundStyle(c.ink3)
                     .padding(.horizontal, 8).padding(.vertical, 6)
@@ -141,7 +122,17 @@ struct RideMode: View {
                 .padding(.bottom, 16)
             }
             .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if holdStart == nil { beginHold() } }.onEnded { _ in endHold() })
+            .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                // A sideways swipe is a view switch, not a hold.
+                if abs(g.translation.width) > 24 { if holdStart != nil { endHold() }; return }
+                if holdStart == nil { beginHold() }
+            }.onEnded { g in
+                endHold()
+                if live.nav != nil, abs(g.translation.width) > 60, abs(g.translation.width) > abs(g.translation.height) * 1.5 {
+                    Haptics.buzz([10])
+                    withAnimation(Motion.spring(380)) { navFirst.toggle() }
+                }
+            })
         }
     }
 
@@ -312,19 +303,129 @@ private struct RmVal: View {
     }
 }
 
-/// A small stat for the strip under the turn while navigating.
-private struct RmMini: View {
-    let label: String
-    let v: String
+/// Ride mode while navigating. Time and battery are in the status bar already, so the top line is just fuel (left)
+/// and arrival (right). Speed first: the dial, then a tall turn card whose second half holds engine and trip.
+/// Turns first (swipe): the turn fills the top and the speed moves into the card.
+private struct NavRide: View {
+    let n: Nav
+    let s: AppState
+    let live: Live
+    let f: Fmt
+    let fs: FuelStats
+    let trip: String
+    let navFirst: Bool
+    let screenW: CGFloat
     @Environment(\.w) private var c
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Txt(label, T.rowSub.with(size: 12, lineHeight: 15), c.ink3, maxLines: 1)
-            Txt(v, T.big(19), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.7)
+        let (dv, du) = distText(n.stepMeters, f)
+        let man = Maneuvers.of(n.maneuver)
+        VStack(spacing: 0) {
+            HStack(alignment: .center) {
+                HStack(spacing: 8) {
+                    RmBars(bars: fs.bars, low: fs.onReserve).padding(.top, -10)
+                    if let r = fs.range { Txt("≈\(f.num(r)) km", T.rowSub.with(size: 13, weight: 600), fs.onReserve ? c.red : c.ink3, maxLines: 1) }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 0) {
+                    Txt("Arrive", T.rowSub.with(size: 12, lineHeight: 15), c.ink3)
+                    Txt(tShort(n.eta), T.big(22), c.ink, maxLines: 1).monospacedDigit()
+                }
+            }
+            .padding(.horizontal, 4)
+            if navFirst {
+                // The turn, as big as it goes.
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                                Txt(dv, T.big(92), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.5)
+                                Txt(du, T.rowSub.with(size: 20), c.ink3)
+                            }
+                            Txt(n.say.ifEmpty(man.label), T.body.with(size: 21, lineHeight: 27), c.ink, maxLines: 3)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 112, height: 138)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+                card(top: {
+                    HStack(alignment: .lastTextBaseline, spacing: 6) {
+                        Txt(f.num(live.speed), T.big(64), c.ink, maxLines: 1).monospacedDigit()
+                        Txt("km/h", T.rowSub.with(size: 15), c.ink3)
+                        Spacer()
+                        tags
+                    }
+                })
+            } else {
+                VStack(spacing: 0) {
+                    SpeedDial(speed: Double(live.speed), max: maxKmh(s.model.engine), sub: "\(trip) km", big: f.num(live.speed), screenW: screenW * 0.9)
+                    tags.padding(.top, 12)
+                }
+                .frame(maxHeight: .infinity)
+                card(top: {
+                    HStack(alignment: .center, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                                Txt(dv, T.big(60), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.6)
+                                Txt(du, T.rowSub.with(size: 16), c.ink3)
+                            }
+                            Txt(n.say.ifEmpty(man.label), T.body.with(size: 17, lineHeight: 22), c.ink2, maxLines: 2)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 84, height: 104)
+                    }
+                })
+            }
+            // Which view: two dots, the swipe's only hint.
+            HStack(spacing: 6) {
+                ForEach([false, true], id: \.self) { v in
+                    Capsule().fill(v == navFirst ? c.ink2 : c.inkA(0.18)).frame(width: v == navFirst ? 16 : 6, height: 6)
+                }
+            }
+            .padding(.top, 14)
+            .accessibilityLabel(navFirst ? "Turns first. Swipe for speed first." : "Speed first. Swipe for turns first.")
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    @ViewBuilder private var tags: some View {
+        let linked = live.link == .connected
+        if live.rec != nil || !linked || live.gpsErr {
+            HStack(spacing: 8) {
+                if live.rec != nil { RmTag(text: "Recording", bg: c.accent.opacity(0.14), fg: c.accent, dot: true) }
+                if !linked { RmTag(text: "Bike not linked", bg: c.inkA(0.07), fg: c.ink2) }
+                if live.gpsErr { RmTag(text: "No GPS", bg: c.tintAmber, fg: c.amber) }
+            }
+        }
+    }
+
+    /// The tall card: [top] first, then a clear gap, a hairline and the second half with engine, trip and distance left.
+    private func card<Top: View>(@ViewBuilder top: () -> Top) -> some View {
+        let (tv, tu) = distText(n.totalMeters, f)
+        return VStack(alignment: .leading, spacing: 0) {
+            top()
+            Spacer().frame(height: 26)
+            c.inkA(0.09).frame(height: 0.5)
+            Spacer().frame(height: 18)
+            HStack(spacing: 0) {
+                if let e = live.engine { stat("Engine", "\(e)", "°C") }
+                stat(live.rec != nil ? "This ride" : "Trip A", trip, "km")
+                stat("Left", tv, tu)
+            }
+        }
+        .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 22)
+        .card(26)
+    }
+
+    private func stat(_ k: String, _ v: String, _ u: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Txt(k, T.rowSub.with(size: 13, lineHeight: 16), c.ink3, maxLines: 1)
+            HStack(alignment: .lastTextBaseline, spacing: 3) {
+                Txt(v, T.big(26), c.ink, maxLines: 1).monospacedDigit()
+                Txt(u, T.rowSub.with(size: 12), c.ink3)
+            }
+        }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(16)
     }
 }
 

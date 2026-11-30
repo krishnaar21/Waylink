@@ -246,6 +246,7 @@ private struct EnRoute: View {
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
     @State private var dim = false
+    @State private var showOthers = false
 
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt()
@@ -328,21 +329,29 @@ private struct EnRoute: View {
                 .card(20)
             }
             if n.mode == "apple", let r = m.appleRoute {
-                if !m.routeOptions.isEmpty {
-                    SectionGap()
-                    SectionHead("Other routes")
+                Gap(8)
+                // Next turns first; other routes wait behind a small chip in the heading.
+                SectionHead("Next turns") {
+                    if !m.routeOptions.isEmpty {
+                        Chip("\(m.routeOptions.count) other route\(m.routeOptions.count == 1 ? "" : "s")", icon: "route", on: showOthers) {
+                            withAnimation(Motion.spring(380)) { showOthers.toggle() }
+                        }
+                    }
+                }
+                if showOthers && !m.routeOptions.isEmpty {
                     ListCard {
                         ForEach(Array(m.routeOptions.enumerated()), id: \.element.id) { i, o in
                             if i > 0 { Hairline(start: 66) }
                             let diff = o.minutes - Int((Double(n.eta - nowMs()) / 60000).rounded())
                             ListRow(o.via.isEmpty ? "Another way" : "Via \(o.via)", desc: "\(f.num(o.km, 0)) km · \(diff > 0 ? "+\(diff) min" : diff < 0 ? "\(diff) min" : "same time")", icon: "route") {
+                                showOthers = false
                                 m.switchRoute(o.id)
                             }
                         }
                     }
+                    .transition(.opacity.combined(with: .offset(y: -6)))
+                    Gap(12)
                 }
-                SectionGap()
-                SectionHead("Next turns")
                 TurnTimeline(steps: r.steps, idx: n.idx, stepMeters: n.stepMeters, f: f)
             }
             if n.mode == "rehearse" {
