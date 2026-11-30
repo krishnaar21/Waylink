@@ -56,6 +56,7 @@ struct Page<Content: View>: View {
                 .readScroll("page", $y)
         }
         .coordinateSpace(name: "page")
+        .trackScroll($y)
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .overlayPreferenceValue(StickyKey.self) { head in StickyBar(head: head, stuck: y > 6) }
@@ -503,3 +504,45 @@ func filtered(_ b: Binding<String>, _ f: @escaping (String) -> String) -> Bindin
 }
 func digitsOnly(_ n: Int) -> (String) -> String { { String($0.filter(\.isNumber).prefix(n)) } }
 func decimalOnly(_ n: Int) -> (String) -> String { { String($0.filter { $0.isNumber || $0 == "." }.prefix(n)) } }
+
+/// The iOS swipe from the left edge, standing in for Android's back gesture: the view follows the finger a little and
+/// goes back once it's dragged a quarter of the way (or flicked).
+private struct EdgeBack: ViewModifier {
+    let enabled: Bool
+    let action: () -> Void
+    @GestureState private var dx: CGFloat = 0
+    func body(content: Content) -> some View {
+        content
+            .offset(x: enabled ? dx * 0.35 : 0)
+            .overlay(alignment: .leading) {
+                if enabled {
+                    Color.clear.frame(width: 22).contentShape(Rectangle())
+                        .gesture(
+                            DragGesture(minimumDistance: 8, coordinateSpace: .global)
+                                .updating($dx) { v, st, _ in if v.translation.width > abs(v.translation.height) { st = max(0, v.translation.width) } }
+                                .onEnded { v in
+                                    let w = UIScreen.main.bounds.width
+                                    if v.translation.width > w * 0.25 || v.predictedEndTranslation.width > w * 0.45 {
+                                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                                        action()
+                                    }
+                                }
+                        )
+                        .accessibilityHidden(true)
+                }
+            }
+            .animation(Motion.spring(300), value: dx == 0)
+    }
+}
+
+extension View {
+    func edgeBack(_ enabled: Bool, _ action: @escaping () -> Void) -> some View { modifier(EdgeBack(enabled: enabled, action: action)) }
+
+    /// Keeps [y] at the scroll offset. iOS 18+ reads it from the scroll view itself, which stays exact while scrolling;
+    /// iOS 17 relies on the GeometryReader in readScroll.
+    @ViewBuilder func trackScroll(_ y: Binding<CGFloat>) -> some View {
+        if #available(iOS 18.0, *) {
+            onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, v in y.wrappedValue = v }
+        } else { self }
+    }
+}

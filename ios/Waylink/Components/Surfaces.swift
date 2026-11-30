@@ -43,6 +43,7 @@ struct SheetFrame<Content: View>: View {
                             .readScroll("sheet", $y)
                     }
                     .coordinateSpace(name: "sheet")
+                    .trackScroll($y)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
                     .frame(height: max(0, min(contentH, maxH - 80)))

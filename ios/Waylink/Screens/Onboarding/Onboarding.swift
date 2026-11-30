@@ -38,6 +38,7 @@ struct Onboarding: View {
                 LinkBike(onBack: { go(3) }, onFinish: finish, onPair: { finish(false, pair: true) }).transition(.opacity)
             }
         }
+        .edgeBack(step != 0) { go(step == 1 ? 0 : step == 3 ? 1 : 3) }
     }
 
     private func go(_ n: Int) { withAnimation(.easeInOut(duration: 0.2)) { step = n } }
@@ -84,7 +85,7 @@ private struct Intro: View {
                     .frame(maxHeight: .infinity, alignment: .top)
                     .allowsHitTesting(false)
                 VStack(spacing: 0) {
-                    Top(right: "Skip", onRight: onSkip) { LoopWordmark(fontSize: 26) }
+                    Top(right: "Skip", onRight: onSkip) { LoopWordmark(fontSize: 26) }.padding(.horizontal, 24)
                     Spacer(minLength: 0)
                     // The words, one slide a screen wide, following the finger.
                     HStack(spacing: 0) {
@@ -99,7 +100,7 @@ private struct Intro: View {
                             .padding(.horizontal, 24)
                         }
                     }
-                    .frame(width: w, height: 130, alignment: .topLeading)
+                    .frame(width: w, height: 130, alignment: .top)
                     .offset(x: -p * w + CGFloat(SLIDES.count - 1) * w / 2)
                     .frame(width: w, alignment: .center)
                     .clipped()
@@ -152,6 +153,8 @@ private struct Scene: View {
         let kind = looks.scene == "night" ? "night" : looks.scene == "dark" ? "dark" : (c.dark ? "night" : "light")
         let paper: Color = kind == "night" ? Color(argb: 0xFF2E2B25) : kind == "dark" ? Color(argb: 0xFF201013) : Color(argb: 0xFFEBE4D6)
         let pieceW = w * 392 / 390
+        // Scale the road with the screen width so wider iPhones don't stretch it sideways (designed at 390 x 372).
+        let sh = 372 * w / 390
         let first = Int(p.rounded(.down)).clamped(0, 4)
         ZStack(alignment: .bottomLeading) {
             ForEach(first...min(first + 1, 4), id: \.self) { i in
@@ -161,17 +164,17 @@ private struct Scene: View {
                     // the rider beside the incoming call (web: x 515, y 199.3, 140 x 132 of the 1950 x 400 scene)
                     if i == 1 {
                         Image("rider_street").resizable()
-                            .frame(width: pieceW * 140 / 392, height: 372 * 132 / 400)
-                            .offset(x: pieceW * 125 / 392, y: 372 * 199.31 / 400)
+                            .frame(width: pieceW * 140 / 392, height: sh * 132 / 400)
+                            .offset(x: pieceW * 125 / 392, y: sh * 199.31 / 400)
                     }
                 }
-                .frame(width: pieceW, height: 372)
+                .frame(width: pieceW, height: sh)
                 .offset(x: (CGFloat(i) - p) * w)
             }
             // .ride-anim: the rider on the Ride slide, 29 % wide, 11 % up the scene
             RideAnim()
                 .frame(width: w * 0.29, height: w * 0.29 * 330 / 350)
-                .offset(x: w * (2.5 - p) - w * 0.145, y: -372 * 0.11)
+                .offset(x: w * (2.5 - p) - w * 0.145, y: -sh * 0.11)
         }
         .frame(width: w, height: 520, alignment: .bottomLeading)
         .clipped()

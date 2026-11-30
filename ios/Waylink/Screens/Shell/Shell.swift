@@ -20,7 +20,7 @@ struct SheetSpec {
     let eyebrow: String?
     let content: AnyView
     init<V: View>(_ title: String, _ eyebrow: String? = nil, @ViewBuilder content: () -> V) {
-        self.title = title; self.eyebrow = eyebrow; self.content = AnyView(content())
+        self.title = title; self.eyebrow = eyebrow; self.content = AnyView(VStack(alignment: .leading, spacing: 0) { content() })
     }
 }
 
@@ -177,7 +177,7 @@ private struct MainView: View {
             }) { t in
                 if t != shownTab { select(t) } else if nav.page != nil { nav.goPage(nil) }
             } }
-            .ignoresSafeArea(.container, edges: .bottom)
+            // The bar sits above the home indicator (Android pads the nav bar inset); its paper runs to the edge.
             livePill
             fab
             if nav.searching && !live.rideMode {
@@ -198,6 +198,12 @@ private struct MainView: View {
             }
             // The crash countdown sits over everything, calls included.
             if let since = live.crash { CrashOverlay(s: s, since: since, test: live.crashTest, ok: m.crashOk, callNow: m.callForHelp).zIndex(5) }
+        }
+        // Swipe in from the left edge to go back: a sheet first, then search, then an inner page (Android's back).
+        .edgeBack((nav.page != nil || !nav.stack.isEmpty || nav.searching) && !live.rideMode && live.call == nil && live.crash == nil) {
+            if !nav.stack.isEmpty { nav.stack.count > 1 ? nav.back() : nav.close() }
+            else if nav.searching { withAnimation(.easeOut(duration: 0.14)) { nav.searching = false } }
+            else if nav.page != nil { nav.goPage(nil) }
         }
         // Ride mode opens by itself when you pass 15 km/h, if that's switched on.
         .onChange(of: live.speed) { _, v in
