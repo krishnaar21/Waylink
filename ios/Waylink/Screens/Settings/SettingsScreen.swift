@@ -98,6 +98,10 @@ struct SettingsScreen: View {
                     if Platform.caps.readMessages {
                         Hairline(start: 66)
                         ListRow("Auto-reply", desc: "Texts back while you ride", icon: "chat", end: st.autoReply ? "On" : "Off") { nav.openSheet("autoreply") }
+                    } else {
+                        // iPhone: Driving Focus does the replying; the guide shows how to set it up.
+                        Hairline(start: 66)
+                        ListRow("Auto-reply", desc: "Set up Driving Focus to text back", icon: "chat", end: "Guide") { nav.openSheet("ios-focus") }
                     }
                     Hairline(start: 66)
                     ListRow("Crash detection", desc: "A hard fall starts SOS", icon: "siren", end: st.crashDetect ? "On" : "Off") { nav.openSheet("crash") }
@@ -208,6 +212,13 @@ private struct PhoneCard: View {
                         else if Perms.notify == .denied { nav.openSheet("perms") }
                     }
                 }
+            }
+            // iPhone keeps callers and answering to itself; these say so and show the iPhone's own way.
+            if !Platform.caps.readMessages {
+                Hairline(start: 66)
+                ListRow("Answer from the handlebar", desc: "Auto-Answer and a helmet headset", icon: "phone") { nav.openSheet("ios-answer") }
+                Hairline(start: 66)
+                ListRow("Caller names", desc: "iPhone shows “Phone call” on the bike", icon: "info") { nav.openSheet("ios-callers") }
             }
             // Only displays that Bajaj says control music (the NS400Z) send presses outside a call.
             if s.model.connect?.music == true {

@@ -115,6 +115,7 @@ final class AppModel: ObservableObject {
         calls.onChange = { [weak self] ch in self?.phoneCall(ch) }
         Location.shared.onFix = { [weak self] l in
             self?.onFix(l.coordinate.latitude, l.coordinate.longitude, l.speed >= 0 ? l.speed : nil, l.horizontalAccuracy, Int(l.timestamp.timeIntervalSince1970 * 1000))
+            self?.appleFix(l)
         }
         refreshWeather()
         sound.play(.engineStart)
@@ -325,8 +326,9 @@ final class AppModel: ObservableObject {
 
     /// Starts or stops GPS (or the simulated bike's route) to match what needs it.
     private func ensureGeo() {
-        let want = live.rec != nil
-        if want && live.simulated {
+        // Waylink navigation follows the phone's real GPS, even with the simulated bike.
+        let want = live.rec != nil || apple != nil
+        if want && live.simulated && apple == nil {
             Location.shared.stop()
             if simTask == nil {
                 simTask = Task { [weak self] in
@@ -809,7 +811,94 @@ final class AppModel: ObservableObject {
         live.nav = n
     }
 
-    func endNav() { navTask?.cancel(); navTask = nil; live.nav = nil }
+    func endNav() {
+        navTask?.cancel(); navTask = nil; live.nav = nil
+        planTask?.cancel(); planTask = nil
+        if apple != nil { apple = nil; ensureGeo() }
+    }
+
+    // ---------- Waylink navigation (Apple Maps routes) ----------
+    private var apple: AppleNav?
+    private var planTask: Task<Void, Never>?
+    private var lastReroute = 0
+    /// A route is being worked out.
+    @Published var planning = false
+
+    /// Rides to a place with Waylink's own turn-by-turn: Apple Maps plans the route and each turn goes to the bike.
+    func rideWithWaylink(lat: Double, lng: Double, name: String) {
+        startApple(CLLocationCoordinate2D(latitude: lat, longitude: lng), name: name.trimmed.isEmpty ? "your destination" : name.trimmed)
+    }
+
+    /// The same, from what the rider typed: Apple's search finds the place near the phone first.
+    func rideWithWaylink(query: String) {
+        let q = query.trimmed.take(120)
+        guard !q.isEmpty else { toast("Type where you’re riding to."); return }
+        guard hasLocation else { Location.shared.request(); toast("Allow location so Waylink can find your route."); return }
+        planning = true
+        planTask?.cancel()
+        planTask = Task { [weak self] in
+            let near = Location.shared.lastLocation?.coordinate
+            let hit = await AppleNav.find(q, near: near)
+            guard let self, !Task.isCancelled else { return }
+            guard let h = hit else { self.planning = false; self.toast("Couldn’t find “\(q)”. Try a fuller name."); return }
+            self.startApple(h.0, name: h.1)
+        }
+    }
+
+    private func startApple(_ c: CLLocationCoordinate2D, name: String) {
+        guard hasLocation else { Location.shared.request(); toast("Allow location so Waylink can find your route."); return }
+        planning = true
+        planTask?.cancel()
+        planTask = Task { [weak self] in
+            do {
+                let n = try await AppleNav.plan(to: c, name: name)
+                guard let self, !Task.isCancelled else { return }
+                self.planning = false
+                self.navTask?.cancel(); self.navTask = nil
+                self.apple = n
+                self.lastReroute = nowMs()
+                self.showApple(step: 0, stepMeters: n.steps.first?.at ?? n.total, total: n.total)
+                self.ensureGeo()
+                self.toast(self.live.link == .connected ? "Turns are going to your bike." : "Navigating on the phone. Link the bike to see turns on the cluster.")
+            } catch {
+                guard let self, !Task.isCancelled else { return }
+                self.planning = false
+                self.toast("Couldn’t find a route there. Check your connection and try again.")
+            }
+        }
+    }
+
+    private func showApple(step i: Int, stepMeters: Double, total: Double) {
+        guard let n = apple, n.steps.indices.contains(i) else { return }
+        let st = n.steps[i]
+        if let old = live.nav, old.mode == "apple", old.idx != i { buzz(10) }
+        let eta = n.total > 0 ? nowMs() + Int(n.seconds * total / n.total * 1000) : etaFor(total)
+        live.nav = Nav(mode: "apple", idx: i, maneuver: st.maneuver, stepMeters: stepMeters, totalMeters: total,
+                       street: st.street, say: st.say, exit: st.exit, eta: eta)
+    }
+
+    private func appleFix(_ l: CLLocation) {
+        guard let n = apple, live.nav?.mode == "apple", l.horizontalAccuracy >= 0, l.horizontalAccuracy < 200 else { return }
+        switch n.update((l.coordinate.latitude, l.coordinate.longitude), accuracy: l.horizontalAccuracy) {
+        case let .on(step, m, total): showApple(step: step, stepMeters: m, total: total)
+        case .arrived:
+            buzz(20)
+            endNav()
+            toast("You’ve arrived at \(n.name).")
+        case .off:
+            // Off the route: ask for a new one, at most every 20 s.
+            guard nowMs() - lastReroute > 20_000, planTask == nil || !planning else { return }
+            lastReroute = nowMs()
+            let dest = n.dest, name = n.name
+            planTask = Task { [weak self] in
+                guard let fresh = try? await AppleNav.plan(to: dest, name: name) else { return }
+                guard let self, !Task.isCancelled, self.apple != nil else { return }
+                self.apple = fresh
+                self.showApple(step: 0, stepMeters: fresh.steps.first?.at ?? fresh.total, total: fresh.total)
+                self.toast("New route.")
+            }
+        }
+    }
 
     func setTileLayout(_ key: String) {
         guard ["cards", "icons", "list", "pills"].contains(key) else { return }

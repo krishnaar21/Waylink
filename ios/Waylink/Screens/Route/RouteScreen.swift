@@ -45,6 +45,19 @@ private struct Planner: View {
         if !NavApps.go(MapsApp.source, d, picked ? pickLat : nil, picked ? pickLng : nil, near: near) { m.toast("No app can open maps.") }
     }
 
+    /// Waylink's own navigation: a picked place or a link goes straight there; typed words are looked up first.
+    private func rideWaylink() {
+        let d = dest.trimmed
+        if d.isEmpty { m.toast("Where to?"); return }
+        if picked, let la = pickLat, let ln = pickLng { m.rideWithWaylink(lat: la, lng: ln, name: d); return }
+        if GeoLink.isLink(d) {
+            if let g = GeoLink.parse(d) { m.rideWithWaylink(lat: g.0, lng: g.1, name: "the pinned place") }
+            else { m.toast("Waylink can’t read that link. Pick a place from the search, or open it in \(MapsApp.name).") }
+            return
+        }
+        m.rideWithWaylink(query: d)
+    }
+
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt()
         let srcName = MapsApp.name
@@ -56,13 +69,13 @@ private struct Planner: View {
             Gap(6)
             SectionHead("Where to?")
             // .sec-note: tucked 6 up under the heading, inset like it, 12 above the card
-            Txt("Opens in \(srcName), which guides you on the phone. iPhone doesn’t let other apps read its turns.", T.row.with(lineHeight: 20.3), c.ink3)
+            Txt("Waylink plans the route with Apple Maps and sends each turn to your bike. \(srcName) can still guide you, but only on the phone: iPhone doesn’t let other apps read its turns.", T.row.with(lineHeight: 20.3), c.ink3)
                 .offset(y: -6).padding(.horizontal, 14)
             Gap(6)
             VStack(alignment: .leading, spacing: 0) {
                 Txt("Destination", T.eyebrow, c.ink3)
                 Gap(8)
-                Input($dest, placeholder: "Search, or paste a Maps link", label: "Destination", caps: .words, maxLength: 600, onDone: openMaps)
+                Input($dest, placeholder: "Search, or paste a Maps link", label: "Destination", caps: .words, maxLength: 600, onDone: rideWaylink)
                     .onChange(of: dest) { _, x in
                         if let pf = pickFor, x.trimmed != pf { pickLat = nil; pickLng = nil; pickFor = nil }
                     }
@@ -91,9 +104,12 @@ private struct Planner: View {
                 }
                 Gap(12)
                 // A picked place navigates straight there; typed words open the maps app's search so the rider picks the right one.
-                if picked || q.isEmpty { Btn("Navigate in \(srcName)", icon: "nav", fill: true, action: openMaps) }
-                else if GeoLink.isLink(q) { Btn("Open link in \(srcName)", icon: MapsApp.icon, fill: true, action: openMaps) }
-                else { Btn("Search in \(srcName)", icon: MapsApp.icon, fill: true, action: openMaps) }
+                Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
+                    .opacity(m.planning ? 0.6 : 1)
+                Gap(8)
+                if picked || q.isEmpty { Btn("Navigate in \(srcName)", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps) }
+                else if GeoLink.isLink(q) { Btn("Open link in \(srcName)", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps) }
+                else { Btn("Search in \(srcName)", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps) }
             }
             .padding(.horizontal, 20).padding(.vertical, 18)
             .card(20)
@@ -243,7 +259,7 @@ private struct EnRoute: View {
         // Under 100 m the bike blinks the arrow; the phone does the same.
         let blink = n.stepMeters < 100 && !Motion.still
         Page(bottom: TABBAR_H) {
-            PageHead("En route", sub: n.mode == "rehearse" ? "Rehearsing a route" : n.mode == "maps" ? "Following \(MapsApp.name)" : "Testing one turn") {
+            PageHead("En route", sub: n.mode == "rehearse" ? "Rehearsing a route" : n.mode == "maps" ? "Following \(MapsApp.name)" : n.mode == "apple" ? "Waylink navigation" : "Testing one turn") {
                 Txt(linked ? "On the bike" : "Phone only", T.rowSub.with(weight: 500), linked ? c.sageInk : c.ink3)
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .background(linked ? c.tintSage : c.raised, in: Capsule())
@@ -286,7 +302,7 @@ private struct EnRoute: View {
                     Spacer(minLength: 0)
                     Chip("Next turn", icon: "chev") { m.nextTurn() }
                 }
-            } else {
+            } else if n.mode != "apple" {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {
                         Txt("Distance to turn", T.eyebrow, c.ink3).frame(maxWidth: .infinity, alignment: .leading)
@@ -530,13 +546,22 @@ private struct ManeuverCell: View {
 /// The three steps behind "How this works" on the Route tab.
 struct HowToSteps: View {
     let srcName: String
-    @Environment(\.w) private var c
     var body: some View {
-        let steps: [(String, String)] = [
-            ("Navigate in \(srcName),", " which guides you on the phone. iPhone doesn’t let Waylink read its turns, so the bike keeps showing the time, calls and your trips."),
+        NumberedSteps([
+            ("Ride with Waylink:", " pick where you’re going and Waylink plans the route with Apple Maps, then sends each turn and distance to your bike."),
+            ("Or navigate in \(srcName),", " which guides you on the phone only. iPhone doesn’t let Waylink read its turns."),
             ("Rehearse a route", " to see how turns look on your bike’s display before you ride."),
             ("Test one turn", " to check a single arrow and distance on the display."),
-        ]
+        ])
+    }
+}
+
+/// Numbered steps in a card: a bold lead and the rest in grey, as the route how-to.
+struct NumberedSteps: View {
+    let steps: [(String, String)]
+    @Environment(\.w) private var c
+    init(_ steps: [(String, String)]) { self.steps = steps }
+    var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(Array(steps.enumerated()), id: \.offset) { i, st in
                 HStack(alignment: .top, spacing: 12) {

@@ -204,6 +204,7 @@ struct HandlebarSample: View {
 /// Where the M button is, what it does outside a call, and what a press and a hold do, as the owner's manual has it.
 struct HandlebarBody: View {
     let model: BikeModel
+    @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
     var body: some View {
         let cx = model.connect
@@ -228,6 +229,12 @@ struct HandlebarBody: View {
                 ListRow("Press, under 1 second", desc: "Answers a test call", icon: "hand", chevron: false, compact: true)
                 Hairline(start: 66)
                 ListRow("Hold, over 3 seconds", desc: "Declines or ends it on the display", icon: "hand", chevron: false, compact: true)
+            }
+            if !Platform.caps.readMessages {
+                Gap(12)
+                ListCard(flat: true) {
+                    ListRow("Answer calls without touching the phone", desc: "Auto-Answer and a helmet headset", icon: "phone", compact: true) { nav.open("ios-answer") }
+                }
             }
         }
     }

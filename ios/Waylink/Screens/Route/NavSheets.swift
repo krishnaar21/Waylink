@@ -36,6 +36,9 @@ func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "cluster":
         // The Street names switch lives here, beside the sample it changes.
         return SheetSpec("On your bike", "Sample display") { ClusterSheetBody(kind: arg.ifEmpty("all")) }
+    case "ios-focus": return SheetSpec("Auto-reply on iPhone", "Riding") { IosGuide.focus }
+    case "ios-answer": return SheetSpec("Answer from the handlebar", "Calls") { IosGuide.answer }
+    case "ios-callers": return SheetSpec("Caller names", "Calls") { IosGuide.callers }
     case "nearby":
         guard let k = Nearby.Kind.of(arg) else { return nil }
         return SheetSpec("\(k.title) nearby", "Nearest first") { NearbyBody(kind: k) }
@@ -373,7 +376,14 @@ private struct PlaceOpenBody: View {
             .padding(.horizontal, 14).padding(.vertical, 12)
             .card(16)
             Gap(18)
-            Btn(exact || link ? "Navigate in \(MapsApp.name)" : "Search in \(MapsApp.name)", kind: .accent, icon: exact ? "nav" : MapsApp.icon, fill: true) {
+            Btn("Ride with Waylink", kind: .accent, icon: "nav", fill: true) {
+                if let la = p.lat, let ln = p.lng { m.rideWithWaylink(lat: la, lng: ln, name: p.name) }
+                else if let g = GeoLink.parse(p.address) { m.rideWithWaylink(lat: g.0, lng: g.1, name: p.name) }
+                else { m.rideWithWaylink(query: p.address.ifBlank(p.name)) }
+                nav.close(); nav.goTab(.route)
+            }
+            Gap(8)
+            Btn(exact || link ? "Navigate in \(MapsApp.name)" : "Search in \(MapsApp.name)", kind: .line, icon: exact ? "nav" : MapsApp.icon, fill: true) {
                 if NavApps.go(MapsApp.source, p.address.ifBlank(p.name), p.lat, p.lng) { nav.close() } else { m.toast("No app can open maps.") }
             }
             Gap(8)
@@ -441,5 +451,67 @@ private struct NearbyBody: View {
         }
         .onAppear { guard !started else { return }; started = true; load() }
         .task(id: busy) { if busy { try? await Task.sleep(nanoseconds: 45_000_000_000); busy = false } }
+    }
+}
+
+/// Guides for what iPhone keeps to itself. iOS doesn't let apps read or answer messages and calls, so these show how
+/// to get the same result with the iPhone's own settings.
+@MainActor
+enum IosGuide {
+    private static func open(_ s: String) { if let u = URL(string: s) { UIApplication.shared.open(u) } }
+
+    static var focus: some View {
+        GuideBody(lead: "Waylink can’t read or answer messages on iPhone. Driving Focus can: it silences chats while you ride and texts people back for you.",
+                  steps: [
+                    ("Open Settings, then Focus,", " and tap + to add Driving if it isn’t there yet."),
+                    ("Turn on Auto-Reply,", " and choose who gets it: Recents, Favourites or All Contacts."),
+                    ("Write your message,", " for example “Riding right now, I’ll call you back.”"),
+                    ("Set it to turn on by itself:", " under Turn On Automatically, pick When Connected to Car Bluetooth or While Driving."),
+                  ],
+                  hint: "Anyone can still reach you by sending “urgent”, which breaks through Driving Focus.",
+                  button: "Open Settings", go: { open(UIApplication.openSettingsURLString) })
+    }
+
+    static var answer: some View {
+        GuideBody(lead: "iPhone doesn’t let apps pick up calls, so the bike’s answer button can’t take a call on its own. Two iPhone settings do the job instead.",
+                  steps: [
+                    ("Pair a helmet headset", " with the iPhone. Most have a button that answers and hangs up, and the call plays in your helmet."),
+                    ("Or turn on Auto-Answer Calls:", " Settings, Accessibility, Touch, Call Audio Routing, Auto-Answer Calls. Pick a few seconds so you can still decline."),
+                    ("Set Call Audio Routing to Bluetooth Headset", " on the same screen, so answered calls go to your helmet, not the phone speaker."),
+                  ],
+                  hint: "The bike still shows that a call is coming in, and the iPhone’s own crash detection works alongside Waylink’s.",
+                  button: "Open Settings", go: { open(UIApplication.openSettingsURLString) })
+    }
+
+    static var callers: some View {
+        GuideBody(lead: "iPhone tells apps that a call is ringing, but not who is calling. So on iPhone your bike shows “Phone call” instead of the caller’s name.",
+                  steps: [
+                    ("Check who’s calling", " on your helmet headset, which reads the name out if it supports that."),
+                    ("Or glance at the phone", " when you’ve stopped. Waylink never answers or declines for you."),
+                  ],
+                  hint: "This is an iPhone rule, not a setting. Android phones show the caller’s name on the bike.",
+                  button: nil, go: nil)
+    }
+}
+
+private struct GuideBody: View {
+    let lead: String
+    let steps: [(String, String)]
+    let hint: String
+    let button: String?
+    let go: (() -> Void)?
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Gap(8)
+            Txt(lead, T.body.with(size: 15.5, lineHeight: 23), c.ink2)
+            Gap(16)
+            NumberedSteps(steps)
+            Hint(hint)
+            if let button, let go {
+                Gap(16)
+                Btn(button, kind: .accent, icon: "settings", fill: true, action: go)
+            }
+        }
     }
 }

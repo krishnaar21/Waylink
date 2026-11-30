@@ -114,9 +114,12 @@ struct AlertsScreen: View {
                 }
             }
             if !Platform.caps.readMessages {
-                Txt("iPhone keeps callers’ names private and doesn’t let apps read WhatsApp or text notifications, so those stay on the phone.",
-                    T.row.with(size: 13.5, lineHeight: 21), c.ink3)
-                    .padding(.top, 10).padding(.horizontal, 4)
+                VStack(alignment: .leading, spacing: 6) {
+                    Txt("On iPhone your bike shows “Phone call”, not the caller’s name: iPhone keeps callers private from apps. WhatsApp and text alerts stay on the phone too.",
+                        T.row.with(size: 13.5, lineHeight: 21), c.ink3)
+                    LinkText("About caller names") { nav.openSheet("ios-callers") }
+                }
+                .padding(.top, 10).padding(.horizontal, 4)
             }
 
             SectionGap()
