@@ -12,14 +12,26 @@
 		A10000000000000000000007 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000008 /* GoogleUserMessagingPlatform */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		A100000000000000000000B6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000060 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000050;
+			remoteInfo = Waylink;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		A10000000000000000000010 /* Waylink.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Waylink.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000011 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000012 /* Core */ = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Core; sourceTree = "<group>"; };
+		A100000000000000000000B0 /* WaylinkUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WaylinkUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000020 /* Waylink */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Waylink; sourceTree = "<group>"; };
+		A100000000000000000000B1 /* WaylinkUITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = WaylinkUITests; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -33,6 +45,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A100000000000000000000B2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,6 +59,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000020 /* Waylink */,
+				A100000000000000000000B1 /* WaylinkUITests */,
 				A10000000000000000000012 /* Core */,
 				A10000000000000000000042 /* Config */,
 				A10000000000000000000041 /* Products */,
@@ -50,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000010 /* Waylink.app */,
+				A100000000000000000000B0 /* WaylinkUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -90,6 +111,27 @@
 			productReference = A10000000000000000000010 /* Waylink.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A100000000000000000000B5 /* WaylinkUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A100000000000000000000B8 /* Build configuration list for PBXNativeTarget "WaylinkUITests" */;
+			buildPhases = (
+				A100000000000000000000B3 /* Sources */,
+				A100000000000000000000B2 /* Frameworks */,
+				A100000000000000000000B4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A100000000000000000000B7 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A100000000000000000000B1 /* WaylinkUITests */,
+			);
+			name = WaylinkUITests;
+			productName = WaylinkUITests;
+			productReference = A100000000000000000000B0 /* WaylinkUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -102,6 +144,10 @@
 				TargetAttributes = {
 					A10000000000000000000050 = {
 						CreatedOnToolsVersion = 16.0;
+					};
+					A100000000000000000000B5 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = A10000000000000000000050;
 					};
 				};
 			};
@@ -125,12 +171,20 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000050 /* Waylink */,
+				A100000000000000000000B5 /* WaylinkUITests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		A10000000000000000000052 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A100000000000000000000B4 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -147,7 +201,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A100000000000000000000B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A100000000000000000000B7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000050 /* Waylink */;
+			targetProxy = A100000000000000000000B6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000062 /* Debug */ = {
@@ -253,6 +322,36 @@
 			};
 			name = Release;
 		};
+		A100000000000000000000B9 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.waylink.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Waylink;
+			};
+			name = Debug;
+		};
+		A100000000000000000000BA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = app.waylink.ios.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Waylink;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -270,6 +369,15 @@
 			buildConfigurations = (
 				A10000000000000000000071 /* Debug */,
 				A10000000000000000000072 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A100000000000000000000B8 /* Build configuration list for PBXNativeTarget "WaylinkUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100000000000000000000B9 /* Debug */,
+				A100000000000000000000BA /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

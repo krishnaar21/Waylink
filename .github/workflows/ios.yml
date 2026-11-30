@@ -65,6 +65,16 @@ jobs:
           shoot today-cool paper 0 today
           shoot today-night obsidian 1 today
           ls shots
+      - name: Tap test
+        if: success() || failure()
+        timeout-minutes: 20
+        run: |
+          # Taps the tab bar, the + button and Ride mode on the simulator, so a layout change can't leave them dead.
+          NAME=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
+          set -o pipefail
+          xcodebuild test -project Waylink.xcodeproj -scheme Waylink -destination "platform=iOS Simulator,name=$NAME" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || { grep -E "error|failed|XCTAssert|Test Case" test.log | tail -n 60; exit 1; }
+          grep -E "Test Case|Executed" test.log | tail -n 20
       - name: Contact sheet in the log
         if: success()
         run: |

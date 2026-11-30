@@ -13,13 +13,12 @@ enum Tab: String, CaseIterable, Identifiable {
 /// Room the tab bar takes at the bottom of every page.
 let TABBAR_H: CGFloat = 80
 
-/// The home indicator's height on this phone (0 on phones with a Home button).
-@MainActor var safeBottom: CGFloat {
-    (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.keyWindow?.safeAreaInsets.bottom ?? 0
-}
-/// Space under the tab icons: Android pads only its slim gesture bar, so the iPhone's 34 pt home indicator is mostly
-/// shared with the bar's own 10 pt rather than added to it.
-@MainActor var tabBottomPad: CGFloat { max(10, safeBottom - 10) }
+/// On phones with a home indicator, the tab bar and + button sit this much lower than the safe area puts them, so the
+/// icons aren't floating 44 pt above the screen edge (Android only pads its slim gesture bar). Read once at launch.
+@MainActor let tabDrop: CGFloat = {
+    let b = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets.bottom ?? 0
+    return b > 0 ? 20 : 0
+}()
 let PAGES: Set<String> = ["logbook", "fuel", "profile"]
 
 /// A sheet: its headline, a small eyebrow, and what it shows.
@@ -186,7 +185,8 @@ private struct MainView: View {
             }) { t in
                 if t != shownTab { select(t) } else if nav.page != nil { nav.goPage(nil) }
             } }
-            .ignoresSafeArea(.container, edges: .bottom)
+            // Laid out inside the safe area (so it stays tappable), then nudged down into the home indicator's room.
+            .offset(y: tabDrop)
             livePill
             fab
             if nav.searching && !live.rideMode {
@@ -228,7 +228,7 @@ private struct MainView: View {
         }
         // Once a day, with no bike linked or paired, Today offers to pair (web pair-intro nudge).
         .task(id: nav.tab) {
-            guard nav.tab == .today, s.onboarded, live.scenario == nil, s.vehicle.bike.id == nil, live.link == .idle else { return }
+            guard !Launch.uitest, nav.tab == .today, s.onboarded, live.scenario == nil, s.vehicle.bike.id == nil, live.link == .idle else { return }
             let d0 = LocalDay.today(); let day = "\(d0.year)-\(d0.month)-\(d0.day)"
             if UserDefaults.standard.string(forKey: "pair-nudge") == day { return }
             try? await Task.sleep(nanoseconds: 2_600_000_000)
@@ -305,9 +305,9 @@ private struct MainView: View {
                         removal: .opacity.combined(with: .scale(scale: 0.82)).combined(with: .offset(y: 24)).animation(Motion.spring(320))))
                 }
             }
-            .padding(.trailing, 16).padding(.bottom, tabBottomPad - 10 + TABBAR_H + 22)
+            .padding(.trailing, 16).padding(.bottom, TABBAR_H + 22)
         }
-        .ignoresSafeArea(.container, edges: .bottom)
+        .offset(y: tabDrop)
         .animation(Motion.spring(320), value: on)
     }
 }
@@ -457,7 +457,7 @@ private struct TabBar: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, tabBottomPad)
+                .padding(.horizontal, 22).padding(.top, 12).padding(.bottom, 10)
                 .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
             }
             .background(c.bg.opacity(0.985).ignoresSafeArea(edges: .bottom))

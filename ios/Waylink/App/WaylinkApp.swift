@@ -9,6 +9,8 @@ enum Launch {
     static var dark: Bool? { args.object(forKey: "dark") == nil ? nil : args.bool(forKey: "dark") }
     static var sample: Bool { args.bool(forKey: "sample") }
     static var fresh: Bool { args.bool(forKey: "fresh") }
+    /// UI tests: no nudges popping over what the test taps.
+    static var uitest: Bool { args.bool(forKey: "uitest") }
 }
 
 @main
