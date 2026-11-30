@@ -297,8 +297,6 @@ private struct EnRoute: View {
                     if n.mode == "apple" { EnStat(k: "Time", v: mins(Double(n.eta - nowMs()) / 1000)) }
                 }
                 .padding(.top, 14)
-                Txt(s.settings.streetNames ? "The bike shows the arrow, distances, arrival time and street." : "Street names stay on your phone. The bike shows the arrow, distances and arrival time.",
-                    T.row.with(size: 13.5), c.ink3).padding(.top, 12)
             }
             .padding(20)
             .card(24)
@@ -418,27 +416,26 @@ private struct TurnTimeline: View {
                     // The rail: a line through every dot, stopping at the last.
                     ZStack(alignment: .top) {
                         Rectangle().fill(c.inkA(0.12)).frame(width: 2)
-                            .padding(.top, k == 0 ? 18 : 0).padding(.bottom, k == ahead.count - 1 ? 30 : 0)
-                        Circle().fill(k == 0 ? c.accent : c.ink4).frame(width: 10, height: 10).padding(.top, 14)
+                            .padding(.top, k == 0 ? 26 : 0).padding(.bottom, k == ahead.count - 1 ? 40 : 0)
+                        Circle().fill(k == 0 ? c.accent : c.ink4).frame(width: 10, height: 10).padding(.top, 22)
                     }
                     .frame(width: 12)
-                    TurnArrow(glyph: Maneuvers.of(e.element.maneuver).glyph, exit: e.element.exit, faint: 0.25, sw: 10)
-                        .frame(width: 26, height: 32)
-                        .frame(width: 40, height: 40)
-                        .background(c.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Txt(e.element.say, T.body.with(size: 15.5, lineHeight: 21), c.ink, maxLines: 2)
-                        Txt("in \(v) \(u)", T.row, c.ink3)
+                    TurnArrow(glyph: Maneuvers.of(e.element.maneuver).glyph, exit: e.element.exit, faint: 0.25, sw: 11)
+                        .frame(width: 34, height: 42)
+                        .frame(width: 56, height: 56)
+                        .background(c.raised, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Txt("in \(v) \(u)", T.big(20), c.ink, maxLines: 1).monospacedDigit()
+                        Txt(e.element.say, T.body.with(size: 16.5, lineHeight: 22), c.ink2, maxLines: 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 2)
                 }
-                .padding(.bottom, 14)
+                .padding(.bottom, 18)
             }
             if ahead.isEmpty { Txt("Nothing after this. You’re nearly there.", T.row, c.ink3) }
         }
-        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
-        .card(20)
+        .padding(.horizontal, 4).padding(.top, 2)
     }
 }
 

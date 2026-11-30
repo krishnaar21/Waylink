@@ -38,6 +38,6 @@ final class TapTests: XCTestCase {
         let ride = app.staticTexts["Ride mode"].firstMatch
         need(ride.waitForExistence(timeout: 5), "Quick actions sheet didn't open", app)
         ride.tap()
-        need(app.staticTexts["Hold anywhere to leave"].firstMatch.waitForExistence(timeout: 5), "Ride mode didn't open", app)
+        need(el(app, "ride-leave").waitForExistence(timeout: 5), "Ride mode didn't open", app)
     }
 }

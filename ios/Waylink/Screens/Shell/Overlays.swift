@@ -72,7 +72,7 @@ struct RideMode: View {
                 c.bg.ignoresSafeArea()
                 if let n = live.nav {
                     NavRide(n: n, s: s, live: live, f: f, fs: fs, trip: trip, navFirst: navFirst, screenW: geo.size.width)
-                        .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 180)
+                        .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 70)
                 } else {
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {
@@ -109,17 +109,30 @@ struct RideMode: View {
                     }
                     .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.horizontal, 24).padding(.top, 42).padding(.bottom, 180)
+                .padding(.horizontal, 24).padding(.top, 42).padding(.bottom, 90)
                 }
-                Text(s.settings.autoRide ? "Auto-opens · Settings › Riding" : "Auto-open · Settings › Riding")
-                    .tstyle(T.rowSub.with(size: 12.5)).underline().foregroundStyle(c.ink3)
-                    .padding(.horizontal, 8).padding(.vertical, 6)
-                    .contentShape(Rectangle()).onTapGesture(perform: onSettings).accessibilityAddTraits(.isButton)
-                    .padding(.bottom, 140)
+                // One quiet line at the bottom: how to leave on the left, the auto-open setting on the right, and under it
+                // a thin bar that fills while you hold, so nothing sits over the content.
                 TimelineView(.animation(paused: holdStart == nil && release == nil)) { tl in
-                    HoldToLeave(p: progress(tl.date), onLeave: onLeave)
+                    let p = progress(tl.date)
+                    VStack(spacing: 10) {
+                        HStack(alignment: .firstTextBaseline) {
+                            HoldToLeave(p: p, onLeave: onLeave)
+                            Spacer(minLength: 12)
+                            Text(s.settings.autoRide ? "Auto-opens · Settings › Riding" : "Auto-open · Settings › Riding")
+                                .tstyle(T.rowSub.with(size: 13)).underline().foregroundStyle(c.ink3).lineLimit(1)
+                                .padding(.vertical, 6)
+                                .contentShape(Rectangle()).onTapGesture(perform: onSettings).accessibilityAddTraits(.isButton)
+                        }
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(c.segOff)
+                            Capsule().fill(c.accent).frame(width: max(0, (geo.size.width - 48) * p))
+                        }
+                        .frame(height: 3)
+                        .opacity(p > 0 ? 1 : 0.5)
+                    }
+                    .padding(.horizontal, 24).padding(.bottom, 12)
                 }
-                .padding(.bottom, 16)
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
@@ -334,48 +347,61 @@ private struct NavRide: View {
             }
             .padding(.horizontal, 4)
             if navFirst {
-                // The turn, as big as it goes.
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .center, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(alignment: .lastTextBaseline, spacing: 4) {
-                                Txt(dv, T.big(92), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.5)
-                                Txt(du, T.rowSub.with(size: 20), c.ink3)
-                            }
-                            Txt(n.say.ifEmpty(man.label), T.body.with(size: 21, lineHeight: 27), c.ink, maxLines: 3)
+                // Turns first: the arrow top left with the distance and words under it; engine, trip and distance left
+                // stacked on the right; the speed in the card below.
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 96, height: 118)
+                        HStack(alignment: .lastTextBaseline, spacing: 4) {
+                            Txt(dv, T.big(88), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.5)
+                            Txt(du, T.rowSub.with(size: 20), c.ink3)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 112, height: 138)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 18) { stats }
+                        .padding(.top, 8)
                 }
-                .frame(maxHeight: .infinity)
-                card(top: {
-                    HStack(alignment: .lastTextBaseline, spacing: 6) {
-                        Txt(f.num(live.speed), T.big(64), c.ink, maxLines: 1).monospacedDigit()
-                        Txt("km/h", T.rowSub.with(size: 15), c.ink3)
-                        Spacer()
-                        tags
-                    }
-                })
+                .padding(.top, 34)
+                Txt(n.say.ifEmpty(man.label), T.body.with(size: 22, lineHeight: 29), c.ink, maxLines: 3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 6)
+                Spacer(minLength: 16)
+                HStack(alignment: .lastTextBaseline, spacing: 8) {
+                    Txt(f.num(live.speed), T.big(72), c.ink, maxLines: 1).monospacedDigit()
+                    Txt("km/h", T.rowSub.with(size: 16), c.ink3)
+                    Spacer()
+                    tags
+                }
+                .padding(.horizontal, 22).padding(.vertical, 22)
+                .card(26)
             } else {
+                // Speed first: the dial a little lower, then the tall turn card.
                 VStack(spacing: 0) {
                     SpeedDial(speed: Double(live.speed), max: maxKmh(s.model.engine), sub: "\(trip) km", big: f.num(live.speed), screenW: screenW * 0.9)
                     tags.padding(.top, 12)
                 }
+                .padding(.top, 36)
                 .frame(maxHeight: .infinity)
-                card(top: {
+                VStack(alignment: .leading, spacing: 0) {
+                    // Row 1: the distance, and the arrow on the right. Row 2: the words, full width.
                     HStack(alignment: .center, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(alignment: .lastTextBaseline, spacing: 4) {
-                                Txt(dv, T.big(60), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.6)
-                                Txt(du, T.rowSub.with(size: 16), c.ink3)
-                            }
-                            Txt(n.say.ifEmpty(man.label), T.body.with(size: 17, lineHeight: 22), c.ink2, maxLines: 2)
+                        HStack(alignment: .lastTextBaseline, spacing: 4) {
+                            Txt(dv, T.big(64), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.6)
+                            Txt(du, T.rowSub.with(size: 17), c.ink3)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 84, height: 104)
+                        TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 76, height: 94)
                     }
-                })
+                    Txt(n.say.ifEmpty(man.label), T.body.with(size: 20, lineHeight: 26), c.ink, maxLines: 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 10)
+                    Spacer().frame(height: 28)
+                    c.inkA(0.09).frame(height: 0.5)
+                    Spacer().frame(height: 18)
+                    HStack(spacing: 0) { stats }
+                }
+                .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 22)
+                .card(26)
             }
             // Which view: two dots, the swipe's only hint.
             HStack(spacing: 6) {
@@ -399,22 +425,12 @@ private struct NavRide: View {
         }
     }
 
-    /// The tall card: [top] first, then a clear gap, a hairline and the second half with engine, trip and distance left.
-    private func card<Top: View>(@ViewBuilder top: () -> Top) -> some View {
+    /// Engine (when the bike sends it), trip and distance left.
+    @ViewBuilder private var stats: some View {
         let (tv, tu) = distText(n.totalMeters, f)
-        return VStack(alignment: .leading, spacing: 0) {
-            top()
-            Spacer().frame(height: 26)
-            c.inkA(0.09).frame(height: 0.5)
-            Spacer().frame(height: 18)
-            HStack(spacing: 0) {
-                if let e = live.engine { stat("Engine", "\(e)", "°C") }
-                stat(live.rec != nil ? "This ride" : "Trip A", trip, "km")
-                stat("Left", tv, tu)
-            }
-        }
-        .padding(.horizontal, 22).padding(.top, 24).padding(.bottom, 22)
-        .card(26)
+        if let e = live.engine { stat("Engine", "\(e)", "°C") }
+        stat(live.rec != nil ? "This ride" : "Trip A", trip, "km")
+        stat("Left", tv, tu)
     }
 
     private func stat(_ k: String, _ v: String, _ u: String) -> some View {
@@ -425,7 +441,7 @@ private struct NavRide: View {
                 Txt(u, T.rowSub.with(size: 12), c.ink3)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: navFirst ? nil : .infinity, alignment: .leading)
     }
 }
 
@@ -451,22 +467,11 @@ private struct HoldToLeave: View {
     let onLeave: () -> Void
     @Environment(\.w) private var c
     var body: some View {
-        VStack(spacing: 8) {
-            Canvas { ctx, size in
-                let k = size.width / 26
-                let r = CGRect(x: 2 * k, y: 2 * k, width: 22 * k, height: 22 * k)
-                ctx.stroke(Path(ellipseIn: r), with: .color(c.segOff), lineWidth: 2 * k)
-                var a = Path()
-                a.addArc(center: CGPoint(x: 13 * k, y: 13 * k), radius: 11 * k, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * p), clockwise: false)
-                if p > 0 { ctx.stroke(a, with: .color(c.ink), lineWidth: 2 * k) }
-                ctx.fill(Path(ellipseIn: CGRect(x: 9 * k, y: 9 * k, width: 8 * k, height: 8 * k)), with: .color(c.ink3))
-            }
-            .frame(width: 52, height: 52)
-            Txt("Hold anywhere to leave", T.rowSub.with(size: 13.5), c.ink3)
-        }
-        .padding(8)
-        .accessibilityElement(children: .ignore).accessibilityLabel("Leave ride mode").accessibilityAddTraits(.isButton)
-        .accessibilityAction { onLeave() }
+        Txt(p > 0 ? "Keep holding…" : "Hold anywhere to leave", T.rowSub.with(size: 13, weight: p > 0 ? 600 : 400), p > 0 ? c.ink : c.ink3, maxLines: 1)
+            .padding(.vertical, 6)
+            .accessibilityElement(children: .ignore).accessibilityLabel("Leave ride mode").accessibilityAddTraits(.isButton)
+            .accessibilityIdentifier("ride-leave")
+            .accessibilityAction { onLeave() }
     }
 }
 
