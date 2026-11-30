@@ -107,9 +107,8 @@ private struct Planner: View {
                 Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
                     .opacity(m.planning ? 0.6 : 1)
                 Gap(8)
-                if picked || q.isEmpty { Btn("Navigate in \(srcName)", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps) }
-                else if GeoLink.isLink(q) { Btn("Open link in \(srcName)", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps) }
-                else { Btn("Search in \(srcName)", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps) }
+                // The maps app guides on the phone only; its turns never reach the bike on iPhone.
+                Btn("Open in \(srcName), phone only", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps)
             }
             .padding(.horizontal, 20).padding(.vertical, 18)
             .card(20)

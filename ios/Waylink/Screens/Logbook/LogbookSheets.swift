@@ -137,8 +137,9 @@ private struct SvcEditBody: View {
                 FormField("Due by") {
                     HStack(spacing: 8) {
                         ForEach([("km", "Distance"), ("time", "Time"), ("both", "Both")], id: \.0) { k, t in
-                            Chip(t, on: by == k) { by = k }.frame(maxWidth: .infinity)
+                            Chip(t, on: by == k) { by = k }
                         }
+                        Spacer(minLength: 0)
                     }
                 }
                 if km { FormField("Every") { NumStepper(value: filtered($everyKm, digitsOnly(7)), suffix: "km", label: "Every, km", step: 500, kind: .number) } }

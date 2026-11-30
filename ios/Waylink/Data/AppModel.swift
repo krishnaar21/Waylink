@@ -1173,11 +1173,9 @@ final class AppModel: ObservableObject {
     /// One location fix, then the place it's in (town and state), or a reason. Asks for location the first time.
     private func locate(_ done: @escaping (Double, Double, String, String) -> Void, fail: @escaping (String) -> Void) {
         if Location.shared.undetermined {
-            Location.shared.onAuth = { [weak self] in
-                Location.shared.onAuth = nil
-                if Location.shared.allowed { self?.locate(done, fail: fail) } else { fail("Location is off. Allow it, or add your city in Profile.") }
+            Location.shared.ask { [weak self] in
+                if Location.shared.allowed { self?.locate(done, fail: fail) } else { fail("Location is off. Allow it in iOS Settings, or add your city in Profile.") }
             }
-            Location.shared.request()
             return
         }
         guard hasLocation else { fail("Location is off. Allow it, or add your city in Profile."); return }

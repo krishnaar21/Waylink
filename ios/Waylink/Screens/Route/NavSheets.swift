@@ -302,7 +302,7 @@ private struct PermsBody: View {
         switch p.key {
         case "location":
             let loc = Location.shared
-            if loc.undetermined { loc.onAuth = { tick += 1 }; loc.request() } else { Perms.openAppSettings() }
+            if loc.undetermined { loc.ask { tick += 1 } } else { Perms.openAppSettings() }
         case "notify":
             if Perms.notify == .notDetermined { Reminders.ask { _ in Perms.refresh { tick += 1 } } } else { Perms.openAppSettings() }
         default:
@@ -383,7 +383,7 @@ private struct PlaceOpenBody: View {
                 nav.close(); nav.goTab(.route)
             }
             Gap(8)
-            Btn(exact || link ? "Navigate in \(MapsApp.name)" : "Search in \(MapsApp.name)", kind: .line, icon: exact ? "nav" : MapsApp.icon, fill: true) {
+            Btn("Open in \(MapsApp.name), phone only", kind: .line, icon: exact ? "nav" : MapsApp.icon, fill: true) {
                 if NavApps.go(MapsApp.source, p.address.ifBlank(p.name), p.lat, p.lng) { nav.close() } else { m.toast("No app can open maps.") }
             }
             Gap(8)

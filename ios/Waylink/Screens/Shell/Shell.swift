@@ -13,12 +13,6 @@ enum Tab: String, CaseIterable, Identifiable {
 /// Room the tab bar takes at the bottom of every page.
 let TABBAR_H: CGFloat = 80
 
-/// On phones with a home indicator, the tab bar and + button sit this much lower than the safe area puts them, so the
-/// icons aren't floating 44 pt above the screen edge (Android only pads its slim gesture bar). Read once at launch.
-@MainActor let tabDrop: CGFloat = {
-    let b = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.safeAreaInsets.bottom ?? 0
-    return b > 0 ? 20 : 0
-}()
 let PAGES: Set<String> = ["logbook", "fuel", "profile"]
 
 /// A sheet: its headline, a small eyebrow, and what it shows.
@@ -66,12 +60,9 @@ final class Shell: ObservableObject {
         let loc = Location.shared
         if m?.live.simulated == true || loc.allowed { then(); return }
         if loc.undetermined {
-            loc.onAuth = { [weak self] in
-                if loc.undetermined { return }
-                loc.onAuth = nil
+            loc.ask { [weak self] in
                 if loc.allowed { then() } else { self?.m?.toast("Location is off. Allow it in iOS Settings, or use the simulated bike.") }
             }
-            loc.request()
         } else {
             m?.toast("Location is off. Allow it in iOS Settings, or use the simulated bike.")
         }
@@ -169,6 +160,11 @@ private struct MainView: View {
     @Environment(\.w) private var c
     @State private var wasSlow = true
     @State private var tapTab: Tab? = nil
+    /// The home indicator's room, read by SwiftUI itself. Asking UIKit for the window's insets while SwiftUI draws
+    /// froze every redraw after launch (taps landed, the screen never changed).
+    @State private var safeBottom: CGFloat = 0
+    /// Phones with a home indicator: the tab bar and + sit 20 pt into its room, as on Android's gesture bar.
+    private var tabDrop: CGFloat { safeBottom > 0 ? 20 : 0 }
 
     var body: some View {
         let s = m.s, live = m.live
@@ -186,7 +182,9 @@ private struct MainView: View {
                 if t != shownTab { select(t) } else if nav.page != nil { nav.goPage(nil) }
             } }
             // Laid out inside the safe area (so it stays tappable), then nudged down into the home indicator's room.
+            // The keyboard covers it rather than lifting it up the page.
             .offset(y: tabDrop)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             livePill
             fab
             if nav.searching && !live.rideMode {
@@ -209,6 +207,14 @@ private struct MainView: View {
             if let since = live.crash { CrashOverlay(s: s, since: since, test: live.crashTest, ok: m.crashOk, callNow: m.callForHelp).zIndex(5) }
         }
         // Swipe in from the left edge to go back: a sheet first, then search, then an inner page (Android's back).
+        .background(
+            GeometryReader { g in
+                Color.clear
+                    .onAppear { safeBottom = g.safeAreaInsets.bottom }
+                    .onChange(of: g.safeAreaInsets.bottom) { _, b in safeBottom = b }
+            }
+            .ignoresSafeArea(.keyboard)
+        )
         .edgeBack((nav.page != nil || !nav.stack.isEmpty || nav.searching) && !live.rideMode && live.call == nil && live.crash == nil) {
             if !nav.stack.isEmpty { nav.stack.count > 1 ? nav.back() : nav.close() }
             else if nav.searching { withAnimation(.easeOut(duration: 0.14)) { nav.searching = false } }
@@ -309,6 +315,7 @@ private struct MainView: View {
             .padding(.trailing, 16).padding(.bottom, TABBAR_H + 22)
         }
         .offset(y: tabDrop)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .animation(Motion.spring(320), value: on)
     }
 }

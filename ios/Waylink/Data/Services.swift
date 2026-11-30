@@ -194,7 +194,9 @@ final class Location: NSObject, CLLocationManagerDelegate {
     static let shared = Location()
     private let lm = CLLocationManager()
     var onFix: ((CLLocation) -> Void)?
-    var onAuth: (() -> Void)?
+    /// Everyone waiting for iOS's answer on location. A list, so the weather card, pumps nearby and the rest can all
+    /// wait at once without one taking the others' place.
+    private var waiters: [() -> Void] = []
     private var once: [(CLLocation?) -> Void] = []
     private(set) var watching = false
 
@@ -212,6 +214,13 @@ final class Location: NSObject, CLLocationManagerDelegate {
     var lastLocation: CLLocation? { lm.location }
 
     func request() { lm.requestWhenInUseAuthorization() }
+
+    /// Runs [then] once iOS has an answer, allowed or not, asking first if the rider hasn't been asked yet.
+    func ask(_ then: @escaping () -> Void) {
+        if !undetermined { then(); return }
+        waiters.append(then)
+        lm.requestWhenInUseAuthorization()
+    }
 
     func start() {
         guard allowed, !watching else { return }
@@ -252,7 +261,13 @@ final class Location: NSObject, CLLocationManagerDelegate {
         if !once.isEmpty, (error as? CLError)?.code != .locationUnknown { finishOnce(nil) }
     }
 
-    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) { onAuth?() }
+    func locationManagerDidChangeAuthorization(_ m: CLLocationManager) {
+        // iOS also calls this as the manager starts, before any answer; keep waiting then.
+        guard !undetermined else { return }
+        let w = waiters; waiters = []
+        w.forEach { $0() }
+        NotificationCenter.default.post(name: .waylinkLocationAuth, object: nil)
+    }
 
     /// Town and state for a fix, from Apple's geocoder, else OpenStreetMap as on the web (coordinates rounded to ~100 m).
     static func placeOf(_ lat: Double, _ lon: Double) async -> (String, String) {
@@ -369,3 +384,5 @@ enum Haptics {
         }
     }
 }
+
+extension Notification.Name { static let waylinkLocationAuth = Notification.Name("waylink-location-auth") }
