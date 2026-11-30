@@ -83,18 +83,30 @@ struct RideMode: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if let n = live.nav {
+                        // Navigating: the turn is what matters, so it gets the room and the rest shrinks to one strip.
                         let (dv, du) = distText(n.stepMeters, f)
-                        HStack(spacing: 16) {
-                            TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, exit: n.exit).frame(width: 54, height: 66)
-                            VStack(alignment: .leading, spacing: 4) {
-                                RmVal(v: dv, unit: du, size: 40)
-                                Txt(n.say, T.rowSub, c.ink3, maxLines: 1)
+                        HStack(spacing: 18) {
+                            TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, exit: n.exit).frame(width: 80, height: 98)
+                            VStack(alignment: .leading, spacing: 6) {
+                                RmVal(v: dv, unit: du, size: 58)
+                                Txt(n.say, T.body.with(size: 16, lineHeight: 21), c.ink2, maxLines: 2)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .padding(.horizontal, 18).padding(.vertical, 14).card(20)
+                        .padding(.horizontal, 20).padding(.vertical, 20).card(24)
                         Gap(10)
-                    }
+                        TimelineView(.periodic(from: .now, by: 1)) { tl in
+                            let cal = Calendar.current
+                            let time = String(format: "%02d:%02d", cal.component(.hour, from: tl.date), cal.component(.minute, from: tl.date))
+                            HStack(spacing: 8) {
+                                RmMini(label: "Time", v: time)
+                                RmMini(label: "Arrive", v: tShort(n.eta))
+                                RmMini(label: live.engine != nil ? "Engine" : "Phone", v: live.engine.map { "\($0)°" } ?? live.battery.map { "\($0)%" } ?? "—")
+                                RmMini(label: "Fuel", v: fs.range.map { "≈\(f.num($0))" } ?? "—")
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
                     TimelineView(.periodic(from: .now, by: 1)) { tl in
                         let cal = Calendar.current
                         let d = tl.date
@@ -115,6 +127,7 @@ struct RideMode: View {
                         RmBox(label: rec != nil ? "This ride" : "Trip A") { RmVal(v: trip, unit: "km") }
                     }
                     .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .padding(.horizontal, 24).padding(.top, 42).padding(.bottom, 180)
                 Text(s.settings.autoRide ? "Auto-opens · Settings › Riding" : "Auto-open · Settings › Riding")
@@ -296,6 +309,22 @@ private struct RmVal: View {
             if let unit { Txt(unit, T.rowSub.with(size: 12, lineHeight: 14), c.ink3, maxLines: 1) }
         }
         .padding(.top, size == 30 ? 8 : 0)
+    }
+}
+
+/// A small stat for the strip under the turn while navigating.
+private struct RmMini: View {
+    let label: String
+    let v: String
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Txt(label, T.rowSub.with(size: 12, lineHeight: 15), c.ink3, maxLines: 1)
+            Txt(v, T.big(19), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.7)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(16)
     }
 }
 

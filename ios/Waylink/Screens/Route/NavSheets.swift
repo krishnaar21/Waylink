@@ -370,7 +370,7 @@ private struct PlaceOpenBody: View {
                 IconTile(placeIcon(p), size: 38)
                 VStack(alignment: .leading, spacing: 0) {
                     Txt(placeLine(p), T.rowTitle.with(size: 14), c.ink, maxLines: 2)
-                    Txt(exact ? "Exact spot · goes straight there" : link ? "Link · opens in Google Maps" : "Address · \(MapsApp.name) searches it", T.rowSub, c.ink3, maxLines: 1)
+                    Txt(exact ? "Exact spot · goes straight there" : link ? "Map link · goes to its pin" : "Address · Waylink looks it up", T.rowSub, c.ink3, maxLines: 1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -383,11 +383,6 @@ private struct PlaceOpenBody: View {
                 else if let g = GeoLink.parse(p.address) { m.rideWithWaylink(lat: g.0, lng: g.1, name: p.name) }
                 else { m.rideWithWaylink(query: p.address.ifBlank(p.name)) }
                 nav.close(); nav.goTab(.route)
-            }
-            Gap(8)
-            Btn("Open in \(MapsApp.name), phone only", kind: .line, icon: exact ? "nav" : MapsApp.icon, fill: true) {
-                if NavApps.alreadyThere(p.lat, p.lng) { m.toast("You’re already at \(p.name). Maps apps can’t route a few metres."); return }
-                if NavApps.go(MapsApp.source, p.address.ifBlank(p.name), p.lat, p.lng) { nav.close() } else { m.toast("No app can open maps.") }
             }
             Gap(8)
             Btn("Edit place", kind: .line, icon: "edit", fill: true) { nav.open("place:\(p.id)") }

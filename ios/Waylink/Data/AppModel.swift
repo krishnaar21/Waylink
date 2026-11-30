@@ -814,7 +814,7 @@ final class AppModel: ObservableObject {
     func endNav() {
         navTask?.cancel(); navTask = nil; live.nav = nil
         planTask?.cancel(); planTask = nil
-        if apple != nil { apple = nil; ensureGeo() }
+        if apple != nil { apple = nil; others = []; routeOptions = []; ensureGeo() }
     }
 
     // ---------- Waylink navigation (Apple Maps routes) ----------
@@ -845,19 +845,30 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Traffic keeps left here, so roundabout exits count clockwise.
+    private var leftHand: Bool {
+        ["IN", "GB", "AU", "NZ", "JP", "LK", "NP", "BD", "PK", "ZA", "MY", "SG", "ID", "TH", "KE", "IE", "HK", "BT", "MV", "UG", "TZ"].contains(s.country.code.uppercased())
+    }
+
+    /// Other ways there, quickest first, for the En route screen: where each goes and how it compares.
+    struct RouteOption: Equatable, Identifiable { let id: Int; let via: String; let km: Double; let minutes: Int }
+    @Published private(set) var routeOptions: [RouteOption] = []
+    private var others: [AppleNav] = []
+    private var lastFasterCheck = 0
+
     private func startApple(_ c: CLLocationCoordinate2D, name: String) {
         guard hasLocation else { Location.shared.request(); toast("Allow location so Waylink can find your route."); return }
         planning = true
         planTask?.cancel()
+        let lh = leftHand
         planTask = Task { [weak self] in
             do {
-                let n = try await AppleNav.plan(to: c, name: name)
-                guard let self, !Task.isCancelled else { return }
+                let all = try await AppleNav.plan(to: c, name: name, leftHand: lh)
+                guard let self, !Task.isCancelled, let n = all.first else { return }
                 self.planning = false
                 self.navTask?.cancel(); self.navTask = nil
-                self.apple = n
-                self.lastReroute = nowMs()
-                self.showApple(step: 0, stepMeters: n.steps.first?.at ?? n.total, total: n.total)
+                self.use(n, others: Array(all.dropFirst()))
+                self.lastReroute = nowMs(); self.lastFasterCheck = nowMs()
                 self.ensureGeo()
                 self.toast(self.live.link == .connected ? "Turns are going to your bike." : "Navigating on the phone. Link the bike to see turns on the cluster.")
             } catch {
@@ -867,6 +878,25 @@ final class AppModel: ObservableObject {
             }
         }
     }
+
+    private func use(_ n: AppleNav, others: [AppleNav]) {
+        apple = n
+        self.others = others
+        routeOptions = others.enumerated().map { i, o in RouteOption(id: i, via: o.via, km: o.total / 1000, minutes: Int((o.seconds / 60).rounded())) }
+        showApple(step: 0, stepMeters: n.steps.first?.at ?? n.total, total: n.total)
+    }
+
+    /// Rides the other route the rider picked on En route.
+    func switchRoute(_ id: Int) {
+        guard let cur = apple, others.indices.contains(id) else { return }
+        let pick = others[id]
+        var rest = others; rest.remove(at: id); rest.append(cur)
+        use(pick, others: rest.sorted { $0.seconds < $1.seconds })
+        toast(pick.via.isEmpty ? "Switched route." : "Switched to the route via \(pick.via).")
+    }
+
+    /// The route Waylink is following now: where it goes and its turns, for the En route timeline.
+    var appleRoute: (via: String, steps: [AppleNav.Step])? { apple.map { ($0.via, $0.steps) } }
 
     private func showApple(step i: Int, stepMeters: Double, total: Double) {
         guard let n = apple, n.steps.indices.contains(i) else { return }
@@ -886,16 +916,35 @@ final class AppModel: ObservableObject {
             endNav()
             toast("You’ve arrived at \(n.name).")
         case .off:
-            // Off the route: ask for a new one, at most every 20 s.
-            guard nowMs() - lastReroute > 20_000, planTask == nil || !planning else { return }
+            // Off the route: a new one from here, at most every 20 s.
+            guard nowMs() - lastReroute > 20_000, !planning else { return }
             lastReroute = nowMs()
-            let dest = n.dest, name = n.name
-            planTask = Task { [weak self] in
-                guard let fresh = try? await AppleNav.plan(to: dest, name: name) else { return }
-                guard let self, !Task.isCancelled, self.apple != nil else { return }
-                self.apple = fresh
-                self.showApple(step: 0, stepMeters: fresh.steps.first?.at ?? fresh.total, total: fresh.total)
-                self.toast("New route.")
+            replan(n, why: "New route from here.")
+        }
+        // Every 5 minutes, ask again with today's traffic; switch if another way now saves 3+ minutes.
+        if nowMs() - lastFasterCheck > 300_000, !planning, let cur = live.nav, cur.mode == "apple" {
+            lastFasterCheck = nowMs()
+            let leftSec = Double(cur.eta - nowMs()) / 1000
+            replan(n, why: nil, ifFasterThan: leftSec)
+        }
+    }
+
+    /// Asks Apple for routes from where the phone is now. With [ifFasterThan], only switches when the quickest saves at
+    /// least 3 minutes (and 5 %) on the seconds left; otherwise it always takes the new route (the rider left the line).
+    private func replan(_ n: AppleNav, why: String?, ifFasterThan left: Double? = nil) {
+        let dest = n.dest, name = n.name, lh = leftHand
+        planTask = Task { [weak self] in
+            guard let all = try? await AppleNav.plan(to: dest, name: name, leftHand: lh), let best = all.first else { return }
+            guard let self, !Task.isCancelled, self.apple != nil else { return }
+            if let left {
+                let saves = left - best.seconds
+                guard saves >= 180, saves >= left * 0.05 else { return }
+                self.use(best, others: Array(all.dropFirst()))
+                self.buzz(15)
+                self.toast("Faster route found. Saves \(Int((saves / 60).rounded())) min.")
+            } else {
+                self.use(best, others: Array(all.dropFirst()))
+                if let why { self.toast(why) }
             }
         }
     }

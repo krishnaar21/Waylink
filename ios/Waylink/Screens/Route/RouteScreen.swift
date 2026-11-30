@@ -62,7 +62,6 @@ private struct Planner: View {
 
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt()
-        let srcName = MapsApp.name
         let q = dest.trimmed
         let mine = q.count >= 2 && !picked ? Array(s.places.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.address.localizedCaseInsensitiveContains(q) }.prefix(3)) : []
         Page(bottom: TABBAR_H) {
@@ -71,7 +70,7 @@ private struct Planner: View {
             Gap(6)
             SectionHead("Where to?")
             // .sec-note: tucked 6 up under the heading, inset like it, 12 above the card
-            Txt("Waylink plans the route with Apple Maps and sends each turn to your bike. \(srcName) can still guide you, but only on the phone: iPhone doesn’t let other apps read its turns.", T.row.with(lineHeight: 20.3), c.ink3)
+            Txt("Waylink plans the route with Apple Maps and sends each turn to your bike.", T.row.with(lineHeight: 20.3), c.ink3)
                 .offset(y: -6).padding(.horizontal, 14)
             Gap(6)
             VStack(alignment: .leading, spacing: 0) {
@@ -108,9 +107,6 @@ private struct Planner: View {
                 // A picked place navigates straight there; typed words open the maps app's search so the rider picks the right one.
                 Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
                     .opacity(m.planning ? 0.6 : 1)
-                Gap(8)
-                // The maps app guides on the phone only; its turns never reach the bike on iPhone.
-                Btn("Open in \(srcName), phone only", kind: .line, icon: MapsApp.icon, fill: true, action: openMaps)
             }
             .padding(.horizontal, 20).padding(.vertical, 18)
             .card(20)
@@ -260,34 +256,48 @@ private struct EnRoute: View {
         // Under 100 m the bike blinks the arrow; the phone does the same.
         let blink = n.stepMeters < 100 && !Motion.still
         Page(bottom: TABBAR_H) {
-            PageHead("En route", sub: n.mode == "rehearse" ? "Rehearsing a route" : n.mode == "maps" ? "Following \(MapsApp.name)" : n.mode == "apple" ? "Waylink navigation" : "Testing one turn") {
-                Txt(linked ? "On the bike" : "Phone only", T.rowSub.with(weight: 500), linked ? c.sageInk : c.ink3)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(linked ? c.tintSage : c.raised, in: Capsule())
+            // Title row: what's running on the left, End on the right, always in reach.
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Txt("En route", T.title, c.ink).accessibilityAddTraits(.isHeader)
+                    Txt(n.mode == "rehearse" ? "Rehearsing a route" : n.mode == "maps" ? "Following \(MapsApp.name)" : n.mode == "apple" ? (m.appleRoute.map { $0.via.isEmpty ? "Waylink navigation" : "Via \($0.via)" } ?? "Waylink navigation") : "Testing one turn",
+                        T.subtitle, c.ink3, maxLines: 1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Btn("End", kind: .line, icon: "x", small: true) { m.endNav(); m.toast("Navigation ended.") }
             }
+            .padding(.top, 7).padding(.bottom, 24)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 18) {
+                HStack(spacing: 8) {
+                    Circle().fill(linked ? c.sage : c.ink4).frame(width: 7, height: 7)
+                    Txt(linked ? "On the bike" : "Phone only · link the bike to see turns", T.rowSub.with(weight: 500), linked ? c.sageInk : c.ink3, maxLines: 1)
+                }
+                .padding(.bottom, 14)
+                HStack(spacing: 20) {
                     TurnArrow(glyph: man.glyph, exit: n.exit)
-                        .frame(width: 64, height: 78)
+                        .frame(width: 84, height: 102)
                         .opacity(blink && dim ? 0.25 : 1)
-                        .frame(width: 92, height: 92)
-                        .background(c.raised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    VStack(alignment: .leading, spacing: 0) {
+                        .frame(width: 116, height: 116)
+                        .background(c.raised, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
-                            Txt(dv, T.big(44), c.ink, maxLines: 1)
-                            Txt(" \(du)", T.serif.with(size: 22), c.ink2)
+                            Txt(dv, T.big(58), c.ink, maxLines: 1).minimumScaleFactor(0.6)
+                            Txt(" \(du)", T.serif.with(size: 24), c.ink2)
                         }
-                        Txt(n.say.ifEmpty(man.label), T.body.with(size: 16.5, lineHeight: 22), c.ink, maxLines: 2)
+                        Txt(n.say.ifEmpty(man.label), T.body.with(size: 18, lineHeight: 24), c.ink, maxLines: 3)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.bottom, 16)
+                .padding(.bottom, 18)
                 Hairline()
-                Gap(4)
-                RouteKv(k: "Arrive at", v: tShort(n.eta))
-                RouteKv(k: "Distance left", v: "\(tv) \(tu)")
+                HStack(spacing: 0) {
+                    EnStat(k: "Arrive", v: tShort(n.eta))
+                    EnStat(k: "Left", v: "\(tv) \(tu)")
+                    if n.mode == "apple" { EnStat(k: "Time", v: mins(Double(n.eta - nowMs()) / 1000)) }
+                }
+                .padding(.top, 14)
                 Txt(s.settings.streetNames ? "The bike shows the arrow, distances, arrival time and street." : "Street names stay on your phone. The bike shows the arrow, distances and arrival time.",
-                    T.row.with(size: 13.5), c.ink3).padding(.top, 6)
+                    T.row.with(size: 13.5), c.ink3).padding(.top, 12)
             }
             .padding(20)
             .card(24)
@@ -317,8 +327,24 @@ private struct EnRoute: View {
                 .padding(18)
                 .card(20)
             }
-            Gap(16)
-            Btn("End navigation", kind: .line, icon: "x", fill: true) { m.endNav(); m.toast("Navigation ended.") }
+            if n.mode == "apple", let r = m.appleRoute {
+                if !m.routeOptions.isEmpty {
+                    SectionGap()
+                    SectionHead("Other routes")
+                    ListCard {
+                        ForEach(Array(m.routeOptions.enumerated()), id: \.element.id) { i, o in
+                            if i > 0 { Hairline(start: 66) }
+                            let diff = o.minutes - Int((Double(n.eta - nowMs()) / 60000).rounded())
+                            ListRow(o.via.isEmpty ? "Another way" : "Via \(o.via)", desc: "\(f.num(o.km, 0)) km · \(diff > 0 ? "+\(diff) min" : diff < 0 ? "\(diff) min" : "same time")", icon: "route") {
+                                m.switchRoute(o.id)
+                            }
+                        }
+                    }
+                }
+                SectionGap()
+                SectionHead("Next turns")
+                TurnTimeline(steps: r.steps, idx: n.idx, stepMeters: n.stepMeters, f: f)
+            }
             if n.mode == "rehearse" {
                 SectionGap()
                 SectionHead("Turns")
@@ -344,6 +370,66 @@ private struct EnRoute: View {
             }
             if s.settings.devFrames { FrameCard(live: live) }
         }
+    }
+}
+
+/// Minutes as "1 h 14 min" or "35 min".
+private func mins(_ sec: Double) -> String {
+    let m = max(0, Int((sec / 60).rounded()))
+    return m >= 60 ? "\(m / 60) h \(m % 60) min" : "\(m) min"
+}
+
+/// One figure under the turn: a small grey label over a big value.
+private struct EnStat: View {
+    let k, v: String
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Txt(k, T.rowSub, c.ink3, maxLines: 1)
+            Txt(v, T.big(22), c.ink, maxLines: 1).monospacedDigit().minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The turns still ahead as a timeline: a rail with a dot per turn, the arrow, what to do and how far from here.
+private struct TurnTimeline: View {
+    let steps: [AppleNav.Step]
+    let idx: Int
+    let stepMeters: Double
+    let f: Fmt
+    @Environment(\.w) private var c
+    var body: some View {
+        let ahead = Array(steps.enumerated().filter { $0.offset > idx }.prefix(8))
+        let base = steps.indices.contains(idx) ? steps[idx].at : 0
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(ahead.enumerated()), id: \.element.offset) { k, e in
+                let (v, u) = distText(max(0, e.element.at - base + stepMeters), f)
+                HStack(alignment: .top, spacing: 14) {
+                    // The rail: a line through every dot, stopping at the last.
+                    ZStack(alignment: .top) {
+                        Rectangle().fill(c.inkA(0.12)).frame(width: 2)
+                            .padding(.top, k == 0 ? 18 : 0).padding(.bottom, k == ahead.count - 1 ? 30 : 0)
+                        Circle().fill(k == 0 ? c.accent : c.ink4).frame(width: 10, height: 10).padding(.top, 14)
+                    }
+                    .frame(width: 12)
+                    TurnArrow(glyph: Maneuvers.of(e.element.maneuver).glyph, exit: e.element.exit, faint: 0.25, sw: 10)
+                        .frame(width: 26, height: 32)
+                        .frame(width: 40, height: 40)
+                        .background(c.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Txt(e.element.say, T.body.with(size: 15.5, lineHeight: 21), c.ink, maxLines: 2)
+                        Txt("in \(v) \(u)", T.row, c.ink3)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 2)
+                }
+                .padding(.bottom, 14)
+            }
+            if ahead.isEmpty { Txt("Nothing after this. You’re nearly there.", T.row, c.ink3) }
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+        .card(20)
     }
 }
 
@@ -550,7 +636,6 @@ struct HowToSteps: View {
     var body: some View {
         NumberedSteps([
             ("Ride with Waylink:", " pick where you’re going and Waylink plans the route with Apple Maps, then sends each turn and distance to your bike."),
-            ("Or navigate in \(srcName),", " which guides you on the phone only. iPhone doesn’t let Waylink read its turns."),
             ("Rehearse a route", " to see how turns look on your bike’s display before you ride."),
             ("Test one turn", " to check a single arrow and distance on the display."),
         ])

@@ -17,6 +17,16 @@ final class TurnShapeTests: XCTestCase {
         XCTAssertEqual(a.0, "ROUNDABOUT_RIGHT"); XCTAssertEqual(a.1, 3)
         let b = TurnShape.maneuver("At the roundabout, take the second exit", turn: -40)
         XCTAssertEqual(b.0, "ROUNDABOUT_LEFT"); XCTAssertEqual(b.1, 2)
+        // No number in the words: keeping left, a right turn at a circle is the third exit.
+        let c = TurnShape.maneuver("At the traffic circle, turn right at Ambedkar Circle onto Gowrelly Road", turn: 85)
+        XCTAssertEqual(c.0, "ROUNDABOUT_RIGHT"); XCTAssertEqual(c.1, 3)
+        XCTAssertEqual(TurnShape.maneuver("At the roundabout, turn left", turn: -80).1, 1)
+        XCTAssertEqual(TurnShape.maneuver("At the roundabout, turn left", turn: -80, leftHand: false).1, 3)
+    }
+
+    func testStreetNamesDontSteer() {
+        XCTAssertEqual(TurnShape.maneuver("Turn left onto Right Bank Road", turn: -90).0, "TURN_LEFT")
+        XCTAssertEqual(TurnShape.maneuver("Turn right toward Leftbank", turn: 90).0, "TURN_RIGHT")
     }
 
     func testAngleWhenWordsDontSay() {

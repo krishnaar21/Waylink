@@ -283,7 +283,8 @@ private struct MainView: View {
                         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.8)).animation(Motion.spring(350)), removal: .opacity.animation(.easeOut(duration: 0.16))))
                 }
             }
-            .padding(.top, 22).padding(.trailing, nav.tab == .today ? 72 : 20)
+            // On Today it sits beside the 42 pt SOS button, centred on it; elsewhere it takes the header's top corner.
+            .padding(.top, nav.tab == .today ? 36 : 22).padding(.trailing, nav.tab == .today ? 70 : 20)
             Spacer()
         }
         .animation(Motion.spring(350), value: on)
@@ -577,7 +578,7 @@ private struct LivePill: View {
                 if live.rec != nil {
                     Circle().fill(c.accent).frame(width: 8, height: 8).opacity(Motion.still ? 1 : (dim ? 0.25 : 1))
                 }
-                if let n = live.nav { TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, exit: n.exit).frame(width: 16, height: 20) }
+                if let n = live.nav { TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, sw: 14).frame(width: 18, height: 22).padding(.horizontal, 1) }
                 let text: String = {
                     if let n = live.nav { let (v, u) = distText(n.stepMeters, f); return "\(v) \(u)" }
                     if let r = live.rec { return "\(f.num(r.km, 1)) km · \(clock(tl.date.timeIntervalSince1970 - Double(r.start) / 1000))" }

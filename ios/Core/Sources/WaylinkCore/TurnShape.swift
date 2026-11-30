@@ -31,12 +31,16 @@ public enum TurnShape {
     }
 
     /// The cluster maneuver key and roundabout exit (0 when not a roundabout) for one step.
-    public static func maneuver(_ words: String, turn d: Double?) -> (String, Int) {
+    /// [leftHand]: traffic keeps left (India), so roundabouts run clockwise and the first exit is on the left.
+    public static func maneuver(_ words: String, turn d: Double?, leftHand: Bool = true) -> (String, Int) {
         let t = words.lowercased()
-        let side: String? = t.contains("right") ? "RIGHT" : t.contains("left") ? "LEFT" : d.map { $0 >= 0 ? "RIGHT" : "LEFT" }
+        // Only the words before the street name say which way: "Turn left onto Right Bank Road" is a left.
+        let head = t.components(separatedBy: [" onto ", " toward ", " towards "].first { t.contains($0) } ?? "\u{0}").first ?? t
+        func says(_ w: String) -> Bool { head.range(of: "\\b\(w)\\b", options: .regularExpression) != nil }
+        let side: String? = says("right") ? "RIGHT" : says("left") ? "LEFT" : d.map { $0 >= 0 ? "RIGHT" : "LEFT" }
         if t.contains("arrive") || t.contains("destination") { return ("DESTINATION_REACHED", 0) }
         if t.contains("roundabout") || t.contains("rotary") || t.contains("traffic circle") {
-            return ("ROUNDABOUT_\(side ?? "LEFT")", exitNumber(t) ?? 1)
+            return ("ROUNDABOUT_\(side ?? "LEFT")", exitNumber(t) ?? guessExit(head, d, leftHand: leftHand))
         }
         if t.contains("u-turn") || t.contains("u turn") || t.contains("make a u") { return ("U_TURN_\(side ?? "RIGHT")", 0) }
         if t.contains("ferry") { return ("FERRY", 0) }
@@ -70,6 +74,22 @@ public enum TurnShape {
             }
         }
         return ""
+    }
+
+    /// No exit number in the words ("At the traffic circle, turn right"): count it from the way out. Keeping left,
+    /// a left is the first exit, straight on the second, a right the third; keeping right, the other way round.
+    private static func guessExit(_ head: String, _ d: Double?, leftHand: Bool) -> Int {
+        func says(_ w: String) -> Bool { head.range(of: "\\b\(w)\\b", options: .regularExpression) != nil }
+        var turn = d ?? 0
+        if d == nil || abs(turn) < 20 { if says("right") { turn = 90 } else if says("left") { turn = -90 } }
+        if says("straight") || says("continue") { turn = 0 }
+        let near = leftHand ? -turn : turn // positive: towards the first exit
+        switch near {
+        case 45...: return 1
+        case -45..<45: return 2
+        case -150 ..< -45: return 3
+        default: return 4
+        }
     }
 
     private static func exitNumber(_ t: String) -> Int? {

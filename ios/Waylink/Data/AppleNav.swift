@@ -33,19 +33,28 @@ final class AppleNav {
         return (item.placemark.coordinate, item.name ?? query)
     }
 
-    /// A riding route from where the phone is to [dest].
-    static func plan(to dest: CLLocationCoordinate2D, name: String) async throws -> AppleNav {
+    /// Riding routes from where the phone is to [dest], quickest first: Apple's pick and up to two others, timed for
+    /// leaving now so traffic counts where Apple has it.
+    static func plan(to dest: CLLocationCoordinate2D, name: String, leftHand: Bool = true) async throws -> [AppleNav] {
         let req = MKDirections.Request()
         req.source = MKMapItem.forCurrentLocation()
         req.destination = MKMapItem(placemark: MKPlacemark(coordinate: dest))
         req.transportType = .automobile
-        req.requestsAlternateRoutes = false
+        req.requestsAlternateRoutes = true
+        req.departureDate = Date()
         let res = try await MKDirections(request: req).calculate()
-        guard let route = res.routes.first else { throw CocoaError(.featureUnsupported) }
-        let n = AppleNav(dest: dest, name: name)
-        n.build(route)
-        return n
+        guard !res.routes.isEmpty else { throw CocoaError(.featureUnsupported) }
+        return res.routes.prefix(3).map { r in
+            let n = AppleNav(dest: dest, name: name)
+            n.leftHand = leftHand
+            n.build(r)
+            return n
+        }.sorted { $0.seconds < $1.seconds }
     }
+
+    /// The road the route mostly takes, as Apple names it ("NH 65").
+    private(set) var via = ""
+    private var leftHand = true
 
     private func coords(_ pl: MKPolyline) -> [(Double, Double)] {
         var c = [CLLocationCoordinate2D](repeating: kCLLocationCoordinate2DInvalid, count: pl.pointCount)
@@ -67,15 +76,27 @@ final class AppleNav {
         for i in 1..<max(1, pts.count) { cum.append(cum[i - 1] + TurnShape.meters(pts[i - 1], pts[i])) }
         total = cum.last ?? route.distance
         seconds = route.expectedTravelTime
+        via = route.name
         var at = 0.0
+        var cursor = 0
         var prevLine: [(Double, Double)] = []
         var out: [Step] = []
         for st in route.steps {
             let line = coords(st.polyline)
             let words = st.instructions.trimmingCharacters(in: .whitespaces)
+            // Where this step starts on the whole route's line, searching forward, so distances match the GPS.
+            if let s0 = line.first, pts.count > 1 {
+                var best = (d: Double.infinity, i: cursor)
+                for i in cursor..<min(pts.count, cursor + 4000) {
+                    let d = TurnShape.meters(pts[i], s0)
+                    if d < best.d { best = (d, i) }
+                    if d < 1 { break }
+                }
+                if best.d < 60 { cursor = best.i; at = cum[best.i] }
+            }
             if !words.isEmpty, !prevLine.isEmpty, let a = reach(prevLine, 25, fromEnd: true), let b = prevLine.last, let o = reach(line, 25, fromEnd: false), let s0 = line.first {
                 let d = TurnShape.delta(TurnShape.bearing(a, b), TurnShape.bearing(s0, o))
-                let (man, exit) = TurnShape.maneuver(words, turn: d)
+                let (man, exit) = TurnShape.maneuver(words, turn: d, leftHand: leftHand)
                 out.append(Step(maneuver: man, exit: exit, say: words, street: TurnShape.street(words), at: min(at, total)))
             }
             at += st.distance
