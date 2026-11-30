@@ -147,7 +147,9 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
                 CountRow("missed", "Missed calls", s.alerts.missed.size, f, "clear:clear-missed", act, "Open the Phone app", "phone") { Intent(Intent.ACTION_DIAL) }
                 Hairline(start = 66.dp)
                 CountRow("chat", "WhatsApp", s.alerts.wa.size, f, "clear:clear-wa", act, "Open WhatsApp", "chat") { ctx ->
-                    listOf("com.whatsapp", "com.whatsapp.w4b").firstNotNullOfOrNull { ctx.packageManager.getLaunchIntentForPackage(it) }
+                    // With WhatsApp and WhatsApp Business both on the phone, the first tap asks which one; the answer sticks.
+                    if (app.waylink.data.WhatsApps.mustAsk(ctx, s.settings.waApp)) { act.sheet("wa-pick"); null }
+                    else app.waylink.data.WhatsApps.intent(ctx, s.settings.waApp)
                 }
             }
             Spacer(Modifier.height(20.dp))

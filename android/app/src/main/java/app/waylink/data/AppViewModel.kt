@@ -956,6 +956,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         NavFeed.turn.value?.let(::onLiveTurn)
     }
 
+    /** "personal" or "business": which WhatsApp the Open button starts. */
+    fun setWaApp(key: String) {
+        if (key !in listOf("personal", "business")) return
+        sound.click(true)
+        commit { it.copy(settings = it.settings.copy(waApp = key)) }
+    }
+
     // ---------- Speed alert ----------
     private var speeding = false
     private var lastSpeedAlert = 0L

@@ -247,6 +247,12 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
                     if (!st.reminders && !app.waylink.data.Reminders.allowed(ctx)) act.sheet("perms")
                 })
             })
+            // Only when both WhatsApp and WhatsApp Business are on the phone: which one the Open button starts.
+            val bothWa = androidx.compose.runtime.remember(tick) { app.waylink.data.WhatsApps.both(ctx) }
+            if (bothWa) {
+                Hairline(66.dp)
+                ListRow("WhatsApp opens", "Regular or Business", icon = "chat", end = if (st.waApp == "business") "Business" else if (st.waApp == "personal") "WhatsApp" else "Ask", onClick = { act.sheet("wa-pick:set") })
+            }
             // Only displays that Bajaj says control music (the NS400Z) send presses outside a call.
             if (s.model.connect?.music == true) Hairline(66.dp)
             if (s.model.connect?.music == true) ListRow("Music from the handlebar", "Tap plays or pauses, hold skips", icon = "volume", trailing = { Switch(st.handlebarMedia, "Music from the handlebar", { act.toggle("handlebarMedia") }) })

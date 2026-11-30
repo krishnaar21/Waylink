@@ -28,6 +28,9 @@
         <package android:name="net.osmand" />
         <package android:name="net.osmand.plus" />
         <package android:name="app.organicmaps" />
+        <!-- WhatsApp and WhatsApp Business, for the Open button and the which-one choice. -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
     </queries>
 
     <application
