@@ -43,7 +43,7 @@
          </BuildableReference>
       </BuildableProductRunnable>
       <StoreKitConfigurationFileReference
-         identifier = "../Config/Waylink.storekit">
+         identifier = "../../Config/Waylink.storekit">
       </StoreKitConfigurationFileReference>
    </LaunchAction>
    <ArchiveAction
