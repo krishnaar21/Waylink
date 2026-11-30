@@ -33,6 +33,8 @@ struct Live: Equatable {
     var gpsErr = false
     /// Turn-by-turn in progress (rehearsal or one test turn), or nil.
     var nav: Nav? = nil
+    /// Stopped (a red light, a chai break): the turn stays up, arrival and reroutes wait until you move.
+    var navPaused = false
     var navSpeed = 1
     /// The turn picked on "Test one turn".
     var turn = TurnTest()
@@ -814,6 +816,7 @@ final class AppModel: ObservableObject {
 
     func endNav() {
         stopDemo()
+        slowSince = nil; live.navPaused = false
         navTask?.cancel(); navTask = nil; live.nav = nil
         planTask?.cancel(); planTask = nil
         if apple != nil { apple = nil; others = []; routeOptions = []; placesTask?.cancel(); stepPlaces = [:]; ensureGeo() }
@@ -943,6 +946,7 @@ final class AppModel: ObservableObject {
     // ---------- Live demo: rides the planned route without moving ----------
     @Published private(set) var demo = false
     private var demoTask: Task<Void, Never>?
+    private var slowSince: Int?
 
     /// Plays the route at about 50 km/h, slowing for turns, feeding the same path a real GPS fix takes.
     func toggleDemo() {
@@ -952,12 +956,15 @@ final class AppModel: ObservableObject {
         openRideMode(true)
         toast("Live demo: riding the route for you. Tap Stop on En route to end it.")
         var at = n.progress
+        var held: Set<Int> = [], holdTicks = 0
         demoTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 500_000_000)
                 guard let self, self.demo, let cur = self.apple, let nv = self.live.nav, nv.mode == "apple" else { return }
-                // Slower into a turn, quicker on the open road.
-                let kmh: Double = nv.stepMeters < 120 ? 22 : nv.stepMeters < 400 ? 38 : 52
+                // Slower into a turn, quicker on the open road; every other turn, a 10 s stop (a red light) to show the pause.
+                if nv.stepMeters < 50, nv.idx % 2 == 1, !held.contains(nv.idx) { held.insert(nv.idx); holdTicks = 20 }
+                let kmh: Double = holdTicks > 0 ? 0 : nv.stepMeters < 120 ? 22 : nv.stepMeters < 400 ? 38 : 52
+                if holdTicks > 0 { holdTicks -= 1 }
                 at += kmh / 3.6 * 0.5
                 guard let p = cur.point(at: at) else { return }
                 self.live.speed = Int(kmh.rounded())
@@ -976,6 +983,17 @@ final class AppModel: ObservableObject {
         // While the demo runs, the real GPS stays out of it.
         if demo && !fromDemo { return }
         guard let n = apple, live.nav?.mode == "apple", l.horizontalAccuracy >= 0, l.horizontalAccuracy < 200 else { return }
+        // Stopped for 4 s: pause. The turn stays on screen and on the bike; arrival, distance and reroutes freeze
+        // (GPS drifts at a standstill and would otherwise fake an off-route). Moving again resumes at once.
+        let kmh = fromDemo || l.speed < 0 ? Double(live.speed) : l.speed * 3.6
+        if kmh < 4 {
+            if slowSince == nil { slowSince = nowMs() }
+            if !live.navPaused, nowMs() - (slowSince ?? nowMs()) >= 4000 { live.navPaused = true }
+            if live.navPaused { return }
+        } else {
+            slowSince = nil
+            if live.navPaused { live.navPaused = false; lastReroute = nowMs() }
+        }
         switch n.update((l.coordinate.latitude, l.coordinate.longitude), accuracy: l.horizontalAccuracy) {
         case let .on(step, m, total): showApple(step: step, stepMeters: m, total: total)
         case .arrived:

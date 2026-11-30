@@ -274,7 +274,7 @@ struct ClusterSample: View {
                     }
                 default:
                     HStack(spacing: 14) {
-                        TurnArrow(glyph: Maneuvers.of("TURN_RIGHT").glyph, sw: 14).frame(width: 44, height: 54)
+                        TurnArrow(glyph: Maneuvers.of("TURN_RIGHT").glyph, sw: 11).frame(width: 44, height: 54)
                         VStack(alignment: .leading, spacing: 0) {
                             HStack(alignment: .lastTextBaseline, spacing: 0) {
                                 Text("250").font(mono(28, true)).foregroundColor(ink)

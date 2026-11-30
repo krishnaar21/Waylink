@@ -346,8 +346,8 @@ private struct NavRide: View {
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 2) {
-                    Txt("Arrive", T.rowSub.with(size: 12, lineHeight: 15), c.ink3)
-                    Txt(tShort(n.eta), T.big(22), c.ink, maxLines: 1).monospacedDigit()
+                    Txt(live.navPaused ? "Paused" : "Arrive", T.rowSub.with(size: 12, weight: live.navPaused ? 600 : nil, lineHeight: 15), live.navPaused ? c.amber : c.ink3)
+                    Txt(tShort(n.eta), T.big(22), live.navPaused ? c.ink3 : c.ink, maxLines: 1).monospacedDigit()
                 }
             }
             .padding(.horizontal, 14).padding(.top, 22)
@@ -360,7 +360,7 @@ private struct NavRide: View {
                         Txt(du, T.rowSub.with(size: 24), c.ink3)
                     }
                     .padding(.top, 14)
-                    Txt(n.say.ifEmpty(man.label), T.body.with(size: 24, lineHeight: 31), c.ink, maxLines: 3)
+                    TurnSay(say: n.say.ifEmpty(man.label), maneuver: n.maneuver, exit: n.exit, style: T.body.with(size: 26, lineHeight: 32))
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 8)
                 }
@@ -396,7 +396,7 @@ private struct NavRide: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         TurnArrow(glyph: man.glyph, exit: n.exit).frame(width: 78, height: 96).padding(.top, -6)
                     }
-                    Txt(n.say.ifEmpty(man.label), T.body.with(size: 21, lineHeight: 27), c.ink, maxLines: 2)
+                    TurnSay(say: n.say.ifEmpty(man.label), maneuver: n.maneuver, exit: n.exit, style: T.body.with(size: 22, lineHeight: 28))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 8)

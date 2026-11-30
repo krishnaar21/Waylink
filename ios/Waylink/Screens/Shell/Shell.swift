@@ -578,7 +578,7 @@ private struct LivePill: View {
                 if live.rec != nil {
                     Circle().fill(c.accent).frame(width: 8, height: 8).opacity(Motion.still ? 1 : (dim ? 0.25 : 1))
                 }
-                if let n = live.nav { TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, sw: 14).frame(width: 18, height: 22).padding(.horizontal, 1) }
+                if let n = live.nav { TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, sw: 11).frame(width: 18, height: 22).padding(.horizontal, 1) }
                 let text: String = {
                     if let n = live.nav { let (v, u) = distText(n.stepMeters, f); return "\(v) \(u)" }
                     if let r = live.rec { return "\(f.num(r.km, 1)) km · \(clock(tl.date.timeIntervalSince1970 - Double(r.start) / 1000))" }

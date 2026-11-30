@@ -1,4 +1,5 @@
 import SwiftUI
+import WaylinkCore
 
 /// Arrow shapes in a 100 × 124 box. Left turns are the right ones mirrored (Android route/Arrow.kt).
 private struct Glyph { var b = "", h = "", f: String? = nil, c = false, kind: String? = nil }
@@ -20,12 +21,13 @@ private let G: [String: Glyph] = [
     "wrong-way": Glyph(kind: "wrong"),
 ]
 
-/// The turn arrow in the accent colour; roundabouts show the exit number. [sw] is the stroke in box units (12 on the big card).
+/// The turn arrow in the accent colour (the finish flag in green); big roundabouts show the exit number inside the ring.
+/// [sw] is the stroke in box units: 9 keeps it crisp at a glance.
 struct TurnArrow: View {
     let glyph: String
     var exit = 0
     var faint: Double = 0.32
-    var sw: CGFloat = 12
+    var sw: CGFloat = 9
     @Environment(\.w) private var c
 
     private var resolved: (String, Bool) {
@@ -38,16 +40,20 @@ struct TurnArrow: View {
     var body: some View {
         let (g, mirror) = resolved
         let d = G[g] ?? G["straight"]!
-        let col = c.accent
-        ZStack {
-            Canvas { ctx, size in
-                let k = min(size.width / 100, size.height / 124)
-                ctx.translateBy(x: (size.width - 100 * k) / 2, y: (size.height - 124 * k) / 2)
-                ctx.scaleBy(x: k, y: k)
-                if mirror { ctx.translateBy(x: 100, y: 0); ctx.scaleBy(x: -1, y: 1) }
-                draw(&ctx, d, col)
+        let col = g == "destination" ? c.sage : c.accent
+        let ink = c.ink
+        Canvas { ctx, size in
+            let k = min(size.width / 100, size.height / 124)
+            ctx.translateBy(x: (size.width - 100 * k) / 2, y: (size.height - 124 * k) / 2)
+            ctx.scaleBy(x: k, y: k)
+            var flip = ctx
+            if mirror { flip.translateBy(x: 100, y: 0); flip.scaleBy(x: -1, y: 1) }
+            draw(&flip, d, col)
+            // The exit number sits in the middle of the ring, sized with the arrow; too small to read in a list tile,
+            // where the words already say "Exit 3".
+            if d.c && exit > 0 && size.width >= 56 {
+                ctx.draw(Text("\(exit)").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(ink), at: CGPoint(x: 50, y: 58))
             }
-            if d.c && exit > 0 { Txt("\(exit)", T.plate.with(size: 15, weight: 600, tracking: 0), c.ink) }
         }
         .accessibilityHidden(true)
     }
@@ -74,9 +80,30 @@ struct TurnArrow: View {
             ctx.stroke(SVGPath.parse("M30 62H70"), with: .color(col), style: st())
         default:
             if let f = d.f { ctx.stroke(SVGPath.parse(f), with: .color(fc), style: st()) }
-            if d.c { ctx.stroke(Path(ellipseIn: CGRect(x: 28, y: 36, width: 44, height: 44)), with: .color(fc), style: StrokeStyle(lineWidth: 8 * r)) }
+            if d.c { ctx.stroke(Path(ellipseIn: CGRect(x: 28, y: 36, width: 44, height: 44)), with: .color(fc), style: StrokeStyle(lineWidth: 6 * r)) }
             ctx.stroke(SVGPath.parse(d.b), with: .color(col), style: st())
             ctx.stroke(SVGPath.parse(d.h), with: .color(col), style: st())
         }
+    }
+}
+
+/// A turn's words cut short for a glance: the lead in grey ("Exit 3 onto"), the road or place in full ink.
+/// VoiceOver still reads Apple's whole sentence.
+struct TurnSay: View {
+    let say: String
+    let maneuver: String
+    var exit = 0
+    let style: TStyle
+    var maxLines = 2
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let p = ShortTurn.parts(say, maneuver: maneuver, exit: exit)
+        var a = AttributedString(p.name.isEmpty ? p.lead : p.lead + " ")
+        a.foregroundColor = p.name.isEmpty ? c.ink : c.ink3
+        var b = AttributedString(p.name)
+        b.foregroundColor = c.ink
+        return Text(a + b).tstyle(style).lineLimit(maxLines).truncationMode(.tail)
+            .accessibilityLabel(say.isEmpty ? p.plain : say)
     }
 }

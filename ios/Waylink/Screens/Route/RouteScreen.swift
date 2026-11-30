@@ -277,8 +277,9 @@ private struct EnRoute: View {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 8) {
-                            Circle().fill(linked ? c.sage : c.ink4).frame(width: 7, height: 7)
-                            Txt(linked ? "On the bike" : "Phone only · link the bike", T.rowSub.with(weight: 500), linked ? c.sageInk : c.ink3, maxLines: 1)
+                            let paused = live.navPaused && n.mode == "apple"
+                            Circle().fill(paused ? c.amber : linked ? c.sage : c.ink4).frame(width: 7, height: 7)
+                            Txt(paused ? "Paused · moves on when you do" : linked ? "On the bike" : "Phone only · link the bike", T.rowSub.with(weight: 500), paused ? c.amber : linked ? c.sageInk : c.ink3, maxLines: 1)
                         }
                         HStack(alignment: .lastTextBaseline, spacing: 0) {
                             Txt(dv, T.big(76), c.ink, maxLines: 1).minimumScaleFactor(0.6)
@@ -290,7 +291,7 @@ private struct EnRoute: View {
                         .frame(width: 84, height: 104)
                         .opacity(blink && dim ? 0.25 : 1)
                 }
-                Txt(n.say.ifEmpty(man.label), T.body.with(size: 21, lineHeight: 27), c.ink, maxLines: 3)
+                TurnSay(say: n.say.ifEmpty(man.label), maneuver: n.maneuver, exit: n.exit, style: T.body.with(size: 22, lineHeight: 28))
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 10).padding(.bottom, 24)
@@ -468,22 +469,22 @@ private struct TurnTimeline: View {
                             if last {
                                 // The finish: an accent tile with the flag, the place, and when you'll be there.
                                 HStack(alignment: .center, spacing: 16) {
-                                    TurnArrow(glyph: "destination", faint: 0.25, sw: 11)
+                                    TurnArrow(glyph: "destination", faint: 0.25, sw: 9)
                                         .frame(width: 34, height: 42)
                                         .frame(width: 58, height: 58)
-                                        .background(c.accent.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                        .background(c.sage.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                                     VStack(alignment: .leading, spacing: 3) {
-                                        Txt(e.st.say, T.rowTitle.with(size: 17), c.ink, maxLines: 2)
-                                        Txt("\(v) \(u) · arrive \(tShort(eta))", T.row, c.accent, maxLines: 1)
+                                        TurnSay(say: e.st.say, maneuver: e.st.maneuver, style: T.rowTitle.with(size: 17))
+                                        Txt("\(v) \(u) · arrive \(tShort(eta))", T.row, c.sageInk, maxLines: 1)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                                 .padding(12)
-                                .background(c.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                                .background(c.sage.opacity(0.10), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                                 .padding(.top, 8)
                             } else {
                             HStack(alignment: .center, spacing: 16) {
-                                TurnArrow(glyph: Maneuvers.of(e.st.maneuver).glyph, exit: e.st.exit, faint: 0.25, sw: 11)
+                                TurnArrow(glyph: Maneuvers.of(e.st.maneuver).glyph, exit: e.st.exit, faint: 0.25, sw: 9)
                                     .frame(width: 34, height: 42)
                                     .frame(width: 58, height: 58)
                                     .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -492,7 +493,7 @@ private struct TurnTimeline: View {
                                         Txt(v, T.big(22), c.ink, maxLines: 1).monospacedDigit()
                                         Txt(u, T.rowSub, c.ink3)
                                     }
-                                    Txt(e.st.say, T.body.with(size: 16, lineHeight: 22), c.ink2, maxLines: 3)
+                                    TurnSay(say: e.st.say, maneuver: e.st.maneuver, exit: e.st.exit, style: T.body.with(size: 16, lineHeight: 22))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -508,7 +509,8 @@ private struct TurnTimeline: View {
             }
             if ahead.isEmpty { Txt("Nothing after this. You’re nearly there.", T.row, c.ink3) }
         }
-        .padding(.horizontal, 2)
+        // Same left edge as the "Next turns" heading above, now the list sits on the page rather than in a card.
+        .padding(.horizontal, 14)
         .animation(Motion.spring(450), value: idx)
     }
 }
