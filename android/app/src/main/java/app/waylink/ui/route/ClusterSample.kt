@@ -72,7 +72,7 @@ fun ClusterSample(kind: String, modifier: Modifier = Modifier, street: Boolean =
                     Txt("2 MISSED", mono.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp), ink)
                 }
                 else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    TurnArrow(Maneuvers.of("TURN_RIGHT").glyph, Modifier.size(44.dp, 54.dp), sw = 14f)
+                    TurnArrow(Maneuvers.of("TURN_RIGHT").glyph, Modifier.size(44.dp, 54.dp), sw = 11f)
                     Spacer(Modifier.width(14.dp))
                     Column {
                         Row(verticalAlignment = Alignment.Bottom) {

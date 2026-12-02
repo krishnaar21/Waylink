@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -45,6 +48,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -63,6 +67,11 @@ import app.waylink.data.LinkState
 import androidx.compose.ui.text.withStyle
 import app.waylink.data.Live
 import app.waylink.data.Nav
+import app.waylink.data.WayUi
+import app.waylink.data.Arrival
+import app.waylink.core.ShortTurn
+import app.waylink.core.WayStep
+import app.waylink.core.minsText
 import app.waylink.ui.components.Btn
 import app.waylink.ui.components.BtnKind
 import app.waylink.ui.components.Chip
@@ -99,17 +108,27 @@ interface RouteActions {
     fun endNav()
     /** The slider's throttle blip. */
     fun uiTick(p: Float) {}
+    /** Ride with Waylink: plan a route to a place (or typed words) and send each turn to the bike. */
+    fun rideWithWaylink(lat: Double, lng: Double, name: String) {}
+    fun rideWithWaylink(query: String) {}
+    fun switchRoute(id: Int) {}
+    fun toggleDemo() {}
+    fun cycleDemoRate() {}
+    fun closeArrival() {}
 }
+
+/** Set false to hide the Fake ride button (it can move to Developer settings later). */
+const val SHOW_FAKE_RIDE = true
 
 /** The Route tab, a port of route() in web-v0/js/views.js. */
 @Composable
-fun RouteScreen(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp) {
+fun RouteScreen(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi = WayUi()) {
     val n = live.nav
-    if (n != null) EnRoute(s, live, n, vm, openSheet, bottom) else Planner(s, live, vm, openSheet, bottom)
+    if (n != null) EnRoute(s, live, n, vm, openSheet, bottom, way) else Planner(s, live, vm, openSheet, bottom, way)
 }
 
 @Composable
-private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp) {
+private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi) {
     val c = W.c
     val ctx = LocalContext.current
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
@@ -152,13 +171,33 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
         if (d.isEmpty()) vm.toast("Where to?")
         else if (!app.waylink.data.NavApps.go(ctx, src, d, if (picked) pickLat else null, if (picked) pickLng else null, near)) vm.toast("No app can open maps.")
     }
+    /** Waylink's own navigation: a picked place or a link goes straight there; typed words are looked up first. */
+    val rideWaylink = {
+        val d = dest.trim()
+        when {
+            d.isEmpty() -> vm.toast("Where to?")
+            way.planning -> {}
+            picked -> vm.rideWithWaylink(pickLat!!, pickLng!!, d)
+            app.waylink.core.GeoLink.isLink(d) -> {
+                val g = app.waylink.core.GeoLink.parse(d)
+                if (g != null) vm.rideWithWaylink(g.first, g.second, "the pinned place") else vm.toast("Waylink can’t read that link. Pick a place from the search, or open it in ${src.name}.")
+            }
+            else -> vm.rideWithWaylink(d)
+        }
+    }
     Page(bottom) {
         PageHead("Route", "Turns on your bike")
+        val arr = way.arrival
+        androidx.compose.animation.AnimatedVisibility(arr != null, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.97f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
+            val last = remember { mutableStateOf(arr) }
+            if (arr != null) last.value = arr
+            last.value?.let { Column { ArrivedCard(it, s, vm::closeArrival); Spacer(Modifier.height(16.dp)) } }
+        }
         AttentionChip(s, live, openSheet)
         Spacer(Modifier.height(6.dp))
         SectionHead("Where to?")
         // .sec-note: tucked 6 dp up under the heading, inset like it, 12 above the card
-        Txt("Navigate in ${src.name}. Waylink reads each turn from it and sends it to your bike.", T.row.copy(lineHeight = 20.3.sp), c.ink3, Modifier.offset(y = (-6).dp).padding(horizontal = 14.dp))
+        Txt("Waylink plans the route and sends each turn to your bike. Or navigate in ${src.name} and Waylink reads its turns.", T.row.copy(lineHeight = 20.3.sp), c.ink3, Modifier.offset(y = (-6).dp).padding(horizontal = 14.dp))
         Spacer(Modifier.height(6.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp)) {
             Txt("Destination", T.eyebrow, c.ink3)
@@ -166,7 +205,7 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             Input(dest, { x ->
                 dest = x
                 if (pickFor != null && x.trim() != pickFor) { pickLat = null; pickLng = null; pickFor = null }
-            }, placeholder = "Search, or paste a Maps link", label = "Destination", caps = KeyboardCapitalization.Words, maxLength = 600, imeAction = ImeAction.Go, onDone = openMaps)
+            }, placeholder = "Search, or paste a Maps link", label = "Destination", caps = KeyboardCapitalization.Words, maxLength = 600, imeAction = ImeAction.Go, onDone = rideWaylink)
             // Saved places that match come first, then search results.
             val q = dest.trim()
             val mine = if (q.length >= 2 && !picked) s.places.filter { it.name.contains(q, true) || it.address.contains(q, true) }.take(3) else emptyList()
@@ -193,10 +232,13 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
                 Txt(empty!!, T.rowSub, c.ink3, Modifier.padding(top = 10.dp, start = 4.dp))
             }
             Spacer(Modifier.height(12.dp))
+            // Waylink's own navigation is the main action; the maps app is the other way, its turns read from its notification.
+            Btn(if (way.planning) "Finding your route…" else "Ride with Waylink", rideWaylink, Modifier.fillMaxWidth().alpha(if (way.planning) 0.6f else 1f), icon = "nav")
+            Spacer(Modifier.height(8.dp))
             // A picked place navigates straight there; typed words open the maps app's search so the rider picks the right one.
-            if (picked || q.isEmpty()) Btn("Navigate in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = "nav")
-            else if (app.waylink.core.GeoLink.isLink(q)) Btn("Open link in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = app.waylink.ui.route.navIcon(src))
-            else Btn("Search in ${src.name}", openMaps, Modifier.fillMaxWidth(), icon = app.waylink.ui.route.navIcon(src))
+            if (picked || q.isEmpty()) Btn("Navigate in ${src.name}", openMaps, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = app.waylink.ui.route.navIcon(src))
+            else if (app.waylink.core.GeoLink.isLink(q)) Btn("Open link in ${src.name}", openMaps, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = app.waylink.ui.route.navIcon(src))
+            else Btn("Search in ${src.name}", openMaps, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = app.waylink.ui.route.navIcon(src))
         }
 
         SectionGap()
@@ -289,60 +331,92 @@ private fun FrameCard(live: Live) {
 }
 
 @Composable
-private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp) {
+private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi) {
     val c = W.c
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
     val man = Maneuvers.of(n.maneuver)
     val (dv, du) = distText(n.stepMeters, f)
     val (tv, tu) = distText(n.totalMeters, f)
     val linked = live.link == LinkState.CONNECTED
+    val ways = n.mode == "way"
     // Under 100 m the bike blinks the arrow; the phone does the same.
-    val blink = n.stepMeters < 100
+    val blink = n.stepMeters < 100 && !app.waylink.ui.theme.Motion.still
     val pulse = if (blink) {
         val tr = androidx.compose.animation.core.rememberInfiniteTransition(label = "blink")
         tr.animateFloat(1f, 0.25f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(450), androidx.compose.animation.core.RepeatMode.Reverse), label = "a").value
     } else 1f
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(15_000); now = System.currentTimeMillis() } }
     Page(bottom) {
         val srcName = app.waylink.core.NavSource.of(s.settings.navSource).name
-        PageHead("En route", when (n.mode) { "rehearse" -> "Rehearsing a route"; "maps" -> "Following $srcName"; else -> "Testing one turn" }, action = {
-            Txt(if (linked) "On the bike" else "Phone only", T.rowSub.copy(fontWeight = FontWeight.Medium), if (linked) c.sageInk else c.ink3,
-                Modifier.clip(RoundedCornerShape(999.dp)).background(if (linked) c.tintSage else c.raised).padding(horizontal = 10.dp, vertical = 4.dp))
-        })
-        Column(Modifier.fillMaxWidth().card(24.dp).padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(92.dp).clip(RoundedCornerShape(22.dp)).background(c.raised), contentAlignment = Alignment.Center) {
-                    TurnArrow(man.glyph, Modifier.size(64.dp, 78.dp).alpha(pulse), exit = n.exit)
-                }
-                Spacer(Modifier.width(18.dp))
+        // Title row: what's running on the left, End on the right, always in reach.
+        Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Txt("En route", T.title, c.ink, Modifier.semantics { heading() })
+                Txt(when (n.mode) {
+                    "rehearse" -> "Rehearsing a route"; "maps" -> "Following $srcName"
+                    "way" -> if (way.via.isEmpty()) "Waylink navigation" else "Via ${way.via}"
+                    else -> "Testing one turn"
+                }, T.subtitle, c.ink3, maxLines = 1)
+            }
+            if (ways && SHOW_FAKE_RIDE) {
+                // A fake ride along this route, to see the riding view without moving. Tap the speed to change it.
+                if (way.demo) { Btn("${way.demoRate}×", vm::cycleDemoRate, kind = BtnKind.LINE, small = true); Spacer(Modifier.width(8.dp)) }
+                Btn(if (way.demo) "Stop" else "Fake", vm::toggleDemo, kind = if (way.demo) BtnKind.ACCENT else BtnKind.LINE, icon = if (way.demo) "stop" else "play", small = true)
+                Spacer(Modifier.width(8.dp))
+            }
+            Btn("End", { vm.endNav(); vm.toast(if (n.mode == "maps") "Stopped. $srcName keeps guiding on the phone." else "Navigation ended.") }, kind = BtnKind.LINE, icon = "x", small = true)
+        }
+        Column(Modifier.fillMaxWidth().card(24.dp).padding(22.dp)) {
+            // The arrow takes the top-right corner; the bike status and the distance stack on the left.
+            Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Txt(dv, T.big(44f), c.ink, maxLines = 1)
-                        Txt(" $du", Serif.copy(fontSize = 22.sp), c.ink2, Modifier.padding(bottom = 4.dp))
+                    val paused = live.navPaused && ways
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(7.dp).clip(CircleShape).background(if (paused) c.amber else if (linked) c.sage else c.ink4))
+                        Spacer(Modifier.width(8.dp))
+                        Txt(if (paused) "Paused · moves on when you do" else if (linked) "On the bike" else "Phone only · link the bike", T.rowSub.copy(fontWeight = FontWeight.Medium),
+                            if (paused) c.amber else if (linked) c.sageInk else c.ink3, maxLines = 1)
                     }
-                    Txt(n.say.ifEmpty { man.label }, T.body.copy(fontSize = 16.5.sp, lineHeight = 22.sp), c.ink, maxLines = 2)
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Txt(dv, T.big(76f).copy(fontFeatureSettings = "tnum"), c.ink, maxLines = 1)
+                        Txt(" $du", Serif.copy(fontSize = 26.sp), c.ink2, Modifier.padding(bottom = 8.dp))
+                    }
+                }
+                Spacer(Modifier.width(16.dp))
+                TurnArrow(man.glyph, Modifier.size(84.dp, 104.dp).alpha(pulse), exit = n.exit)
+            }
+            TurnSay(n.say.ifEmpty { man.label }, n.maneuver, n.exit, T.body.copy(fontSize = 22.sp, lineHeight = 28.sp), Modifier.padding(top = 10.dp, bottom = 24.dp))
+            DashedRule()
+            // Close to a turn that needs care, what to do takes the place of the figures.
+            val att = if (ways) ShortTurn.attention(n.maneuver, n.exit, ShortTurn.parts(n.say, n.maneuver, n.exit).name, n.stepMeters, n.say) else null
+            androidx.compose.animation.AnimatedContent(att, label = "att", transitionSpec = {
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
+            }) { a ->
+                if (a != null) AttentionRow(a, done = n.maneuver == "DESTINATION_REACHED", modifier = Modifier.padding(top = 18.dp))
+                else Row(Modifier.fillMaxWidth().padding(top = 22.dp)) {
+                    EnStat("Arrive", tShort(n.eta), Modifier.weight(1f))
+                    EnStat("Left", "$tv $tu", Modifier.weight(1f))
+                    if (ways) EnStat("Time", minsText((n.eta - now) / 1000.0), Modifier.weight(1f))
                 }
             }
-            Hairline()
-            Spacer(Modifier.height(4.dp))
-            Kv("Arrive at", tShort(n.eta))
-            Kv("Distance left", "$tv $tu")
-            Txt(
+            if (n.mode != "way" && n.mode != "single") Txt(
                 if (s.settings.streetNames) "The bike shows the arrow, distances, arrival time and street." else "Street names stay on your phone. The bike shows the arrow, distances and arrival time.",
-                T.row.copy(fontSize = 13.5.sp), c.ink3, Modifier.padding(top = 6.dp),
+                T.row.copy(fontSize = 13.5.sp), c.ink3, Modifier.padding(top = 14.dp),
             )
         }
         Spacer(Modifier.height(16.dp))
-        if (n.mode == "rehearse") {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        when (n.mode) {
+            "rehearse" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 4, 16).forEach { x -> Chip("×$x", { vm.setNavSpeed(x) }, on = live.navSpeed == x) }
                 }
                 Chip("Next turn", vm::nextTurn, icon = "chev")
             }
-        } else if (n.mode == "maps") {
-            MapsFreshness(srcName, openSheet)
-        } else {
-            Column(Modifier.fillMaxWidth().card(20.dp).padding(18.dp)) {
+            "maps" -> MapsFreshness(srcName, openSheet)
+            "way" -> {}
+            else -> Column(Modifier.fillMaxWidth().card(20.dp).padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Txt("Distance to turn", T.eyebrow, c.ink3, Modifier.weight(1f))
                     Txt("${f.num(Math.round(n.stepMeters).toDouble())} m", T.plate.copy(fontSize = 13.sp), c.ink2)
@@ -353,9 +427,31 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
                 Hint("Under 100 m, the bike blinks the arrow.")
             }
         }
-        Spacer(Modifier.height(16.dp))
-        if (n.mode == "maps") Btn("Stop following", { vm.endNav(); vm.toast("Stopped. $srcName keeps guiding on the phone.") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "x")
-        else Btn("End navigation", { vm.endNav(); vm.toast("Navigation ended.") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "x")
+        if (ways) {
+            Spacer(Modifier.height(8.dp))
+            // Next turns first; other routes wait behind a small chip in the heading.
+            var showOthers by remember { mutableStateOf(false) }
+            SectionHead("Next turns", right = {
+                if (way.options.isNotEmpty()) Chip("${way.options.size} other route${if (way.options.size == 1) "" else "s"}", { showOthers = !showOthers }, icon = "route", on = showOthers)
+            })
+            androidx.compose.animation.AnimatedVisibility(showOthers && way.options.isNotEmpty(), enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
+                Column {
+                    ListCard {
+                        val leftMin = Math.round((n.eta - now) / 60000.0).toInt()
+                        way.options.forEachIndexed { i, o ->
+                            if (i > 0) Hairline(66.dp)
+                            val diff = o.minutes - leftMin
+                            ListRow(if (o.via.isEmpty()) "Another way" else "Via ${o.via}", "${f.num(o.km, 0)} km · ${if (diff > 0) "+$diff min" else if (diff < 0) "$diff min" else "same time"}", icon = "route",
+                                onClick = { showOthers = false; vm.switchRoute(o.id) })
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+            TurnTimeline(way.steps, n.idx, n.stepMeters, f, way.places, n.eta, now)
+            Spacer(Modifier.height(20.dp))
+            Btn("End ride", { vm.endNav(); vm.toast("Navigation ended.") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "x")
+        }
         if (n.mode == "rehearse") {
             SectionGap()
             SectionHead("Turns")
@@ -363,14 +459,14 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
                 Rehearsal.STEPS.forEachIndexed { i, st ->
                     if (i > 0) Hairline(66.dp)
                     val done = i < n.idx
-                    val now = i == n.idx
+                    val cur = i == n.idx
                     Row(Modifier.fillMaxWidth().alpha(if (done) 0.45f else 1f).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(if (now) c.accent.copy(alpha = 0.12f) else c.bg), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(if (cur) c.accent.copy(alpha = 0.12f) else c.bg), contentAlignment = Alignment.Center) {
                             TurnArrow(Maneuvers.of(st.maneuver).glyph, Modifier.size(22.dp, 28.dp), exit = 0, faint = 0.25f, sw = 10f)
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Txt(st.say, T.body.copy(fontSize = 15.sp, fontWeight = if (now) FontWeight.SemiBold else FontWeight.Normal), c.ink, maxLines = 2)
+                            Txt(st.say, T.body.copy(fontSize = 15.sp, fontWeight = if (cur) FontWeight.SemiBold else FontWeight.Normal), c.ink, maxLines = 2)
                             val (v, u) = distText(st.m, f)
                             Txt("$v $u", T.row, c.ink3)
                         }
@@ -379,6 +475,203 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
             }
         }
         if (s.settings.devFrames) FrameCard(live)
+    }
+}
+
+/** A turn's words cut short for a glance: the lead in grey ("Exit 3 onto"), the road or place in full ink. TalkBack reads the whole sentence. */
+@Composable
+fun TurnSay(say: String, maneuver: String, exit: Int, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier, maxLines: Int = 2) {
+    val c = W.c
+    val p = ShortTurn.parts(say, maneuver, exit)
+    val text = androidx.compose.ui.text.buildAnnotatedString {
+        if (p.name.isEmpty()) { withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink)) { append(p.lead) } }
+        else {
+            withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink3)) { append(p.lead + " ") }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink)) { append(p.name) }
+        }
+    }
+    Txt(text, style, c.ink, modifier.fillMaxWidth().semantics { contentDescription = say.ifEmpty { p.plain } }, maxLines = maxLines)
+}
+
+/** A dashed hairline, between the turn and its figures. */
+@Composable
+fun DashedRule(modifier: Modifier = Modifier) {
+    val col = W.c.inkA(0.18f)
+    androidx.compose.foundation.Canvas(modifier.fillMaxWidth().height(1.dp)) {
+        drawLine(col, androidx.compose.ui.geometry.Offset(0f, 0.5f), androidx.compose.ui.geometry.Offset(size.width, 0.5f), 1.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx())))
+    }
+}
+
+/** One figure under the turn: a small grey label over a big value. */
+@Composable
+fun EnStat(k: String, v: String, modifier: Modifier = Modifier) {
+    val c = W.c
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Txt(k, T.rowSub, c.ink3, maxLines = 1)
+        Txt(v, T.big(22f).copy(fontFeatureSettings = "tnum"), c.ink, maxLines = 1)
+    }
+}
+
+/** The guidance that replaces the arrival figures near a turn that needs care: amber, or green for the finish. */
+@Composable
+fun AttentionRow(a: ShortTurn.Parts, done: Boolean = false, big: Boolean = false, modifier: Modifier = Modifier) {
+    val c = W.c
+    val tint = if (done) c.sage else c.amber
+    Row(
+        modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(16.dp)).background(tint.copy(alpha = 0.12f)).padding(12.dp)
+            .semantics(mergeDescendants = true) {},
+    ) {
+        Box(Modifier.width(4.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(tint))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Txt(a.lead, T.big(if (big) 30f else 26f), if (done) c.sageInk else c.ink, maxLines = 1)
+            if (a.name.isNotEmpty()) Txt(a.name, T.body.copy(fontSize = if (big) 18.sp else 16.sp, lineHeight = if (big) 23.sp else 21.sp), c.ink2, maxLines = 2)
+        }
+    }
+}
+
+/**
+ * Every turn still ahead, grouped by the place it's in (the town on a long ride, the area within a city), so the route
+ * reads as a few stops rather than one long list. The group you're in is open; tap the others to open them.
+ * A passed turn slides up and out.
+ */
+@Composable
+private fun TurnTimeline(steps: List<WayStep>, idx: Int, stepMeters: Double, f: Fmt, places: Map<Int, Pair<String, String>>, eta: Long, now: Long) {
+    val c = W.c
+    val open = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    // Turns just passed stay a moment to animate out.
+    var shownFrom by remember { mutableStateOf(idx) }
+    androidx.compose.runtime.LaunchedEffect(idx) { if (idx < shownFrom) shownFrom = idx else { kotlinx.coroutines.delay(450); shownFrom = idx } }
+    val from = minOf(shownFrom, idx)
+    val ahead = steps.withIndex().filter { it.index > from }
+    val base = steps.getOrNull(idx)?.at ?: 0.0
+    fun away(st: WayStep) = maxOf(0.0, st.at - base + stepMeters)
+    // A ride that stays in one town groups by area; otherwise by town.
+    val towns = ahead.mapNotNull { places[it.index]?.first }.filter { it.isNotEmpty() }.toSet()
+    val byArea = towns.size <= 1
+    data class G(val name: String, val items: MutableList<IndexedValue<WayStep>>)
+    val gs = ArrayList<G>()
+    for (e in ahead) {
+        val p = places[e.index]
+        val name = (if (byArea) p?.second else p?.first)?.takeIf { it.isNotEmpty() } ?: gs.lastOrNull()?.name ?: "Ahead"
+        if (gs.lastOrNull()?.name == name) gs.last().items += e else gs += G(name, mutableListOf(e))
+    }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).animateContentSize(androidx.compose.animation.core.spring(stiffness = 300f))) {
+        gs.forEachIndexed { gi, g ->
+            androidx.compose.runtime.key(g.name + gi) {
+                val isOpen = gi == 0 || g.name in open
+                val live = g.items.filter { it.index > idx }
+                val (fv, fu) = distText(away(g.items.first().value), f)
+                val count = live.size.coerceAtLeast(1)
+                val turnDeg by androidx.compose.animation.core.animateFloatAsState(if (isOpen) 90f else 0f, label = "g")
+                Row(
+                    Modifier.fillMaxWidth().then(if (gi > 0) Modifier.pressable(label = g.name) { if (g.name in open) open.remove(g.name) else open.add(g.name) } else Modifier)
+                        .padding(top = if (gi == 0) 2.dp else 18.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Txt(g.name, T.rowTitle.copy(fontSize = 16.sp), c.ink, maxLines = 1)
+                        Txt(if (gi == 0) "Now · $count turn${if (count == 1) "" else "s"}" else "In $fv $fu · $count turn${if (count == 1) "" else "s"}", T.rowSub, c.ink3, maxLines = 1)
+                    }
+                    if (gi > 0) Ic("chev", size = 15.dp, tint = c.ink3, modifier = Modifier.graphicsLayer { rotationZ = turnDeg })
+                }
+                if (isOpen) g.items.forEachIndexed { k, e ->
+                    androidx.compose.runtime.key(e.index) {
+                        val passed = e.index <= idx
+                        val vis = remember { androidx.compose.animation.core.MutableTransitionState(true) }
+                        vis.targetState = !passed
+                        androidx.compose.animation.AnimatedVisibility(vis,
+                            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(300)) + androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(400)) +
+                                androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(400)) { -it / 3 }) {
+                            Column {
+                                if (k > 0) Hairline(74.dp)
+                                val (v, u) = distText(away(e.value), f)
+                                if (e.value.maneuver == "DESTINATION_REACHED") DestinationItem(e.value, v, u, eta, now)
+                                else Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(16.dp)).background(c.raised), contentAlignment = Alignment.Center) {
+                                        TurnArrow(Maneuvers.of(e.value.maneuver).glyph, Modifier.size(34.dp, 42.dp), exit = e.value.exit, faint = 0.25f)
+                                    }
+                                    Spacer(Modifier.width(16.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Row(verticalAlignment = Alignment.Bottom) {
+                                            Txt(v, T.big(22f).copy(fontFeatureSettings = "tnum"), c.ink, maxLines = 1)
+                                            Txt(" $u", T.rowSub, c.ink3, Modifier.padding(bottom = 2.dp))
+                                        }
+                                        TurnSay(e.value.say, e.value.maneuver, e.value.exit, T.body.copy(fontSize = 16.sp, lineHeight = 22.sp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (gi < gs.size - 1) Hairline(Modifier.padding(top = 6.dp))
+            }
+        }
+        if (ahead.none { it.index > idx }) Txt("Nothing after this. You’re nearly there.", T.row, c.ink3)
+    }
+}
+
+@Composable
+private fun Hairline(modifier: Modifier) = Box(modifier.fillMaxWidth().height(1.dp).background(W.c.line))
+
+/** The finish, in green: the place big, then how far, when, and how long from here. */
+@Composable
+private fun DestinationItem(st: WayStep, v: String, u: String, eta: Long, now: Long) {
+    val c = W.c
+    Column(
+        Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(c.sage.copy(alpha = 0.10f))
+            .border(1.dp, c.sage.copy(alpha = 0.35f), RoundedCornerShape(22.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(68.dp).clip(RoundedCornerShape(18.dp)).background(c.sage.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                TurnArrow("destination", Modifier.size(40.dp, 50.dp), faint = 0.25f)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Txt("Destination", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.sageInk, maxLines = 1)
+                Txt(ShortTurn.parts(st.say, st.maneuver).name, T.rowTitle.copy(fontSize = 20.sp, lineHeight = 25.sp), c.ink, maxLines = 2)
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            EnStat("Arrive", tShort(eta), Modifier.weight(1f))
+            EnStat("Distance", "$v $u", Modifier.weight(1f))
+            EnStat("Time", minsText((eta - now) / 1000.0), Modifier.weight(1f))
+        }
+    }
+}
+
+/** After the finish: where you got to and how the ride went, until you close it. */
+@Composable
+private fun ArrivedCard(a: Arrival, s: AppState, onClose: () -> Unit) {
+    val c = W.c
+    val f = remember(s.country.locale) { Fmt(s.country.locale) }
+    val (dv, du) = distText(a.meters, f)
+    val avg = if (a.seconds > 30) a.meters / a.seconds * 3.6 else 0.0
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(c.sage.copy(alpha = 0.10f))
+            .border(1.dp, c.sage.copy(alpha = 0.35f), RoundedCornerShape(24.dp)).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Box(Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)).background(c.sage.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+                TurnArrow("destination", Modifier.size(40.dp, 50.dp))
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Txt(if (a.demo) "Fake ride finished" else "You’ve arrived", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.sageInk, maxLines = 1)
+                Txt(a.name, T.big(26f), c.ink, maxLines = 2)
+                Txt("at ${tShort(a.at)}", T.row, c.ink3, maxLines = 1)
+            }
+            Box(Modifier.size(36.dp).clip(CircleShape).pressable(label = "Close", onClick = onClose), contentAlignment = Alignment.Center) { Ic("x", size = 16.dp, tint = c.ink3) }
+        }
+        Hairline()
+        Row(Modifier.fillMaxWidth()) {
+            EnStat("Ridden", "$dv $du", Modifier.weight(1f))
+            EnStat("Ride time", minsText(a.seconds), Modifier.weight(1f))
+            EnStat("Average", if (avg > 0) "${Math.round(avg)} km/h" else "–", Modifier.weight(1f))
+        }
     }
 }
 
