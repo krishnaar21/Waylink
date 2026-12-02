@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -351,7 +352,7 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
         // Title row: what's running on the left, End on the right, always in reach.
         Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Txt("En route", T.title, c.ink, Modifier.semantics { androidx.compose.ui.semantics.heading() })
+                Txt("En route", T.title, c.ink, Modifier.semantics { heading() })
                 Txt(when (n.mode) {
                     "rehearse" -> "Rehearsing a route"; "maps" -> "Following $srcName"
                     "way" -> if (way.via.isEmpty()) "Waylink navigation" else "Via ${way.via}"

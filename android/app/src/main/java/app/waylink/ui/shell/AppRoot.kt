@@ -117,7 +117,6 @@ enum class Tab(val key: String, val label: String, val icon: String) {
 fun AppRoot(vm: AppViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
-    val way by vm.wayUi.collectAsStateWithLifecycle()
     // Linked computers: check for changes made there while the app is on screen.
     androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.onForeground(true); onPauseOrDispose { vm.onForeground(false) } }
     WaylinkTheme(s.settings.theme, s.settings.accent, s.settings.font, s.settings.bodyFont, s.settings.progress, s.settings.icons, s.settings.supporter) {
@@ -166,6 +165,7 @@ fun AppRoot(vm: AppViewModel) {
 
 @Composable
 private fun Main(s: AppState, live: Live, vm: AppViewModel) {
+    val way by vm.wayUi.collectAsStateWithLifecycle()
     val c = W.c
     val hostActivity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
