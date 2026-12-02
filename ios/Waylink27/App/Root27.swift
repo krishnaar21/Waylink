@@ -121,6 +121,7 @@ struct Tabs27: View {
     @State private var todayPath: [Page27] = []
     @State private var settingsPath: [Page27] = []
     @State private var wasSlow = true
+    @State private var keyboard = false
 
     var body: some View {
         let s = m.s, live = m.live
@@ -176,6 +177,10 @@ struct Tabs27: View {
             }
             .padding(.top, 28)
             .background(BlendFade().ignoresSafeArea(edges: .bottom))
+            // Typing: the bar steps aside rather than riding up on the keyboard.
+            .opacity(keyboard ? 0 : 1)
+            .frame(height: keyboard ? 0 : nil, alignment: .top)
+            .clipped()
             .animation(.spring(duration: 0.35), value: live.rec != nil || live.nav != nil)
         }
         .sheet(isPresented: Binding(get: { !nav.stack.isEmpty }, set: { if !$0 { nav.close() } })) {
@@ -183,6 +188,8 @@ struct Tabs27: View {
                 .environmentObject(m).environmentObject(nav)
                 .environment(\.w, c).environment(\.looks, looks)
         }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in withAnimation(.easeOut(duration: 0.2)) { keyboard = true } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in withAnimation(.easeOut(duration: 0.2)) { keyboard = false } }
         // Pages asked for from sheets, search and quick actions push inside the tab they belong to.
         .onChange(of: nav.page) { _, p in
             guard let p, let page = Page27(rawValue: p) else { return }

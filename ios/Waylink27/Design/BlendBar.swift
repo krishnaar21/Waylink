@@ -28,7 +28,7 @@ struct BlendBar: View {
                                 .matchedGeometryEffect(id: "pill", in: pill)
                                 .frame(width: 64, height: 44)
                         }
-                        Image(systemName: on ? icon + ".fill" : icon)
+                        Image(systemName: on && icon != "road.lanes" ? icon + ".fill" : icon)
                             .font(.system(size: 21, weight: on ? .semibold : .regular))
                             .foregroundStyle(on ? Color.primary : Color.secondary.opacity(0.75))
                             .contentTransition(.symbolEffect(.replace))
