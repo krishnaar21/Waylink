@@ -1,0 +1,85 @@
+# Builds Waylink 27 (the iOS 26+/27 design of the iPhone app, ios/Waylink27.xcodeproj) and takes simulator screenshots.
+# Nothing here is signed; installing on a phone is done from Xcode with free signing (see ios/README-Waylink27.md).
+name: iOS 27
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios27.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios27-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Tools
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios || true
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project Waylink27.xcodeproj -scheme Waylink27 -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES build > build.log 2>&1 || true
+          grep -E "^/.*error:" build.log | sort -u | sed 's|.*/ios/||' | head -n 150 || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Screenshots
+        timeout-minutes: 20
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
+          echo "device $DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          APP=$(find build/Build/Products -name "Waylink27.app" -maxdepth 3 | head -n 1)
+          xcrun simctl install "$DEV" "$APP"
+          mkdir -p shots
+          shoot() { # name, dark, shot, [extra launch args]
+            xcrun simctl terminate "$DEV" app.waylink.ios27 >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEV" app.waylink.ios27 -shot "$3" -dark "$2" -sample 1 $4 >/dev/null
+            sleep 6
+            xcrun simctl io "$DEV" screenshot "shots/$1.png" >/dev/null
+            echo "shot $1"
+          }
+          for t in today route trips alerts settings page:logbook page:fuel page:profile search sheet:garage sheet:quick sheet:svc sheet:odo; do
+            n=$(echo "$t" | tr ':' '-')
+            shoot "$n-light" 0 "$t"
+          done
+          for t in today trips settings page:fuel sheet:svc; do
+            n=$(echo "$t" | tr ':' '-')
+            shoot "$n-dark" 1 "$t"
+          done
+          shoot onboarding-light 0 today "-fresh 1"
+          ls shots
+      - name: Screenshots in the log
+        if: success()
+        run: |
+          # Each screen as a small JPEG, base64 on its own log line, for reviewers without artifact access.
+          python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob("shots/*.png")):
+              im = Image.open(f).convert("RGB")
+              w = 360; im = im.resize((w, int(im.height * w / im.width)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=62)
+              print("IMG " + f.split("/")[-1] + " " + base64.b64encode(b.getvalue()).decode())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios27-screenshots
+          path: |
+            ios/shots
+            ios/build.log
+          if-no-files-found: ignore
