@@ -310,7 +310,8 @@ struct GSegment<T: Hashable>: View {
     @Namespace private var ns
     var body: some View {
         HStack(spacing: 0) {
-            ForEach(items, id: \.0) { k, label in
+            ForEach(items.indices, id: \.self) { i in
+                let k = items[i].0, label = items[i].1
                 let on = k == selection
                 Button { pick(k) } label: {
                     Text(label).font(.subheadline.weight(on ? .semibold : .medium))
