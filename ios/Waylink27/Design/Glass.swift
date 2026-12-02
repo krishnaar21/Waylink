@@ -5,7 +5,7 @@ import WaylinkCore
 // Waylink 27's own glass kit. Every screen sits on an ambient backdrop of soft colour, so the Liquid Glass panels,
 // rows and controls on top have something to bend and tint. Built from `glassEffect`, not stock list chrome.
 
-enum G {
+enum GK {
     static let radius: CGFloat = 28
     static let rowRadius: CGFloat = 22
     static let spring = Animation.spring(response: 0.38, dampingFraction: 0.74)
@@ -23,7 +23,7 @@ struct GlassBackdrop: View {
         GeometryReader { g in
             let w = g.size.width, h = g.size.height
             ZStack {
-                G.base(dark)
+                GK.base(dark)
                 blob(c.accent, dark ? 0.55 : 0.32, 0.95 * w).position(x: w * (drift ? 0.12 : 0.2), y: h * (drift ? 0.08 : 0.13))
                 blob(Color(red: 0.36, green: 0.33, blue: 0.95), dark ? 0.42 : 0.22, 0.9 * w).position(x: w * (drift ? 0.98 : 0.88), y: h * (drift ? 0.42 : 0.36))
                 blob(Color(red: 0.1, green: 0.72, blue: 0.7), dark ? 0.3 : 0.18, 0.8 * w).position(x: w * (drift ? 0.2 : 0.1), y: h * (drift ? 0.86 : 0.8))
@@ -133,7 +133,7 @@ extension GPage where Trailing == EmptyView {
 
 /// A glass panel.
 struct GPanel<Content: View>: View {
-    var radius: CGFloat = G.radius
+    var radius: CGFloat = GK.radius
     var padding: CGFloat = 16
     var tint: Color? = nil
     @ViewBuilder var content: () -> Content
@@ -160,7 +160,7 @@ struct GGroup<Content: View>: View {
         }
         .padding(.vertical, 4)
         .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: G.rowRadius, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: GK.rowRadius, style: .continuous))
     }
 }
 
@@ -274,7 +274,7 @@ struct GSwitch: View {
                     .shadow(color: .black.opacity(0.25), radius: 3, y: 1)
                     .padding(3)
             }
-            .animation(G.spring, value: on)
+            .animation(GK.spring, value: on)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.selection, trigger: on)
@@ -333,7 +333,7 @@ struct GSegment<T: Hashable>: View {
         }
         .padding(4)
         .glassEffect(.regular, in: Capsule())
-        .animation(G.spring, value: selection)
+        .animation(GK.spring, value: selection)
         .sensoryFeedback(.selection, trigger: selection)
     }
 }

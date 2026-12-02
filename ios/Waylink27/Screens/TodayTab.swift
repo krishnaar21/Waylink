@@ -141,7 +141,7 @@ private struct BikeHero: View {
                 LinkRow27(good: good)
             }
         }
-        .card27(G.radius)
+        .card27(GK.radius)
     }
 }
 

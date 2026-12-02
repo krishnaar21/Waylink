@@ -43,7 +43,7 @@ struct ServicePage: View {
                 .buttonStyle(.plain)
             }
             .padding(18)
-            .card27(G.radius, tint: tone)
+            .card27(GK.radius, tint: tone)
             if DummyAds.top(s) { AdBanner(slot: 2) { nav.openKey(DummyAds.REMOVE) } }
 
             GTitle("Reminders") { InfoButton { nav.help("reminders") } }
@@ -187,7 +187,7 @@ struct FuelPage: View {
                     .padding(.top, 4)
             }
             .padding(18)
-            .card27(G.radius, tint: fs.onReserve ? .red : nil)
+            .card27(GK.radius, tint: fs.onReserve ? .red : nil)
             if DummyAds.top(s) { AdBanner(slot: 3) { nav.openKey(DummyAds.REMOVE) } }
 
             GTitle("Mileage") { InfoButton { nav.help("mileage") } }

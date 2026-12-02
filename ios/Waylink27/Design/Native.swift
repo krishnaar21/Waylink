@@ -13,8 +13,8 @@ enum NativePalette {
         return WColors(
             dark: dark,
             // Cards in shared sheets are frosted layers on the sheet's glass, not solid grey slabs.
-            bg: G.base(dark), card: Color.white.opacity(dark ? 0.08 : 0.62),
-            sheet: G.base(dark).opacity(0.6), raised: Color.white.opacity(dark ? 0.13 : 0.85),
+            bg: GK.base(dark), card: Color.white.opacity(dark ? 0.08 : 0.62),
+            sheet: GK.base(dark).opacity(0.6), raised: Color.white.opacity(dark ? 0.13 : 0.85),
             ink: ui(.label), ink2: ui(.label).opacity(0.8), ink3: ui(.secondaryLabel), ink4: ui(.tertiaryLabel),
             line: ui(.separator), segOff: Color.primary.opacity(0.08),
             sage: green, sageInk: green, amber: orange, red: red,

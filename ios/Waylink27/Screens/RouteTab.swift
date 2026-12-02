@@ -65,7 +65,7 @@ private struct Planner27: View {
             Attention27()
             if let a = m.arrival {
                 Arrived27(a: a) { withAnimation(.spring(duration: 0.4)) { m.arrival = nil } }
-                    .padding(16).card27(G.radius, tint: .green)
+                    .padding(16).card27(GK.radius, tint: .green)
             }
             GTitle("Where to?")
             VStack(alignment: .leading, spacing: 12) {
@@ -124,7 +124,7 @@ private struct Planner27: View {
             VStack(spacing: 0) {
                 NavRow(title: "How this works", sub: "Plan, rehearse, then ride", icon: "info", tint: .blue) { nav.openSheet("route-howto") }
                 Rectangle().fill(Color.primary.opacity(0.09)).frame(height: 0.5).padding(.leading, 60)
-                Button { withAnimation(G.spring) { trying.toggle() } } label: {
+                Button { withAnimation(GK.spring) { trying.toggle() } } label: {
                     GRowBody(title: "Try it without riding", sub: "Rehearse a route or test one turn", icon: "play", tint: .green) {
                         Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
                             .rotationEffect(.degrees(trying ? 180 : 0))
@@ -178,7 +178,7 @@ private struct Planner27: View {
                 }
             }
             .padding(.vertical, 4)
-            .card27(G.rowRadius)
+            .card27(GK.rowRadius)
         }
         .scrollDismissesKeyboard(.interactively)
         .task(id: dest) { await suggest() }

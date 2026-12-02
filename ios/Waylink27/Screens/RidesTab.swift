@@ -35,7 +35,7 @@ struct RidesTab: View {
                     GButton(title: "End ride", icon: "stop.fill", kind: .danger, full: true) { nav.openSheet("rec-end") }
                 }
                 .padding(18)
-                .card27(G.radius, tint: .red)
+                .card27(GK.radius, tint: .red)
             } else {
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -47,7 +47,7 @@ struct RidesTab: View {
                     GButton(title: "Record", icon: "record.circle.fill", kind: .danger, small: true) { nav.beginRec() }
                 }
                 .padding(16)
-                .card27(G.radius)
+                .card27(GK.radius)
             }
             if live.rec == nil && DummyAds.top(s) { AdBanner(slot: 1) { nav.openKey(DummyAds.REMOVE) } }
 
@@ -65,7 +65,7 @@ struct RidesTab: View {
                 RideCharts27()
             }
             .padding(16)
-            .card27(G.radius)
+            .card27(GK.radius)
 
             HStack(spacing: 12) {
                 Period27(label: "This week", p: wk, f: f)
@@ -108,7 +108,7 @@ private struct Period27: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .card27(G.rowRadius)
+        .card27(GK.rowRadius)
         .accessibilityElement(children: .combine)
     }
 }

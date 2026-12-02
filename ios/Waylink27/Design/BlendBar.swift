@@ -57,7 +57,7 @@ struct BlendBar: View {
 struct BlendFade: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let b = G.base(scheme == .dark)
+        let b = GK.base(scheme == .dark)
         LinearGradient(stops: [
             .init(color: b.opacity(0), location: 0),
             .init(color: b.opacity(0.7), location: 0.5),

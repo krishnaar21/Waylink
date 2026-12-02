@@ -37,7 +37,7 @@ struct SettingsTab: View {
                     Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
                 }
                 .padding(14)
-                .card27(G.radius)
+                .card27(GK.radius)
                 .contentShape(Rectangle())
             }
             .buttonStyle(GPress(highlight: false))
@@ -69,7 +69,7 @@ struct SettingsTab: View {
                 NavRow(title: "Bluetooth", sub: "Pair and check the link", icon: "bt", tint: .blue, value: conn) { nav.openSheet("pair") }
             }
             .padding(.vertical, 4)
-            .card27(G.rowRadius)
+            .card27(GK.rowRadius)
 
             Button { nav.openSheet("support") } label: {
                 HStack(spacing: 14) {
@@ -82,7 +82,7 @@ struct SettingsTab: View {
                     Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
                 }
                 .padding(14)
-                .card27(G.rowRadius, tint: .pink)
+                .card27(GK.rowRadius, tint: .pink)
                 .contentShape(Rectangle())
             }
             .buttonStyle(GPress(highlight: false))
@@ -154,10 +154,10 @@ struct SettingsTab: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
-                .animation(G.spring, value: st.accent)
+                .animation(GK.spring, value: st.accent)
             }
             .padding(16)
-            .card27(G.rowRadius)
+            .card27(GK.rowRadius)
             GGroup {
                 ToggleRow(title: "Sounds", sub: "Clicks, swipes and the engine at launch", icon: "volume", tint: .pink, on: st.sounds) { m.toggleSetting("sounds") }
                 NavRow(title: "App icon", sub: "Classic Waylink icons", icon: "layers", tint: .indigo) { nav.openSheet("pick-brand") }

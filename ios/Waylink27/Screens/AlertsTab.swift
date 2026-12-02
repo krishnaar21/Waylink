@@ -28,7 +28,7 @@ struct AlertsTab: View {
         } content: {
             GSegment(items: [("needs", needs.isEmpty ? "Status" : "Status · \(needs.count)"),
                              ("recent", n == 0 ? "Notifications" : "Notifications · \(n)")],
-                     selection: tab) { t in withAnimation(G.spring) { tab = t } }
+                     selection: tab) { t in withAnimation(GK.spring) { tab = t } }
             if tab == "needs" {
                 if needs.isEmpty {
                     GEmpty(title: "All clear", text: "Service, papers and fuel show up here when they need you.", icon: "checkmark.seal")
