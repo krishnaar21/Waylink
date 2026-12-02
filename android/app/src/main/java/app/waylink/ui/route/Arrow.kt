@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import app.waylink.ui.components.Txt
@@ -47,11 +49,17 @@ private val G = mapOf(
 private val cache = HashMap<String, Path>()
 private fun path(d: String): Path = cache.getOrPut(d) { PathParser().parsePathString(d).toPath() }
 
-/** The turn arrow in the accent colour; roundabouts show the exit number. [sw] is the stroke in box units (12 on the big card). */
+/**
+ * The turn arrow in the accent colour (the finish flag in green); big roundabouts show the exit number inside the ring.
+ * [sw] is the stroke in box units: 9 keeps it crisp at a glance.
+ */
 @Composable
-fun TurnArrow(glyph: String, modifier: Modifier, exit: Int = 0, faint: Float = 0.32f, sw: Float = 12f) {
+fun TurnArrow(glyph: String, modifier: Modifier, exit: Int = 0, faint: Float = 0.32f, sw: Float = 9f) {
     val c = W.c
-    val accent = c.accent
+    val accent = if (glyph == "destination") c.sage else c.accent
+    val ink = c.ink
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
+    val face = T.big(24f).copy(fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
     val (g, mirror) = remember(glyph) {
         when {
             glyph == "left" -> "right" to true
@@ -71,9 +79,14 @@ fun TurnArrow(glyph: String, modifier: Modifier, exit: Int = 0, faint: Float = 0
                     scale(k, k, pivot = Offset.Zero)
                     if (mirror) scale(-1f, 1f, pivot = Offset(50f, 0f))
                 }) { drawGlyph(d, accent, faint, sw) }
+                // The exit number sits in the middle of the ring, sized with the arrow; too small to read in a list tile,
+                // where the words already say "Exit 3".
+                if (d.c && exit > 0 && size.width >= 56.dp.toPx()) {
+                    val r = tm.measure("$exit", face.copy(fontSize = (24f * k).toSp()))
+                    drawText(r, ink, Offset(50f * k - r.size.width / 2f, 58f * k - r.size.height / 2f))
+                }
             }
         }
-        if (d.c && exit > 0) Txt("$exit", T.plate.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp), c.ink)
     }
 }
 
@@ -102,7 +115,7 @@ private fun DrawScope.drawGlyph(d: Glyph, col: Color, faint: Float, sw: Float) {
         }
         else -> {
             d.f?.let { drawPath(path(it), col.copy(alpha = faint), style = st()) }
-            if (d.c) drawCircle(col.copy(alpha = faint), 22f, Offset(50f, 58f), style = Stroke(8f * r))
+            if (d.c) drawCircle(col.copy(alpha = faint), 22f, Offset(50f, 58f), style = Stroke(6f * r))
             drawPath(path(d.b), col, style = st())
             drawPath(path(d.h), col, style = st())
         }

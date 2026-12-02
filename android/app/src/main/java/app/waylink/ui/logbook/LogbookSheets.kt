@@ -205,7 +205,8 @@ private fun SvcEditBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     } else {
         FormField("Due by") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("km" to "Distance", "time" to "Time", "both" to "Both").forEach { (k, t) -> Chip(t, { by = k }, Modifier.weight(1f), on = by == k) }
+                // The pills hug their words and sit from the left, like every other chip row.
+                listOf("km" to "Distance", "time" to "Time", "both" to "Both").forEach { (k, t) -> Chip(t, { by = k }, on = by == k) }
             }
         }
         if (km) FormField("Every") {

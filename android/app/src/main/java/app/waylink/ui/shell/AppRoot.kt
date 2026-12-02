@@ -249,7 +249,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
     DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }
     Box(Modifier.fillMaxSize()) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
-        app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null && tab == Tab.TODAY) vm.refreshWeather() }) {
+        app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
         AnimatedContent(
             page ?: tab.key,
             transitionSpec = {
@@ -380,7 +380,8 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
             enter = fadeIn(tween(220)) + androidx.compose.animation.scaleIn(tween(350, easing = app.waylink.ui.theme.Spring), initialScale = 0.8f),
             exit = fadeOut(tween(160)),
         ) {
-            LivePill(live, Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 22.dp, end = if (tab == Tab.TODAY) 72.dp else 20.dp)) {
+            // On Today it sits beside the 42 dp SOS button, centred on it; elsewhere it takes the header's top corner.
+            LivePill(live, Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = if (tab == Tab.TODAY) 36.dp else 22.dp, end = if (tab == Tab.TODAY) 70.dp else 20.dp)) {
                 page = null; tab = if (pNav != null) Tab.ROUTE else Tab.RIDES
             }
         }
@@ -674,7 +675,7 @@ private fun LivePill(live: Live, modifier: Modifier, onClick: () -> Unit) {
         if (rec != null) Box(Modifier.size(8.dp).graphicsLayer { alpha = if (app.waylink.ui.theme.Motion.still) 1f else a }.clip(CircleShape).background(c.accent))
         val text = if (nav != null) { val (v, u) = app.waylink.core.distText(nav.stepMeters, f); "$v $u" }
             else if (rec != null) "${f.num(rec.km, 1)} km · ${app.waylink.core.clock((now - rec.start) / 1000.0)}" else ""
-        if (nav != null) app.waylink.ui.route.TurnArrow(app.waylink.core.Maneuvers.of(nav.maneuver).glyph, Modifier.size(16.dp, 20.dp), exit = nav.exit)
+        if (nav != null) app.waylink.ui.route.TurnArrow(app.waylink.core.Maneuvers.of(nav.maneuver).glyph, Modifier.padding(horizontal = 1.dp).size(18.dp, 22.dp), sw = 11f)
         Txt(text, T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"), c.bg, maxLines = 1)
     }
 }
