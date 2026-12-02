@@ -139,4 +139,21 @@ class ScreenshotTest {
     @Test fun emptyStates() = states("empty")
     @Test fun edgeStates() = states("edge")
     @Test fun rideMode() = shot("ride-mode") { Box(Modifier.height(844.dp)) { app.waylink.ui.shell.RideMode(sample, live.copy(speed = 62, battery = 100)) {} } }
+
+    /** Ride with Waylink: En route with grouped next turns, ride mode near a roundabout, and the arrival card. */
+    private val wayLive get() = live.copy(speed = 38, nav = app.waylink.data.Nav("way", 0, "ROUNDABOUT_RIGHT", 240.0, 6200.0, "Gowrelly Road",
+        "At the roundabout, take the 3rd exit onto Gowrelly Pratap Singaram Road", 3, System.currentTimeMillis() + 14 * 60_000))
+    private val wayUi = app.waylink.data.WayUi(via = "NH 65", steps = listOf(
+        app.waylink.core.WayStep("ROUNDABOUT_RIGHT", 3, "At the roundabout, take the 3rd exit onto Gowrelly Pratap Singaram Road", "Gowrelly Road", 240.0),
+        app.waylink.core.WayStep("TURN_LEFT", 0, "Turn left onto Kothapet Main Road", "Kothapet Main Road", 1100.0),
+        app.waylink.core.WayStep("KEEP_RIGHT", 0, "Keep right onto Mehdipatnam Flyover", "Mehdipatnam Flyover", 2600.0),
+        app.waylink.core.WayStep("TURN_SLIGHT_LEFT", 0, "Slight left onto Inner Ring Road", "Inner Ring Road", 4300.0),
+        app.waylink.core.WayStep("DESTINATION_REACHED", 0, "Arrive at Charminar", "", 6200.0),
+    ), options = listOf(app.waylink.data.RouteOption(0, "Inner Ring Road", 7.1, 18)),
+        places = mapOf(0 to ("Hyderabad" to "LB Nagar"), 1 to ("Hyderabad" to "Kothapet"), 2 to ("Hyderabad" to "Mehdipatnam"), 3 to ("Hyderabad" to "Mehdipatnam"), 4 to ("Hyderabad" to "Charminar")))
+    @Test fun routeWay() = shot("route-way", tab = Tab.ROUTE) { RouteScreen(sample, wayLive, noop(), {}, 80.dp, wayUi) }
+    @Test fun rideModeWay() = shot("ride-mode-way") { Box(Modifier.height(844.dp)) { app.waylink.ui.shell.RideMode(sample, wayLive, way = wayUi) {} } }
+    @Test fun routeArrived() = shot("route-arrived", tab = Tab.ROUTE) {
+        RouteScreen(sample, live, noop(), {}, 80.dp, app.waylink.data.WayUi(arrival = app.waylink.data.Arrival("Charminar", 6240.0, 1260.0, System.currentTimeMillis(), false)))
+    }
 }

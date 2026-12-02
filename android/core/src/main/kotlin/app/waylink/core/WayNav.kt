@@ -264,6 +264,42 @@ object ShortTurn {
         return Parts(action, "")
     }
 
+    /**
+     * What to do right now, for the half of the turn card that usually shows arrival and distance. Only when the turn is
+     * close and needs care: a roundabout, a lane choice, a ramp, a merge, a U-turn, or the finish (from 400 m), any other
+     * turn from 150 m. Null means show the usual figures.
+     */
+    fun attention(maneuver: String, exit: Int, name: String, meters: Double, say: String = ""): Parts? {
+        val side = if (maneuver == "STRAIGHT") "" else if (maneuver.endsWith("LEFT")) "left" else if (maneuver.endsWith("RIGHT")) "right" else ""
+        // Up the flyover or along the road beneath it: the words and road names usually say so.
+        val lane = maneuver in setOf("KEEP_LEFT", "KEEP_RIGHT", "FORK_LEFT", "FORK_RIGHT", "RAMP_LEFT", "RAMP_RIGHT", "STRAIGHT", "MERGE")
+        if (lane && meters < 400) flyover(say, side)?.let { return it }
+        val near = meters < 400
+        return when (maneuver) {
+            "ROUNDABOUT_LEFT", "ROUNDABOUT_RIGHT" -> if (!near) null else if (exit > 0)
+                Parts("Take exit $exit", if (name.isEmpty()) "Count the exits as you go round" else "for $name")
+                else Parts("Roundabout ahead", if (name.isEmpty()) "Slow down and give way" else "for $name")
+            "KEEP_LEFT", "KEEP_RIGHT", "FORK_LEFT", "FORK_RIGHT" -> if (!near) null else Parts("Keep $side", if (name.isEmpty()) "Move into the $side lane" else "for $name")
+            "RAMP_LEFT", "RAMP_RIGHT" -> if (!near) null else Parts("Exit on the $side", if (name.isEmpty()) "Move into the $side lane" else "for $name")
+            "MERGE" -> if (!near) null else Parts("Merge ahead", "Check your mirrors")
+            "U_TURN_LEFT", "U_TURN_RIGHT" -> if (!near) null else Parts("U-turn ahead", "Slow down")
+            "DESTINATION_REACHED" -> if (!near) null else Parts("Almost there", name.ifEmpty { "Your stop is ahead" })
+            "STRAIGHT" -> null
+            else -> if (meters >= 150 || side.isEmpty()) null else Parts("Turn $side now", if (name.isEmpty()) "" else "onto $name")
+        }
+    }
+
+    /** "Take the flyover" or "Stay below" when the words name a flyover or the service road under one. */
+    fun flyover(say: String, side: String): Parts? {
+        val t = say.lowercase()
+        val keep = if (side.isEmpty()) "" else "Keep $side "
+        if (listOf("service road", "service rd", "underpass", "below the flyover", "under the flyover").any { it in t })
+            return Parts("Stay below", if (side.isEmpty()) "Use the service road, not the flyover" else "${keep}for the service road")
+        if (listOf("flyover", "overpass", "elevated", "skyway", "fly over").any { it in t })
+            return Parts("Take the flyover", if (side.isEmpty()) "Stay in the lane going up" else "${keep}to go up")
+        return null
+    }
+
     private val swaps = listOf(
         "National Highway" to "NH", "State Highway" to "SH", "Outer Ring Road" to "ORR", "Inner Ring Road" to "IRR",
         "Service Road" to "Service Rd", "Highway" to "Hwy", "Road" to "Rd", "Street" to "St", "Avenue" to "Ave",

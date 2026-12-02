@@ -117,6 +117,7 @@ enum class Tab(val key: String, val label: String, val icon: String) {
 fun AppRoot(vm: AppViewModel) {
     val s by vm.state.collectAsStateWithLifecycle()
     val live by vm.live.collectAsStateWithLifecycle()
+    val way by vm.wayUi.collectAsStateWithLifecycle()
     // Linked computers: check for changes made there while the app is on screen.
     androidx.lifecycle.compose.LifecycleResumeEffect(vm) { vm.onForeground(true); onPauseOrDispose { vm.onForeground(false) } }
     WaylinkTheme(s.settings.theme, s.settings.accent, s.settings.font, s.settings.bodyFont, s.settings.progress, s.settings.icons, s.settings.supporter) {
@@ -329,7 +330,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                         vm.toast(if (on) "Developer tools are on, at the end of Settings." else "Developer tools are hidden.")
                     }
                 }, tabBarHeight, onFocused = vm::clearFocus, computers = vm.computers.collectAsStateWithLifecycle().value.size)
-                Tab.ROUTE.key -> app.waylink.ui.route.RouteScreen(s, live, vm, openSheet, tabBarHeight)
+                Tab.ROUTE.key -> app.waylink.ui.route.RouteScreen(s, live, vm, openSheet, tabBarHeight, way)
                 Tab.RIDES.key -> RidesScreen(s, live, object : RidesActions {
                     override fun record() = beginRec()
                     override fun endRide() = openSheet("rec-end")
@@ -441,7 +442,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         }
 
         androidx.compose.animation.AnimatedVisibility(live.rideMode, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
-            RideMode(s, live, onSettings = { vm.gotoRiding(); page = null; tab = Tab.SETTINGS }) { vm.openRideMode(false) }
+            RideMode(s, live, way = way, onSettings = { vm.gotoRiding(); page = null; tab = Tab.SETTINGS }) { vm.openRideMode(false) }
         }
         androidx.compose.animation.AnimatedVisibility(live.call != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             CallOverlay(live, vm::answerCall, vm::declineCall, vm::endCall)

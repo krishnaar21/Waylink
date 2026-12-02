@@ -58,4 +58,14 @@ class WayNavTest {
         val end = r.point(r.total)!!
         assertEquals(WayRoute.Progress.Arrived, r.update(end.first, end.second, 5.0))
     }
+
+    @Test fun attentionNearTrickyTurns() {
+        assertEquals(ShortTurn.Parts("Take exit 3", "for Gowrelly Rd"), ShortTurn.attention("ROUNDABOUT_RIGHT", 3, "Gowrelly Rd", 250.0))
+        assertEquals(null, ShortTurn.attention("ROUNDABOUT_RIGHT", 3, "", 900.0))
+        assertEquals(ShortTurn.Parts("Keep left", "for NH 65"), ShortTurn.attention("KEEP_LEFT", 0, "NH 65", 300.0))
+        assertEquals(null, ShortTurn.attention("TURN_LEFT", 0, "", 300.0))
+        assertEquals(ShortTurn.Parts("Turn left now", ""), ShortTurn.attention("TURN_LEFT", 0, "", 100.0))
+        assertEquals(ShortTurn.Parts("Take the flyover", "Keep right to go up"), ShortTurn.attention("KEEP_RIGHT", 0, "Mehdipatnam Flyover", 300.0, "Keep right onto Mehdipatnam Flyover"))
+        assertEquals(ShortTurn.Parts("Stay below", "Keep left for the service road"), ShortTurn.attention("KEEP_LEFT", 0, "NH 44 Service Rd", 300.0, "Keep left onto NH 44 Service Road"))
+    }
 }

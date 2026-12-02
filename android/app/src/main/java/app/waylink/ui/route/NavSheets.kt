@@ -646,9 +646,16 @@ private fun PlaceOpenBody(s: AppState, p: Place, vm: AppViewModel, nav: SheetNav
         }
     }
     Spacer(Modifier.height(18.dp))
+    // Waylink's own navigation first: an exact spot goes straight there, an address is looked up.
+    Btn("Ride with Waylink", {
+        nav.close()
+        val la = p.lat; val ln = p.lng
+        if (la != null && ln != null) vm.rideWithWaylink(la, ln, p.name) else vm.rideWithWaylink(p.address.ifBlank { p.name })
+    }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = "nav")
+    Spacer(Modifier.height(8.dp))
     Btn(if (exact || app.waylink.core.GeoLink.isLink(p.address)) "Navigate in ${src.name}" else "Search in ${src.name}", {
         if (NavApps.go(ctx, src, p.address.ifBlank { p.name }, p.lat, p.lng)) nav.close() else vm.toast("No app can open maps.")
-    }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = if (exact) "nav" else navIcon(src))
+    }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = navIcon(src))
     Spacer(Modifier.height(8.dp))
     Btn("Edit place", { nav.open("place:${p.id}") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "edit")
     if (Platform.caps.readNavApps) Hint("Waylink follows ${src.name}’s turns and sends them to your bike.")

@@ -120,9 +120,15 @@ data class WayUi(
     val options: List<RouteOption> = emptyList(),
     /** Where each turn is (town, area), by step index, for grouping Next turns. */
     val places: Map<Int, Pair<String, String>> = emptyMap(),
-    /** The fake ride is driving the route. */
+    /** The fake ride is driving the route, at 1×, 5× or 20× real time. */
     val demo: Boolean = false,
+    val demoRate: Int = 20,
+    /** The ride that just finished, for the arrival card on Route. */
+    val arrival: Arrival? = null,
 )
+
+/** A finished Waylink ride: where to, how far, how long (a fake ride's time counts at its play speed). */
+data class Arrival(val name: String, val meters: Double, val seconds: Double, val at: Long, val demo: Boolean)
 
 data class TurnTest(val maneuver: String = "TURN_RIGHT", val m: Int = 250, val exit: Int = 2, val street: String = "")
 
@@ -530,7 +536,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun renameTrip(id: String, title: String) = veh { v -> v.copy(trips = v.trips.map { if (it.id == id) it.copy(title = title.trim().take(60).ifEmpty { it.title }) else it }) }
     fun deleteTrip(id: String) { veh { v -> v.copy(trips = v.trips.filter { it.id != id }) }; toast("Ride deleted. The odometer is unchanged.") }
 
-    override fun onCleared() { billing.end(); stopGps(); sound.release(); runCatching { link.stopScan() }; super.onCleared() }
+    override fun onCleared() { billing.end(); stopGps(); stopWayGps(); sound.release(); runCatching { link.stopScan() }; super.onCleared() }
 
     // ---------- Alerts ----------
     private fun logAlert(a: Alerts, kind: String, name: String, count: Boolean = true): Alerts {
@@ -939,7 +945,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         planJob?.cancel(); planJob = null
         if (way != null || _way.value.planning) {
             way = null; wayOthers = emptyList(); placesJob?.cancel()
-            _way.value = WayUi()
+            _way.update { WayUi(arrival = it.arrival, demoRate = it.demoRate) }
             stopWayGps()
         }
     }
@@ -957,8 +963,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     /** The route Waylink is following, its other ways and place names, for En route and ride mode. */
     val wayUi: StateFlow<WayUi> = _way.asStateFlow()
 
-    /** Hide the fake ride button by flipping this (it will move into Developer settings later). */
-    val fakeRide = true
 
     private val wayListener = android.location.LocationListener { l ->
         wayFix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, if (l.hasAccuracy()) l.accuracy.toDouble() else 999.0)
@@ -984,7 +988,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     /** Rides to a place with Waylink's own turn-by-turn: OSRM plans the route and each turn goes to the bike. */
     override fun rideWithWaylink(lat: Double, lng: Double, name: String) {
         if (!lat.isFinite() || !lng.isFinite() || lat !in -90.0..90.0 || lng !in -180.0..180.0) { toast("That place has no position. Pick it from the search."); return }
-        if (!hasLocation()) { toast("Allow location so Waylink can find your route."); _live.update { it.copy(ask = "perm-location") }; return }
+        if (!hasLocation()) { toast("Allow location so Waylink can find your route."); return }
         val dest = name.trim().take(80).ifEmpty { "your destination" }
         _way.update { it.copy(planning = true) }
         planJob?.cancel()
@@ -995,6 +999,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             val all = planRoutes(here.first, here.second, lat, lng, dest)
             if (all.isEmpty()) { _way.update { it.copy(planning = false) }; toast("Couldn’t find a route there. Check your connection and try again."); return@launch }
             navJob?.cancel(); navJob = null
+            stopDemo(); way = null // a new ride, not a reroute
             useWay(all.first(), all.drop(1))
             _way.update { it.copy(planning = false) }
             lastReroute = System.currentTimeMillis(); lastFasterCheck = System.currentTimeMillis()
@@ -1022,14 +1027,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (!hasLocation()) return null
         if (!fresh) lastAny()?.takeIf { System.currentTimeMillis() - it.time < 2 * 60_000 }?.let { return it.latitude to it.longitude }
         return kotlinx.coroutines.withTimeoutOrNull(12_000) {
-            kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            kotlinx.coroutines.suspendCancellableCoroutine<Pair<Double, Double>?> { cont ->
                 try {
                     val provider = listOf(android.location.LocationManager.GPS_PROVIDER, android.location.LocationManager.NETWORK_PROVIDER).firstOrNull { locations.isProviderEnabled(it) }
-                    if (provider == null) { cont.resume(null) {}; return@suspendCancellableCoroutine }
+                    if (provider == null) { cont.resumeWith(Result.success(null)); return@suspendCancellableCoroutine }
                     androidx.core.location.LocationManagerCompat.getCurrentLocation(
                         locations, provider, null as android.os.CancellationSignal?, androidx.core.content.ContextCompat.getMainExecutor(getApplication()),
-                        androidx.core.util.Consumer<android.location.Location?> { l -> if (cont.isActive) cont.resume((l ?: lastAny())?.let { it.latitude to it.longitude }) {} })
-                } catch (e: SecurityException) { if (cont.isActive) cont.resume(null) {} }
+                        androidx.core.util.Consumer<android.location.Location?> { l -> if (cont.isActive) cont.resumeWith(Result.success((l ?: lastAny())?.let { it.latitude to it.longitude })) })
+                } catch (e: SecurityException) { if (cont.isActive) cont.resumeWith(Result.success(null)) }
             }
         } ?: lastAny()?.let { it.latitude to it.longitude }
     }
@@ -1041,14 +1046,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             try {
                 c.connectTimeout = 10_000; c.readTimeout = 15_000
                 c.setRequestProperty("User-Agent", "Waylink/1.0 (Android; github.com/krishnaar21/Waylink)"); c.setRequestProperty("Accept", "application/json")
-                if (c.responseCode != 200) return@runCatching emptyList()
+                if (c.responseCode != 200) return@runCatching emptyList<app.waylink.core.WayRoute>()
                 val body = c.inputStream.bufferedReader().use { it.readText().take(8_000_000) }
                 app.waylink.core.WayRoute.parse(body, tLat, tLng, name, app.waylink.core.Geo.leftHand(_state.value.country.code))
             } finally { c.disconnect() }
         }.getOrDefault(emptyList())
     }
 
+    private var navMeters = 0.0
+    private var navSeconds = 0.0
+    private var lastNavFix: Triple<Double, Double, Long>? = null
+
     private fun useWay(n: app.waylink.core.WayRoute, others: List<app.waylink.core.WayRoute>) {
+        // A new ride (not a reroute): start the clock and the odometer for the arrival card.
+        if (way == null) { navMeters = 0.0; navSeconds = 0.0; lastNavFix = null; _way.update { it.copy(arrival = null) } }
         way = n; wayOthers = others
         _way.update {
             it.copy(via = n.via, steps = n.steps, places = emptyMap(),
@@ -1118,9 +1129,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             slowSince = null
             if (_live.value.navPaused) { _live.update { it.copy(navPaused = false) }; lastReroute = now }
         }
+        lastNavFix?.let { (pl, pg, pt) ->
+            val d = haversine(listOf(pl, pg), listOf(lat, lng))
+            if (d < 2000) navMeters += d
+            navSeconds += (now - pt) / 1000.0 * (if (fromDemo) _way.value.demoRate else 1)
+        }
+        lastNavFix = Triple(lat, lng, now)
         when (val p = n.update(lat, lng, acc)) {
             is app.waylink.core.WayRoute.Progress.On -> showWay(p.step, p.stepMeters, p.totalMeters)
-            app.waylink.core.WayRoute.Progress.Arrived -> { buzz(20); endNav(); toast("You’ve arrived at ${n.name}.") ; return }
+            app.waylink.core.WayRoute.Progress.Arrived -> {
+                buzz(20)
+                val done = Arrival(n.name, navMeters, navSeconds, now, _way.value.demo)
+                endNav()
+                _way.update { it.copy(arrival = done) }
+                openRideMode(false)
+                toast("You’ve arrived at ${n.name}.")
+                return
+            }
             app.waylink.core.WayRoute.Progress.Off -> {
                 // Off the route: a new one from here, at most every 20 s.
                 if (now - lastReroute > 20_000 && planJob?.isActive != true) { lastReroute = now; replan(n, lat, lng, "New route from here.") }
@@ -1176,36 +1201,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     }
 
     // ---------- Fake ride: drives the planned route without moving ----------
-    /** Plays the route quickly enough to watch a whole ride, slowing for turns, with a short stop now and then to show the pause. */
+    /** Plays the route at riding speeds, slowing for turns, feeding the same path a real GPS fix takes. 20× by default, so a whole ride fits in a few minutes. */
     override fun toggleDemo() {
         if (_way.value.demo) { stopDemo(); return }
         val n = way ?: return
         _way.update { it.copy(demo = true) }
         openRideMode(true)
-        toast("Fake ride: driving the route for you. Tap Stop on En route to end it.")
+        toast("Fake ride: playing the route for you. Tap Stop on En route to end it.")
         var at = n.progress
+        var route = n
         val held = HashSet<Int>(); var holdTicks = 0
         demoJob?.cancel()
         demoJob = viewModelScope.launch {
             while (true) {
-                delay(250)
+                delay(500)
                 val cur = way ?: break
                 val nv = _live.value.nav ?: break
                 if (!_way.value.demo || nv.mode != "way") break
-                // A whole ride in a few minutes: fast on the open road, slower into each turn so it can be read.
-                // Every third turn, a 2 s stop (a red light) to show the pause.
-                if (nv.stepMeters < 60 && nv.idx % 3 == 1 && nv.idx !in held) { held += nv.idx; holdTicks = 24 }
-                val shown = if (holdTicks > 0) 0.0 else if (nv.stepMeters < 150) 30.0 else if (nv.stepMeters < 600) 55.0 else 70.0
-                val pace = if (holdTicks > 0) 0.0 else if (nv.stepMeters < 150) 15.0 else if (nv.stepMeters < 600) 45.0 else 140.0 // metres per tick
+                // A switched or new route starts from where the ride is on it.
+                if (cur !== route) { route = cur; at = cur.progress; held.clear() }
+                // Slower into a turn, quicker on the open road; every third turn, a short stop (a red light) to show the pause.
+                if (nv.stepMeters < 50 && nv.idx % 3 == 1 && nv.idx !in held) { held += nv.idx; holdTicks = 11 }
+                val kmh = if (holdTicks > 0) 0.0 else if (nv.stepMeters < 120) 22.0 else if (nv.stepMeters < 400) 38.0 else 52.0
                 if (holdTicks > 0) holdTicks--
-                at = minOf(cur.total, at + pace)
+                // Faster plays cover more road per tick; the speed shown stays a real riding speed.
+                at = minOf(cur.total, at + kmh / 3.6 * 0.5 * _way.value.demoRate)
                 val p = cur.point(at) ?: break
-                _live.update { it.copy(speed = Math.round(shown).toInt()) }
-                wayFix(p.first, p.second, shown, 5.0, fromDemo = true)
-                if (way !== cur) at = way?.progress ?: break
+                _live.update { it.copy(speed = Math.round(kmh).toInt()) }
+                wayFix(p.first, p.second, kmh, 5.0, fromDemo = true)
             }
         }
     }
+
+    /** 1× → 5× → 20× → 1×. */
+    override fun cycleDemoRate() { buzz(8); _way.update { it.copy(demoRate = when (it.demoRate) { 1 -> 5; 5 -> 20; else -> 1 }) } }
+
+    override fun closeArrival() = _way.update { it.copy(arrival = null) }
 
     private fun stopDemo() {
         demoJob?.cancel(); demoJob = null
