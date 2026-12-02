@@ -96,7 +96,8 @@ object OsrmTurn {
             "on ramp" -> Triple("RAMP_${side ?: if (leftHand) "LEFT" else "RIGHT"}", 0, "Take the ramp$onto")
             "off ramp" -> Triple("RAMP_${side ?: if (leftHand) "LEFT" else "RIGHT"}", 0, "Take the exit$onto")
             "end of road" -> { val (k, w) = turn(); Triple(k, 0, "At the end of the road, ${w.replaceFirstChar { it.lowercase() }}") }
-            "new name", "continue" -> if (side == null || m == "straight") Triple("STRAIGHT", 0, if (road.isBlank()) "Continue straight" else "Continue onto $road")
+            "new name", "continue" -> if (m == "uturn") { val (k, w) = turn(); Triple(k, 0, w) }
+                else if (side == null || m == "straight") Triple("STRAIGHT", 0, if (road.isBlank()) "Continue straight" else "Continue onto $road")
                 else if (m.startsWith("slight")) Triple("KEEP_$side", 0, "Keep ${side.lowercase()}$onto") else { val (k, w) = turn(); Triple(k, 0, w) }
             else -> { val (k, w) = turn(); Triple(k, 0, w) } // "turn" and anything new
         }
