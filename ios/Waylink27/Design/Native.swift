@@ -12,10 +12,11 @@ enum NativePalette {
         let (ac, on): (Color, Color) = dark ? a.night : (a.light, .white)
         return WColors(
             dark: dark,
-            bg: ui(.systemGroupedBackground), card: ui(.secondarySystemGroupedBackground),
-            sheet: ui(.systemGroupedBackground), raised: ui(.tertiarySystemGroupedBackground),
+            // Cards in shared sheets are frosted layers on the sheet's glass, not solid grey slabs.
+            bg: G.base(dark), card: Color.white.opacity(dark ? 0.08 : 0.62),
+            sheet: G.base(dark).opacity(0.6), raised: Color.white.opacity(dark ? 0.13 : 0.85),
             ink: ui(.label), ink2: ui(.label).opacity(0.8), ink3: ui(.secondaryLabel), ink4: ui(.tertiaryLabel),
-            line: ui(.separator), segOff: ui(.tertiarySystemFill),
+            line: ui(.separator), segOff: Color.primary.opacity(0.08),
             sage: green, sageInk: green, amber: orange, red: red,
             tintSage: green.opacity(0.16), tintAmber: orange.opacity(0.16), tintRed: red.opacity(0.14),
             heroOk: [green.opacity(0.18), green.opacity(0.05)], heroSoon: [orange.opacity(0.2), orange.opacity(0.05)],
@@ -71,20 +72,14 @@ struct SymbolIcon: View {
     }
 }
 
-/// The rounded square icon on a list row, like Settings.
+/// The rounded square icon on a row: the glowing glass-kit icon.
 struct RowIcon: View {
     let key: String
     var tint: Color = .accentColor
-    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 30
-    var body: some View {
-        SymbolIcon(key, color: .white)
-            .font(.system(size: side * 0.52, weight: .semibold))
-            .frame(width: side, height: side)
-            .background(tint.gradient, in: RoundedRectangle(cornerRadius: side * 0.26, style: .continuous))
-    }
+    var body: some View { GIcon(key: key, tint: tint) }
 }
 
-/// A list row with a coloured icon, title, optional subtitle and trailing value. Tapping runs [action].
+/// A row with a coloured icon, title, optional subtitle and trailing value: the glass-kit row.
 struct NavRow: View {
     let title: String
     var sub: String? = nil
@@ -93,25 +88,10 @@ struct NavRow: View {
     var value: String? = nil
     var destructive = false
     let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                RowIcon(key: icon, tint: destructive ? .red : tint)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).foregroundStyle(destructive ? Color.red : Color.primary)
-                    if let sub { Text(sub).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
-                }
-                Spacer(minLength: 8)
-                if let value { Text(value).foregroundStyle(.secondary).lineLimit(1) }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
+    var body: some View { GRow(title: title, sub: sub, icon: icon, tint: tint, value: value, destructive: destructive, action: action) }
 }
 
-/// A toggle row with a coloured icon.
+/// A toggle row with a coloured icon and the glass switch.
 struct ToggleRow: View {
     let title: String
     var sub: String? = nil
@@ -119,17 +99,7 @@ struct ToggleRow: View {
     var tint: Color = .accentColor
     let on: Bool
     let toggle: () -> Void
-    var body: some View {
-        Toggle(isOn: Binding(get: { on }, set: { _ in toggle() })) {
-            HStack(spacing: 14) {
-                RowIcon(key: icon, tint: tint)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                    if let sub { Text(sub).font(.footnote).foregroundStyle(.secondary).lineLimit(2) }
-                }
-            }
-        }
-    }
+    var body: some View { GToggleRow(title: title, sub: sub, icon: icon, tint: tint, on: on, toggle: toggle) }
 }
 
 /// A big rounded number with a small unit, for readings.
@@ -147,15 +117,16 @@ struct Metric: View {
     }
 }
 
-/// A plain content card: solid grouped colour, continuous corners. Glass is kept for controls and bars.
+/// A content card: a Liquid Glass panel over the backdrop.
 struct CardBG: ViewModifier {
     var radius: CGFloat = 26
+    var tint: Color? = nil
     func body(content: Content) -> some View {
-        content.background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        content.glassEffect(tint.map { Glass.regular.tint($0.opacity(0.22)) } ?? .regular, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 }
 extension View {
-    func card27(_ radius: CGFloat = 26) -> some View { modifier(CardBG(radius: radius)) }
+    func card27(_ radius: CGFloat = 26, tint: Color? = nil) -> some View { modifier(CardBG(radius: radius, tint: tint)) }
 }
 
 /// Status colours for service and fuel.

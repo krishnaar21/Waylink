@@ -15,69 +15,50 @@ struct TodayTab: View {
         let urgent = Array(list.filter { $0.st.status != .OK }.prefix(4))
         let shown = Array((urgent.isEmpty ? list : urgent).prefix(6))
         let demo = s.sample || live.simulated || live.scenario != nil
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Attention27()
-                if let sc = live.scenario { PreviewBanner(kind: sc) { m.setScenario(nil) } }
-                BikeHero(good: good)
-                if !good { VerdictCard(verdict: verdict, reserve: fs.onReserve, range: fs.range, f: f) { nav.goPage("logbook") } }
-                if s.settings.fuelNudge, let range = fs.range, fs.onReserve || range < 50 {
-                    FuelNudge27(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
+        GScreen(Date.now.formatted(.dateTime.weekday(.wide)),
+                subtitle: demo ? "Demo mode" : Date.now.formatted(.dateTime.day().month(.wide)),
+                refresh: { m.pullRefresh(tab: "today") }) {
+            HStack(spacing: 8) {
+                GCircle(icon: "magnifyingglass", label: "Search") { nav.openKey("search") }
+                GCircle(icon: "plus", label: "Quick actions") { nav.openSheet("quick") }.accessibilityIdentifier("fab")
+                GCircle(icon: "sos", label: "Emergency SOS", tint: .red) { nav.openSheet("sos") }
+            }
+        } content: {
+            Attention27()
+            if let sc = live.scenario { PreviewBanner(kind: sc) { m.setScenario(nil) } }
+            BikeHero(good: good)
+            if !good { VerdictCard(verdict: verdict, reserve: fs.onReserve, range: fs.range, f: f) { nav.goPage("logbook") } }
+            if s.settings.fuelNudge, let range = fs.range, fs.onReserve || range < 50 {
+                FuelNudge27(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
+            }
+            if let last = s.alerts.missed.last {
+                GGroup {
+                    GRow(title: "\(s.alerts.missed.count) missed", sub: last.name, icon: "missed", tint: .red) { nav.goTab(.alerts) }
                 }
-                if let last = s.alerts.missed.last {
-                    Button { nav.goTab(.alerts) } label: {
-                        Label {
-                            Text("\(s.alerts.missed.count) missed · \(last.name)").lineLimit(1)
-                        } icon: { Image(systemName: "phone.arrow.down.left.fill").foregroundStyle(.red) }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16).card27(22)
+            }
+
+            GTitle(urgent.isEmpty ? "Coming up" : "Do these first") { Button("See all") { nav.goPage("logbook") } }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: 12) {
+                    ForEach(shown, id: \.item.id) { r in
+                        DueCard(r: r, f: f) { nav.openSheet("svc:\(r.item.id)") }
                     }
-                    .buttonStyle(.plain)
                 }
-
-                Header27(urgent.isEmpty ? "Coming up" : "Do these first",
-                         trailing: AnyView(Button("See all") { nav.goPage("logbook") }))
-                    .padding(.top, 10)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 12) {
-                        ForEach(shown, id: \.item.id) { r in
-                            DueCard(r: r, f: f) { nav.openSheet("svc:\(r.item.id)") }
-                        }
-                    }
-                    .scrollTargetLayout()
-                }
-                .scrollTargetBehavior(.viewAligned)
-                .scrollClipDisabled()
-                if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) } }
-
-                Header27("Quick actions").padding(.top, 10)
-                QuickGrid27 { nav.openKey($0) }
-
-                Header27("Readings", trailing: AnyView(Text(s.model.series).foregroundStyle(.secondary))).padding(.top, 10)
-                Readings27(fs: fs)
-                if DummyAds.top(s) { AdBanner(slot: 5) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 10) }
-                Label("Everything stays on this phone. No account, no cloud.", systemImage: "lock")
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity).padding(.top, 16)
+                .scrollTargetLayout()
             }
-            .padding(.horizontal, 16).padding(.bottom, 24)
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-        .refreshable { m.pullRefresh(tab: "today") }
-        .navigationTitle(Date.now.formatted(.dateTime.weekday(.wide)))
-        .navigationSubtitle(demo ? "Demo mode" : Date.now.formatted(.dateTime.day().month(.wide)))
-        .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Button("Search", systemImage: "magnifyingglass") { nav.openKey("search") }
-                Button("Quick actions", systemImage: "plus") { nav.openSheet("quick") }
-                    .accessibilityIdentifier("fab")
-            }
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Emergency SOS", systemImage: "sos") { nav.openSheet("sos") }
-                    .tint(.red)
-                    .buttonStyle(.glassProminent)
-            }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollClipDisabled()
+            if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) } }
+
+            GTitle("Quick actions")
+            QuickGrid27 { nav.openKey($0) }
+
+            GTitle("Readings") { Text(s.model.series).foregroundStyle(.secondary) }
+            Readings27(fs: fs)
+            if DummyAds.top(s) { AdBanner(slot: 5) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 10) }
+            Label("Everything stays on this phone. No account, no cloud.", systemImage: "lock")
+                .font(.footnote).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity).padding(.top, 16)
         }
     }
 }
@@ -117,9 +98,9 @@ struct PreviewBanner: View {
             Label(kind == "empty" ? "Previewing: empty" : "Previewing: edge cases", systemImage: "eye")
                 .font(.subheadline.weight(.medium))
             Spacer()
-            Button("Exit", action: exit).buttonStyle(.glassProminent)
+            GButton(title: "Exit", small: true, action: exit)
         }
-        .padding(14).card27(22)
+        .padding(14).card27(22, tint: .indigo)
     }
 }
 
@@ -134,7 +115,8 @@ private struct BikeHero: View {
         VStack(spacing: 0) {
             Button { nav.openSheet("garage") } label: {
                 HStack(spacing: 16) {
-                    BikeArt(radius: 20, colour: v.colour, photo: v.photo).frame(width: 104, height: 104)
+                    BikeArt(radius: 22, colour: v.colour, photo: v.photo).frame(width: 104, height: 104)
+                        .shadow(color: .black.opacity(0.18), radius: 10, y: 4)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(vehicleTitle(s)).font(.title2.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
                         Text("\(v.nickname.isBlank ? s.model.series : modelName(s, s.model)) · \(f.short(v.odo)) km")
@@ -142,7 +124,8 @@ private struct BikeHero: View {
                         Text(v.plate.ifBlank("No number plate").uppercased())
                             .font(.caption.monospaced().weight(.semibold))
                             .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(.quaternary, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
                             .padding(.top, 4)
                     }
                     Spacer(minLength: 0)
@@ -154,11 +137,11 @@ private struct BikeHero: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(vehicleTitle(s)). Switch vehicle")
             if v.display {
-                Divider().padding(.leading, 16)
+                Rectangle().fill(Color.primary.opacity(0.09)).frame(height: 0.5).padding(.horizontal, 16)
                 LinkRow27(good: good)
             }
         }
-        .card27(28)
+        .card27(G.radius)
     }
 }
 
@@ -203,13 +186,13 @@ struct LinkRow27: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Bike link: \(title). Details")
             if connected {
-                Button("Ride", systemImage: "speedometer") { m.openRideMode(true) }.buttonStyle(.glassProminent)
+                GButton(title: "Ride", icon: "speedometer", small: true) { m.openRideMode(true) }
             } else if busy {
-                Button(st == .connecting ? "Cancel" : "Stop") { m.disconnect() }.buttonStyle(.glass)
+                GButton(title: st == .connecting ? "Cancel" : "Stop", kind: .secondary, small: true) { m.disconnect() }
             } else if known {
-                Button("Connect") { m.reconnect() }.buttonStyle(.glassProminent)
+                GButton(title: "Connect", small: true) { m.reconnect() }
             } else {
-                Button("Pair") { nav.openSheet("pair-intro") }.buttonStyle(.glassProminent)
+                GButton(title: "Pair", small: true) { nav.openSheet("pair-intro") }
             }
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
@@ -228,23 +211,24 @@ private struct VerdictCard: View {
         let line = reserve ? "On reserve, about \(f.num(range)) km left." + (verdict.over + verdict.soon > 0 ? " \(verdict.line)" : "") : verdict.line
         Button(action: open) {
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: reserve ? "fuelpump.exclamationmark.fill" : "wrench.and.screwdriver.fill")
-                    .font(.title2).foregroundStyle(tone)
-                    .frame(width: 34)
+                GIcon(key: reserve ? "fuel" : "wrench", tint: tone)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(reserve ? "Low fuel" : verdict.word).font(.headline)
                     Text(line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 3) {
-                        ForEach(Array(verdict.bar.enumerated()), id: \.offset) { _, d in Capsule().fill(d.color.gradient).frame(height: 5) }
+                        ForEach(Array(verdict.bar.enumerated()), id: \.offset) { _, d in
+                            Capsule().fill(d.color.gradient).frame(height: 5).shadow(color: d.color.opacity(0.5), radius: 3)
+                        }
                     }
                     .padding(.top, 4)
                 }
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
             .padding(16)
-            .background(tone.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .card27(24, tint: tone)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GPress(highlight: false))
     }
 }
 
@@ -260,14 +244,14 @@ private struct FuelNudge27: View {
                     Text("Fuel up soon").font(.headline)
                     Text("About \(f.num(range, 0)) km left in the tank").font(.subheadline).foregroundStyle(.secondary)
                 }
-            } icon: { Image(systemName: "fuelpump.fill").foregroundStyle(.orange) }
+            } icon: { GIcon(key: "fuel", tint: .orange) }
             HStack {
-                Button("Pumps nearby", action: browse).buttonStyle(.glass).frame(maxWidth: .infinity)
-                Button("Take me to one", action: go).buttonStyle(.glassProminent).frame(maxWidth: .infinity)
+                GButton(title: "Pumps nearby", kind: .secondary, full: true, small: true, action: browse)
+                GButton(title: "Take me to one", full: true, small: true, action: go)
             }
         }
         .padding(16)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .card27(24, tint: .orange)
     }
 }
 
@@ -290,20 +274,19 @@ struct DueCard: View {
                 HStack {
                     RowIcon(key: r.item.icon, tint: st.status.color)
                     Spacer()
-                    Text(st.status.label).font(.caption.weight(.semibold)).foregroundStyle(st.status == .OK ? Color.secondary : st.status.color)
+                    GChip(text: st.status.label, tint: st.status == .OK ? nil : st.status.color)
                 }
                 Spacer(minLength: 0)
                 Metric(value: value, unit: unit, style: .title)
                 Text(r.item.name).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(1)
-                Gauge(value: min(max(st.frac, 0), 1)) { EmptyView() }
-                    .gaugeStyle(.accessoryLinearCapacity)
-                    .tint(st.status.color.gradient)
+                GMeter(value: st.frac, tint: st.status.color)
             }
             .padding(16)
             .frame(width: 220, height: 168, alignment: .leading)
-            .card27(24)
+            .card27(24, tint: st.status == .OK ? nil : st.status.color)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GPress(highlight: false))
         .accessibilityElement(children: .combine)
     }
 }
@@ -320,9 +303,9 @@ private struct QuickGrid27: View {
                 Button { go(l.go) } label: {
                     VStack(spacing: 8) {
                         SymbolIcon(l.icon, color: .primary)
-                            .font(.title3)
-                            .frame(width: 56, height: 56)
-                            .glassEffect(.regular.interactive(), in: Circle())
+                            .font(.title3.weight(.medium))
+                            .frame(width: 62, height: 62)
+                            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                             .overlay(alignment: .topTrailing) {
                                 if let d = l.dot { Circle().fill(d ? Color.green : Color.red).frame(width: 10, height: 10).offset(x: -2, y: 2) }
                             }
@@ -333,8 +316,7 @@ private struct QuickGrid27: View {
                 .accessibilityLabel("\(l.title), \(l.sub)")
             }
         }
-        .padding(.vertical, 16).padding(.horizontal, 8)
-        .card27(26)
+        .padding(.vertical, 4)
     }
 }
 
@@ -357,10 +339,8 @@ private struct Readings27: View {
                 }
                 GridRow {
                     Tile(label: "Fuel", icon: "fuelpump", action: { nav.goPage("fuel") }) {
-                        Gauge(value: Double(fs.bars ?? 0), in: 0...6) { EmptyView() }
-                            .gaugeStyle(.accessoryLinearCapacity)
-                            .tint(fs.onReserve ? Color.red.gradient : Color.green.gradient)
-                            .padding(.vertical, 8)
+                        GMeter(value: Double(fs.bars ?? 0) / 6, tint: fs.onReserve ? .red : .green, height: 8)
+                            .padding(.vertical, 10)
                             .accessibilityLabel("Fuel \(fs.bars ?? 0) of 6 bars")
                     }
                     Tile(label: "Range", icon: "road.lanes", action: { nav.goPage("fuel") }) { Metric(value: fs.range.map { "≈" + f.num($0) } ?? "—", unit: "km") }
@@ -386,9 +366,10 @@ private struct Readings27: View {
             }
             .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
             .padding(14)
-            .card27(20)
+            .card27(22)
+            .contentShape(Rectangle())
             if let action {
-                Button(action: action) { inner }.buttonStyle(.plain)
+                Button(action: action) { inner }.buttonStyle(GPress(highlight: false))
             } else {
                 inner.accessibilityElement(children: .combine)
             }

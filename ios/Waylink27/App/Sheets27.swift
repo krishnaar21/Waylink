@@ -63,59 +63,79 @@ struct SheetPage27: View {
     }
 }
 
-/// Search as a page of Today: the system search field, suggestions when empty, results grouped by kind.
+/// Search as a page of Today: a glass search field, suggestions when empty, results grouped by kind.
 struct SearchPage27: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.dismiss) private var dismiss
     @State private var q = ""
-    @State private var active = true
+    @FocusState private var focused: Bool
 
     var body: some View {
         let s = m.s
         let groups = Finder.search(s, q)
-        List {
+        GPage("Search") {
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).foregroundStyle(.secondary)
+                TextField("Service, fuel, papers…", text: $q)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .onSubmit { if let h = groups.first?.hits.first { open(h) } }
+                if !q.isEmpty {
+                    Button("Clear", systemImage: "xmark.circle.fill") { q = "" }
+                        .labelStyle(.iconOnly).foregroundStyle(.tertiary).buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 16).frame(minHeight: 52)
+            .glassEffect(.regular.interactive(), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.accentColor.opacity(focused ? 0.6 : 0), lineWidth: 1.5))
+
             if q.isBlank {
-                Section("Try asking") {
+                GTitle("Try asking")
+                GGroup(inset: 52) {
                     ForEach(Array(Finder.SUGGESTIONS.enumerated()), id: \.offset) { _, e in
-                        Button { q = e.0 } label: { Label { Text(e.0) } icon: { SymbolIcon(e.1, color: .accentColor) } }
-                            .foregroundStyle(.primary)
+                        Button { q = e.0 } label: {
+                            HStack(spacing: 12) {
+                                SymbolIcon(e.1, color: .accentColor).frame(width: 26)
+                                Text(e.0).foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading)
+                                Image(systemName: "arrow.up.left").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 14).padding(.vertical, 13)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(GPress())
                     }
                 }
-                Section("Settings") {
+                GTitle("Settings")
+                GGroup {
                     ForEach(Array(Finder.settingsShortcuts(s).enumerated()), id: \.offset) { _, h in hit(h) }
                 }
             } else if groups.isEmpty {
-                ContentUnavailableView {
-                    Label("No results for “\(q.trimmed)”", systemImage: "magnifyingglass")
-                } description: {
-                    Text("Search looks through Waylink’s screens, settings and what you’ve saved. Try a simpler word.")
-                } actions: {
-                    HStack { ForEach(Array(Finder.TRY.prefix(3)), id: \.self) { w in Button(w) { q = w }.buttonStyle(.glass) } }
+                GPanel {
+                    VStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
+                        Text("No results for “\(q.trimmed)”").font(.headline).multilineTextAlignment(.center)
+                        Text("Search looks through Waylink’s screens, settings and what you’ve saved. Try a simpler word.")
+                            .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        HStack { ForEach(Array(Finder.TRY.prefix(3)), id: \.self) { w in GButton(title: w, kind: .secondary, small: true) { q = w } } }
+                            .padding(.top, 4)
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 12)
                 }
-                .listRowBackground(Color.clear)
             } else {
                 ForEach(Array(groups.enumerated()), id: \.offset) { _, g in
-                    Section(g.name) { ForEach(Array(g.hits.enumerated()), id: \.offset) { _, h in hit(h) } }
+                    GTitle(g.name)
+                    GGroup { ForEach(Array(g.hits.enumerated()), id: \.offset) { _, h in hit(h) } }
                 }
             }
         }
-        .navigationTitle("Search")
-        .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $q, isPresented: $active, placement: .navigationBarDrawer(displayMode: .always), prompt: "Service, fuel, papers…")
-        .onSubmit(of: .search) { if let h = groups.first?.hits.first { open(h) } }
+        .scrollDismissesKeyboard(.interactively)
+        .task { try? await Task.sleep(nanoseconds: 350_000_000); focused = true }
     }
 
     private func hit(_ h: Found) -> some View {
-        Button { open(h) } label: {
-            HStack(spacing: 14) {
-                RowIcon(key: h.icon)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(h.title).foregroundStyle(.primary)
-                    if let sub = h.sub { Text(sub).font(.footnote).foregroundStyle(.secondary) }
-                }
-            }
-        }
+        GRow(title: h.title, sub: h.sub, icon: h.icon) { open(h) }
     }
 
     private func open(_ h: Found) {

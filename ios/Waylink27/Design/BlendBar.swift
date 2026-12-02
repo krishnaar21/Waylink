@@ -55,11 +55,13 @@ struct BlendBar: View {
 
 /// The page fading into the background under the tab bar, so the icons sit on the content without a bar.
 struct BlendFade: View {
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
+        let b = G.base(scheme == .dark)
         LinearGradient(stops: [
-            .init(color: Color(uiColor: .systemGroupedBackground).opacity(0), location: 0),
-            .init(color: Color(uiColor: .systemGroupedBackground).opacity(0.82), location: 0.45),
-            .init(color: Color(uiColor: .systemGroupedBackground), location: 1),
+            .init(color: b.opacity(0), location: 0),
+            .init(color: b.opacity(0.7), location: 0.5),
+            .init(color: b.opacity(0.92), location: 1),
         ], startPoint: .top, endPoint: .bottom)
         .allowsHitTesting(false)
     }

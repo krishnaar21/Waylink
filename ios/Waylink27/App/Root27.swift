@@ -15,7 +15,7 @@ struct Root27: View {
     var body: some View {
         let s = m.s, live = m.live
         ZStack {
-            Color(uiColor: .systemGroupedBackground).ignoresSafeArea()
+            GlassBackdrop()
             Group {
                 if !s.onboarded {
                     Onboarding(s: s, preview: false).transition(.opacity)
@@ -68,12 +68,14 @@ private struct Splash27: View {
     @State private var shown = false
     var body: some View {
         ZStack {
-            Color(uiColor: .systemBackground).ignoresSafeArea()
-            VStack(spacing: 14) {
+            GlassBackdrop()
+            VStack(spacing: 18) {
                 Image(systemName: "point.topleft.down.to.point.bottomright.curvepath.fill")
-                    .font(.system(size: 54, weight: .semibold))
+                    .font(.system(size: 48, weight: .semibold))
                     .foregroundStyle(.tint)
                     .symbolEffect(.bounce, value: shown)
+                    .frame(width: 112, height: 112)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
                 Text("Waylink").font(.largeTitle.weight(.bold))
             }
             .scaleEffect(shown ? 1 : 0.92).opacity(shown ? 1 : 0)

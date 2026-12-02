@@ -16,46 +16,43 @@ struct RidesTab: View {
         let wk = periodStats(v.trips, from: weekStart())
         let mo = periodStats(v.trips, from: nowMs() - 30 * 86_400_000)
         let tot = v.trips.reduce(0) { $0 + $1.km }
-        List {
-            Section {
-                if let r = live.rec {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack {
-                            Label("Recording", systemImage: "record.circle").font(.subheadline.weight(.semibold)).foregroundStyle(.red)
-                                .symbolEffect(.pulse)
-                            Spacer()
-                            TimelineView(.periodic(from: .now, by: 1)) { tl in
-                                Text(clock(tl.date.timeIntervalSince1970 - Double(r.start) / 1000)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
-                            }
-                        }
-                        Metric(value: f.num(r.km, 2), unit: "km", style: .largeTitle)
-                        Text("\(f.num(live.speed)) km/h now · top \(f.num(r.top))").font(.subheadline).foregroundStyle(.secondary)
-                        Button { nav.openSheet("rec-end") } label: {
-                            Label("End ride", systemImage: "stop.fill").frame(maxWidth: .infinity).padding(.vertical, 4)
-                        }
-                        .buttonStyle(.glassProminent).tint(.red)
-                    }
-                    .padding(.vertical, 6)
-                } else {
-                    HStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Ready when you are").font(.headline)
-                            Text(s.settings.autoRecord ? "Rides record by themselves once the bike links." : "Record with your phone’s GPS.")
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }
+        GScreen("Rides", subtitle: "\(plural(v.trips.count, "ride", "rides")) on \(vehicleTitle(s))", refresh: { m.pullRefresh(tab: "trips") }) {
+            if live.rec == nil {
+                GCircle(icon: "record.circle", label: "Record a ride", tint: .red) { nav.beginRec() }
+            }
+        } content: {
+            if let r = live.rec {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack {
+                        GChip(text: "Recording", icon: "record.circle", tint: .red).symbolEffect(.pulse)
                         Spacer()
-                        Button("Record a ride", systemImage: "record.circle.fill") { nav.beginRec() }
-                            .labelStyle(.iconOnly).font(.title2)
-                            .buttonStyle(.glassProminent).tint(.red)
+                        TimelineView(.periodic(from: .now, by: 1)) { tl in
+                            Text(clock(tl.date.timeIntervalSince1970 - Double(r.start) / 1000)).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                        }
                     }
-                    .padding(.vertical, 4)
+                    Metric(value: f.num(r.km, 2), unit: "km", style: .largeTitle)
+                    Text("\(f.num(live.speed)) km/h now · top \(f.num(r.top))").font(.subheadline).foregroundStyle(.secondary)
+                    GButton(title: "End ride", icon: "stop.fill", kind: .danger, full: true) { nav.openSheet("rec-end") }
                 }
+                .padding(18)
+                .card27(G.radius, tint: .red)
+            } else {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Ready when you are").font(.headline)
+                        Text(s.settings.autoRecord ? "Rides record by themselves once the bike links." : "Record with your phone’s GPS.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    GButton(title: "Record", icon: "record.circle.fill", kind: .danger, small: true) { nav.beginRec() }
+                }
+                .padding(16)
+                .card27(G.radius)
             }
-            if live.rec == nil && DummyAds.top(s) {
-                Section { AdBanner(slot: 1) { nav.openKey(DummyAds.REMOVE) } }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            }
+            if live.rec == nil && DummyAds.top(s) { AdBanner(slot: 1) { nav.openKey(DummyAds.REMOVE) } }
 
-            Section {
+            GTitle("All rides")
+            VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Metric(value: "\(v.trips.count)", unit: v.trips.count == 1 ? "ride" : "rides", style: .largeTitle)
@@ -65,49 +62,32 @@ struct RidesTab: View {
                     Text(v.trips.isEmpty ? "Your rides will fill this in, one square a day." : v.trips.count > 1 ? "About \(f.num(tot / Double(v.trips.count), 0)) km a ride on \(vehicleTitle(s))." : "On \(vehicleTitle(s)).")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
-                .padding(.vertical, 4)
                 RideCharts27()
-            } header: { Header27("All rides") }
+            }
+            .padding(16)
+            .card27(G.radius)
 
-            Section {
-                HStack(alignment: .top) {
-                    Period27(label: "This week", p: wk, f: f)
-                    Divider()
-                    Period27(label: "Last 30 days", p: mo, f: f)
-                }
+            HStack(spacing: 12) {
+                Period27(label: "This week", p: wk, f: f)
+                Period27(label: "Last 30 days", p: mo, f: f)
             }
 
-            Section {
-                if v.trips.isEmpty {
-                    ContentUnavailableView("No rides yet", systemImage: "road.lanes", description: Text("Your first ride shows up here, route and all."))
-                } else {
+            GTitle("Rides") { Text("Newest first").foregroundStyle(.secondary) }
+            if v.trips.isEmpty {
+                GEmpty(title: "No rides yet", text: "Your first ride shows up here, route and all.", icon: "road.lanes")
+            } else {
+                GGroup(inset: 92) {
                     ForEach(v.trips, id: \.id) { t in
                         Button { nav.openSheet("trip-detail:\(t.id)") } label: { RideRow27(t: t, f: f) }
-                            .buttonStyle(.plain)
-                            .swipeActions(edge: .trailing) {
-                                Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = t }
-                            }
+                            .buttonStyle(GPress())
                             .contextMenu {
                                 Button("Rename", systemImage: "pencil") { nav.openSheet("trip-rename:\(t.id)") }
                                 Button("Delete", systemImage: "trash", role: .destructive) { confirmDelete = t }
                             }
                     }
                 }
-            } header: { Header27("Rides", trailing: AnyView(Text("Newest first").foregroundStyle(.secondary))) }
-            if DummyAds.rides(s) {
-                Section { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) } }.listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
-        }
-        .listStyle(.insetGrouped)
-        .refreshable { m.pullRefresh(tab: "trips") }
-        .navigationTitle("Rides")
-        .navigationSubtitle("\(plural(v.trips.count, "ride", "rides")) on \(vehicleTitle(s))")
-        .toolbar {
-            if live.rec == nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Record a ride", systemImage: "record.circle") { nav.beginRec() }
-                }
-            }
+            if DummyAds.rides(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) } }
         }
         .confirmationDialog("Delete this ride?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible, presenting: confirmDelete) { t in
             Button("Delete “\(t.title)”", role: .destructive) { m.deleteTrip(t.id) }
@@ -127,6 +107,8 @@ private struct Period27: View {
             if p.top > 0 { Text("top \(f.num(p.top)) km/h").font(.footnote).foregroundStyle(.tertiary) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .card27(G.rowRadius)
         .accessibilityElement(children: .combine)
     }
 }
@@ -137,8 +119,9 @@ private struct RideRow27: View {
     var body: some View {
         HStack(spacing: 14) {
             Sketch(pts: t.pts, large: false).frame(width: 64, height: 64)
-                .background(Color(uiColor: .tertiarySystemGroupedBackground))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Color.primary.opacity(0.06))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5))
             VStack(alignment: .leading, spacing: 3) {
                 Text(t.title).font(.body.weight(.medium)).lineLimit(1)
                 Text("\(dMed(t.start)) · \(tShort(t.start))").font(.footnote).foregroundStyle(.secondary)
@@ -149,7 +132,9 @@ private struct RideRow27: View {
                 }
             }
             Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
         }
+        .padding(.horizontal, 14).padding(.vertical, 10)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens the ride")
@@ -163,10 +148,7 @@ private struct RideCharts27: View {
         let ch = rideCharts(m.s.vehicle.trips)
         let cur = min(max(m.s.settings.rideChart, 0), 2)
         VStack(alignment: .leading, spacing: 14) {
-            Picker("Chart", selection: Binding(get: { cur }, set: { m.setRideChart($0) })) {
-                Text("Calendar").tag(0); Text("Weekly").tag(1); Text("Weekdays").tag(2)
-            }
-            .pickerStyle(.segmented)
+            GSegment(items: [(0, "Calendar"), (1, "Weekly"), (2, "Weekdays")], selection: cur) { m.setRideChart($0) }
             Group {
                 switch cur {
                 case 0: Heatmap(ch: ch)
@@ -192,7 +174,6 @@ private struct RideCharts27: View {
             .overlay { if ch.demo { Text("Sample until your first rides").font(.footnote.weight(.medium)).padding(8).glassEffect(.regular, in: Capsule()) } }
             .animation(.snappy, value: cur)
         }
-        .padding(.vertical, 6)
     }
 }
 
@@ -205,7 +186,7 @@ private struct Heatmap: View {
                 VStack(spacing: 4) {
                     ForEach(week, id: \.self) { d in
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(d.future ? Color.clear : d.band == 0 ? Color(uiColor: .tertiarySystemFill) : Color.accentColor.opacity(0.25 + 0.75 * Double(min(d.band, 4)) / 4))
+                            .fill(d.future ? Color.clear : d.band == 0 ? Color.primary.opacity(0.08) : Color.accentColor.opacity(0.25 + 0.75 * Double(min(d.band, 4)) / 4))
                             .overlay { if d.today { RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.primary, lineWidth: 1.5) } }
                             .aspectRatio(1, contentMode: .fit)
                     }

@@ -59,13 +59,18 @@ private struct Planner27: View {
         let s = m.s, live = m.live, f = m.fmt()
         let q = dest.trimmed
         let mine = q.count >= 2 && !picked ? Array(s.places.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.address.localizedCaseInsensitiveContains(q) }.prefix(3)) : []
-        List {
+        GScreen("Route", subtitle: "Turns on your bike", refresh: { m.pullRefresh(tab: "route") }) {
+            GCircle(icon: "plus", label: "Add a place") { nav.openSheet("place:new") }
+        } content: {
+            Attention27()
             if let a = m.arrival {
-                Section { Arrived27(a: a) { withAnimation(.spring(duration: 0.4)) { m.arrival = nil } } }
+                Arrived27(a: a) { withAnimation(.spring(duration: 0.4)) { m.arrival = nil } }
+                    .padding(16).card27(G.radius, tint: .green)
             }
-            Section {
+            GTitle("Where to?")
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    Image(systemName: "magnifyingglass").font(.body.weight(.semibold)).foregroundStyle(.secondary)
                     TextField("Search, or paste a Maps link", text: $dest)
                         .textInputAutocapitalization(.words)
                         .submitLabel(.go)
@@ -80,38 +85,54 @@ private struct Planner27: View {
                             .labelStyle(.iconOnly).foregroundStyle(.tertiary).buttonStyle(.plain)
                     }
                 }
-                ForEach(mine, id: \.id) { p in
-                    Button { pick(p.address.ifBlank(p.name), p.lat, p.lng) } label: {
-                        PlaceLabel(title: p.name, sub: p.address.isBlank ? nil : p.address, icon: p.kind == "home" ? "house.fill" : "mappin")
-                    }
-                }
-                ForEach(Array(hits.enumerated()), id: \.offset) { _, h in
-                    Button { pick(h.label, h.lat, h.lng) } label: {
-                        PlaceLabel(title: h.title, sub: h.detail.isEmpty ? nil : h.detail, icon: "mappin.and.ellipse")
+                .padding(.horizontal, 16).frame(minHeight: 52)
+                .glassEffect(.regular.interactive(), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.accentColor.opacity(focused ? 0.6 : 0), lineWidth: 1.5))
+                .animation(.easeOut(duration: 0.2), value: focused)
+
+                if !mine.isEmpty || !hits.isEmpty {
+                    GGroup(inset: 52) {
+                        ForEach(mine, id: \.id) { p in
+                            Button { pick(p.address.ifBlank(p.name), p.lat, p.lng) } label: {
+                                PlaceLabel(title: p.name, sub: p.address.isBlank ? nil : p.address, icon: p.kind == "home" ? "house.fill" : "mappin")
+                            }
+                            .buttonStyle(GPress())
+                        }
+                        ForEach(Array(hits.enumerated()), id: \.offset) { _, h in
+                            Button { pick(h.label, h.lat, h.lng) } label: {
+                                PlaceLabel(title: h.title, sub: h.detail.isEmpty ? nil : h.detail, icon: "mappin.and.ellipse")
+                            }
+                            .buttonStyle(GPress())
+                        }
                     }
                 }
                 if let empty, !picked, q.count >= 3, hits.isEmpty, mine.isEmpty, !searching {
-                    Text(empty).font(.footnote).foregroundStyle(.secondary)
+                    Text(empty).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 6)
                 }
-                Button(action: { if !m.planning { rideWaylink() } }) {
-                    Label(m.planning ? "Finding your route…" : "Ride with Waylink", systemImage: "location.north.line.fill")
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                GButton(title: m.planning ? "Finding your route…" : "Ride with Waylink", icon: "location.north.line.fill", full: true) {
+                    if !m.planning { rideWaylink() }
                 }
-                .buttonStyle(.glassProminent)
                 .disabled(m.planning)
-                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-            } header: {
-                Header27("Where to?")
-            } footer: {
                 Text("Waylink plans the route with Apple Maps and sends each turn to your bike.")
+                    .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 6)
             }
 
-            Section { Places27() } header: { Header27("Saved places") }
+            GTitle("Saved places")
+            GGroup { Places27() }
 
-            Section {
+            GTitle("Try it")
+            VStack(spacing: 0) {
                 NavRow(title: "How this works", sub: "Plan, rehearse, then ride", icon: "info", tint: .blue) { nav.openSheet("route-howto") }
-                DisclosureGroup(isExpanded: $trying) {
+                Rectangle().fill(Color.primary.opacity(0.09)).frame(height: 0.5).padding(.leading, 60)
+                Button { withAnimation(G.spring) { trying.toggle() } } label: {
+                    GRowBody(title: "Try it without riding", sub: "Rehearse a route or test one turn", icon: "play", tint: .green) {
+                        Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundStyle(.tertiary)
+                            .rotationEffect(.degrees(trying ? 180 : 0))
+                    }
+                }
+                .buttonStyle(GPress())
+                .accessibilityValue(trying ? "Expanded" : "Collapsed")
+                if trying {
                     VStack(alignment: .leading, spacing: 12) {
                         Text(Rehearsal.NAME).font(.headline)
                         Text("\(f.num(Rehearsal.totalMeters / 1000, 1)) km · \(Rehearsal.STEPS.count) turns · NH 44").font(.subheadline).foregroundStyle(.secondary)
@@ -121,10 +142,12 @@ private struct Planner27: View {
                             }
                         }
                         .accessibilityHidden(true)
-                        Button("Start rehearsal", systemImage: "play.fill") { m.startRehearsal() }
-                            .buttonStyle(.glassProminent)
+                        GButton(title: "Start rehearsal", icon: "play.fill", small: true) { m.startRehearsal() }
                     }
-                    .padding(.vertical, 6)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 10)
                     let t = live.turn
                     let sel = Maneuvers.of(t.maneuver)
                     let rb = sel.glyph.hasPrefix("roundabout")
@@ -133,45 +156,31 @@ private struct Planner27: View {
                             HStack(spacing: 12) {
                                 TurnArrow(glyph: sel.glyph, exit: rb ? t.exit : 0, faint: 0.3, sw: 9).frame(width: 26, height: 30)
                                     .frame(width: 44, height: 44)
-                                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text("Test one turn: \(sel.label)").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                                     Text("\(f.num(t.m)) m" + (rb ? " · exit \(t.exit)" : "") + (t.street.isBlank ? "" : " · \(t.street)"))
                                         .font(.footnote).foregroundStyle(.secondary)
                                 }
                                 Spacer()
-                                Text("Change").font(.subheadline).foregroundStyle(.tint)
+                                Text("Change").font(.subheadline.weight(.semibold)).foregroundStyle(.tint)
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        Button("Send to bike", systemImage: "paperplane.fill") { m.sendTurn() }.buttonStyle(.glass)
+                        GButton(title: "Send to bike", icon: "paperplane.fill", kind: .secondary, small: true) { m.sendTurn() }
                     }
-                    .padding(.vertical, 6)
-                } label: {
-                    HStack(spacing: 14) {
-                        RowIcon(key: "play", tint: .green)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Try it without riding")
-                            Text("Rehearse a route or test one turn").font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 10).padding(.vertical, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
+            .padding(.vertical, 4)
+            .card27(G.rowRadius)
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
         .scrollDismissesKeyboard(.interactively)
-        .refreshable { m.pullRefresh(tab: "route") }
-        .navigationTitle("Route")
-        .navigationSubtitle("Turns on your bike")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Add a place", systemImage: "plus") { nav.openSheet("place:new") }
-            }
-        }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack { Attention27(); Spacer() }.padding(.horizontal, 16)
-        }
         .task(id: dest) { await suggest() }
     }
 
@@ -207,12 +216,15 @@ private struct PlaceLabel: View {
     let icon: String
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(.red).frame(width: 24)
+            Image(systemName: icon).foregroundStyle(.red).frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).foregroundStyle(.primary).lineLimit(1)
                 if let sub { Text(sub).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 14).padding(.vertical, 11)
+        .contentShape(Rectangle())
     }
 }
 
@@ -227,30 +239,24 @@ private struct Places27: View {
             return oa != ob ? oa < ob : a.added > b.added
         }
         ForEach(places, id: \.id) { p in
-            HStack {
+            HStack(spacing: 0) {
                 Button { nav.openSheet("place-open:\(p.id)") } label: {
-                    HStack(spacing: 14) {
-                        RowIcon(key: p.kind == "home" ? "home" : p.kind == "work" ? "flag" : "pin", tint: p.kind == "home" ? .blue : p.kind == "work" ? .brown : .red)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(p.name).foregroundStyle(.primary)
-                            Text(p.address.isBlank ? (p.lat != nil ? "Pinned spot" : "No address") : GeoLink.isLink(p.address) ? "Google Maps link" : p.address)
-                                .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
+                    GRowBody(title: p.name,
+                             sub: p.address.isBlank ? (p.lat != nil ? "Pinned spot" : "No address") : GeoLink.isLink(p.address) ? "Google Maps link" : p.address,
+                             icon: p.kind == "home" ? "home" : p.kind == "work" ? "flag" : "pin",
+                             tint: p.kind == "home" ? .blue : p.kind == "work" ? .brown : .red) { EmptyView() }
                 }
-                .buttonStyle(.plain)
-                Button("Navigate to \(p.name)", systemImage: "location.north.line.fill") {
+                .buttonStyle(GPress())
+                GCircle(icon: "location.north.line.fill", label: "Navigate to \(p.name)", size: 38) {
                     if !NavApps.go(MapsApp.source, p.address.ifBlank(p.name), p.lat, p.lng) { m.toast("No app can open maps.") }
                 }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.glass)
+                .padding(.trailing, 12)
             }
         }
         Button { nav.openSheet("place:new") } label: {
-            Label(places.isEmpty ? "Add a place" : "Add another", systemImage: "plus.circle.fill")
+            GRowBody(title: places.isEmpty ? "Add a place" : "Add another", icon: "plus", tint: .gray) { EmptyView() }
         }
+        .buttonStyle(GPress())
     }
 }
 
@@ -271,7 +277,7 @@ private struct Arrived27: View {
                     Text("at \(tShort(a.at))").font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Close", systemImage: "xmark", action: onClose).labelStyle(.iconOnly).buttonStyle(.glass)
+                GCircle(icon: "xmark", label: "Close", size: 36, action: onClose)
             }
             HStack {
                 Stat27(k: "Ridden", v: "\(dv) \(du)")
@@ -279,7 +285,6 @@ private struct Arrived27: View {
                 Stat27(k: "Average", v: avg > 0 ? "\(Int(avg.rounded())) km/h" : "–")
             }
         }
-        .padding(.vertical, 6)
     }
 }
 
@@ -310,83 +315,105 @@ private struct EnRoute27: View {
         let linked = live.link == .connected
         let paused = live.navPaused && n.mode == "apple"
         let blink = n.stepMeters < 100 && !Motion.still
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(spacing: 8) {
-                        Circle().fill(paused ? Color.orange : linked ? Color.green : Color.secondary).frame(width: 8, height: 8)
-                        Text(paused ? "Paused · moves on when you do" : linked ? "On the bike" : "Phone only · link the bike")
-                            .font(.subheadline.weight(.medium)).foregroundStyle(paused ? Color.orange : linked ? Color.green : Color.secondary)
+        let sub = n.mode == "rehearse" ? "Rehearsing a route" : n.mode == "apple" ? (m.appleRoute.map { $0.via.isEmpty ? "Waylink navigation" : "Via \($0.via)" } ?? "Waylink navigation") : "Testing one turn"
+        GScreen("En route", subtitle: sub, refresh: { m.pullRefresh(tab: "route") }) {
+            HStack(spacing: 8) {
+                if n.mode == "apple" && SHOW_FAKE_RIDE {
+                    Menu {
+                        Button(m.demo ? "Stop fake ride" : "Start fake ride", systemImage: m.demo ? "stop.fill" : "play.fill") { m.toggleDemo() }
+                        if m.demo { Button("Speed \(m.demoRate)×", systemImage: "hare") { m.cycleDemoRate() } }
+                    } label: {
+                        Image(systemName: m.demo ? "play.circle.fill" : "play.circle").font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(.primary).frame(width: 44, height: 44)
+                            .glassEffect(.regular.interactive(), in: Circle())
                     }
-                    HStack(alignment: .top) {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text(dv).font(.system(size: 76, weight: .bold, design: .rounded)).monospacedDigit()
-                                .lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
-                            Text(du).font(.title2).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        TurnArrow(glyph: man.glyph, exit: n.exit)
-                            .frame(width: 80, height: 100)
-                            .opacity(blink && blinkOn ? 0.25 : 1)
+                    .accessibilityLabel("Fake ride")
+                }
+                GButton(title: "End", icon: "xmark", kind: .danger, small: true) { m.endNav(); m.toast("Navigation ended.") }
+            }
+        } content: {
+            VStack(alignment: .leading, spacing: 14) {
+                GChip(text: paused ? "Paused · moves on when you do" : linked ? "On the bike" : "Phone only · link the bike",
+                      icon: paused ? "pause.fill" : linked ? "dot.radiowaves.left.and.right" : "iphone",
+                      tint: paused ? .orange : linked ? .green : nil)
+                HStack(alignment: .top) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(dv).font(.system(size: 80, weight: .bold, design: .rounded)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.5).contentTransition(.numericText())
+                        Text(du).font(.title2).foregroundStyle(.secondary)
                     }
-                    TurnSay(say: n.say.ifEmpty(man.label), maneuver: n.maneuver, exit: n.exit, style: T.body.with(size: 22, lineHeight: 28))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let att = n.mode == "apple" ? ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters, say: n.say) : nil {
-                        AttentionRow(a: att, done: n.maneuver == "DESTINATION_REACHED")
-                    } else {
-                        Divider()
-                        HStack {
-                            Stat27(k: "Arrive", v: tShort(n.eta))
-                            Stat27(k: "Left", v: "\(tv) \(tu)")
-                            if n.mode == "apple" { Stat27(k: "Time", v: minutes27(Double(n.eta - nowMs()) / 1000)) }
-                        }
+                    Spacer()
+                    TurnArrow(glyph: man.glyph, exit: n.exit)
+                        .frame(width: 80, height: 100)
+                        .opacity(blink && blinkOn ? 0.25 : 1)
+                        .shadow(color: Color.accentColor.opacity(0.35), radius: 12)
+                }
+                TurnSay(say: n.say.ifEmpty(man.label), maneuver: n.maneuver, exit: n.exit, style: T.body.with(size: 22, lineHeight: 28))
+                    .fixedSize(horizontal: false, vertical: true)
+                if let att = n.mode == "apple" ? ShortTurn.attention(maneuver: n.maneuver, exit: n.exit, name: ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit).name, meters: n.stepMeters, say: n.say) : nil {
+                    AttentionRow(a: att, done: n.maneuver == "DESTINATION_REACHED")
+                } else {
+                    Rectangle().fill(Color.primary.opacity(0.09)).frame(height: 0.5)
+                    HStack {
+                        Stat27(k: "Arrive", v: tShort(n.eta))
+                        Stat27(k: "Left", v: "\(tv) \(tu)")
+                        if n.mode == "apple" { Stat27(k: "Time", v: minutes27(Double(n.eta - nowMs()) / 1000)) }
                     }
                 }
-                .padding(.vertical, 8)
-                .task(id: blink) {
-                    blinkOn = false
-                    while blink && !Task.isCancelled {
-                        try? await Task.sleep(nanoseconds: 450_000_000)
-                        withAnimation(.easeInOut(duration: 0.4)) { blinkOn.toggle() }
-                    }
+            }
+            .padding(20)
+            .card27(32, tint: paused ? .orange : nil)
+            .task(id: blink) {
+                blinkOn = false
+                while blink && !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: 450_000_000)
+                    withAnimation(.easeInOut(duration: 0.4)) { blinkOn.toggle() }
                 }
             }
 
             if n.mode == "rehearse" {
-                Section {
-                    Picker("Speed", selection: Binding(get: { live.navSpeed }, set: { m.setNavSpeed($0) })) {
-                        ForEach([1, 4, 16], id: \.self) { x in Text("×\(x)").tag(x) }
-                    }
-                    .pickerStyle(.segmented)
-                    Button("Next turn", systemImage: "forward.fill") { m.nextTurn() }
-                } header: { Header27("Rehearsal") }
-                Section {
+                GTitle("Rehearsal")
+                HStack(spacing: 10) {
+                    GSegment(items: [1, 4, 16].map { ($0, "×\($0)") }, selection: live.navSpeed) { m.setNavSpeed($0) }
+                    GButton(title: "Next", icon: "forward.fill", kind: .secondary, small: true) { m.nextTurn() }
+                }
+                GTitle("Turns")
+                GGroup(inset: 66) {
                     ForEach(Array(Rehearsal.STEPS.enumerated()), id: \.offset) { i, st in
                         let (v, u) = distText(st.m, f)
                         TurnRow(glyph: Maneuvers.of(st.maneuver).glyph, title: st.say, sub: "\(v) \(u)", now: i == n.idx)
                             .opacity(i < n.idx ? 0.45 : 1)
                     }
-                } header: { Header27("Turns") }
+                }
             } else if n.mode != "apple" {
-                Section {
-                    LabeledContent("Distance to turn", value: "\(f.num(n.stepMeters.rounded())) m")
-                    Slider(value: Binding(get: { n.stepMeters / 3000 }, set: { v in m.uiTick(v); m.setNavDistance((v * 300).rounded() * 10) }))
-                        .accessibilityLabel("Distance to turn")
-                } footer: { Text("Under 100 m, the bike blinks the arrow.") }
+                GPanel {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Distance to turn").foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(f.num(n.stepMeters.rounded())) m").font(.body.weight(.semibold)).monospacedDigit()
+                        }
+                        GSlider(value: n.stepMeters / 3000) { v in m.uiTick(v); m.setNavDistance((v * 300).rounded() * 10) }
+                            .accessibilityLabel("Distance to turn")
+                        Text("Under 100 m, the bike blinks the arrow.").font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
             }
 
             if n.mode == "apple", let r = m.appleRoute {
                 if !m.routeOptions.isEmpty {
-                    Section {
+                    GTitle("Other routes")
+                    GGroup {
                         ForEach(m.routeOptions, id: \.id) { o in
                             let diff = o.minutes - Int((Double(n.eta - nowMs()) / 60000).rounded())
                             NavRow(title: o.via.isEmpty ? "Another way" : "Via \(o.via)",
                                    sub: "\(f.num(o.km, 0)) km · \(diff > 0 ? "+\(diff) min" : diff < 0 ? "\(diff) min" : "same time")",
                                    icon: "route", tint: .indigo) { m.switchRoute(o.id) }
                         }
-                    } header: { Header27("Other routes") }
+                    }
                 }
-                Section {
+                GTitle("Next turns")
+                GGroup(inset: 66) {
                     let base = r.steps.indices.contains(n.idx) ? r.steps[n.idx].at : 0
                     ForEach(Array(r.steps.enumerated()).filter { $0.offset > n.idx }.prefix(30), id: \.offset) { i, st in
                         let (v, u) = distText(max(0, st.at - base + n.stepMeters), f)
@@ -394,25 +421,7 @@ private struct EnRoute27: View {
                         TurnRow(glyph: Maneuvers.of(st.maneuver).glyph, title: st.say.ifEmpty(Maneuvers.of(st.maneuver).label),
                                 sub: "in \(v) \(u)" + ((place?.area ?? "").isEmpty ? "" : " · \(place!.area)"), now: false)
                     }
-                } header: { Header27("Next turns") }
-            }
-        }
-        .listStyle(.insetGrouped)
-        .refreshable { m.pullRefresh(tab: "route") }
-        .navigationTitle("En route")
-        .navigationSubtitle(n.mode == "rehearse" ? "Rehearsing a route" : n.mode == "apple" ? (m.appleRoute.map { $0.via.isEmpty ? "Waylink navigation" : "Via \($0.via)" } ?? "Waylink navigation") : "Testing one turn")
-        .toolbar {
-            if n.mode == "apple" && SHOW_FAKE_RIDE {
-                ToolbarItem(placement: .topBarLeading) {
-                    Menu {
-                        Button(m.demo ? "Stop fake ride" : "Start fake ride", systemImage: m.demo ? "stop.fill" : "play.fill") { m.toggleDemo() }
-                        if m.demo { Button("Speed \(m.demoRate)×", systemImage: "hare") { m.cycleDemoRate() } }
-                    } label: { Label("Fake ride", systemImage: m.demo ? "play.circle.fill" : "play.circle") }
                 }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("End", systemImage: "xmark") { m.endNav(); m.toast("Navigation ended.") }
-                    .tint(.red).buttonStyle(.glassProminent)
             }
         }
         .sensoryFeedback(.impact(weight: .medium), trigger: n.idx)
@@ -428,12 +437,14 @@ private struct TurnRow: View {
         HStack(spacing: 14) {
             TurnArrow(glyph: glyph, faint: 0.25, sw: 10).frame(width: 22, height: 28)
                 .frame(width: 38, height: 38)
-                .background(now ? AnyShapeStyle(Color.accentColor.opacity(0.15)) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(now ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(now ? .body.weight(.semibold) : .body).lineLimit(2)
                 Text(sub).font(.footnote).foregroundStyle(.secondary)
             }
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, 14).padding(.vertical, 10)
         .accessibilityElement(children: .combine)
     }
 }
