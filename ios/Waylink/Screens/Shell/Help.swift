@@ -1,0 +1,26 @@
+import Foundation
+
+/// Help texts behind the small (i) buttons, copied from HELP in web-v0/js/views.js (via the Android app).
+struct Help { let eyebrow, title: String; let paras: [String] }
+
+let HELP: [String: Help] = [
+    "readings": Help(eyebrow: "Today", title: "Readings", paras: ["These numbers come from your bike’s cluster over Bluetooth. When the bike isn’t linked, rides you record keep the odometer and trips moving.", "Tap Trip A or Trip B to reset it. Range is the fuel left times your recent mileage, so it gets better after a few full tanks."]),
+    "reminders": Help(eyebrow: "Service", title: "Reminders", paras: ["Each job is due after a distance or a time, whichever comes first.", "The bar shows how much is left and empties as the job gets closer. Green is fine, amber means due soon, and a full red bar means overdue. Tap a job to mark it done or change how often it repeats."]),
+    "mechanic": Help(eyebrow: "Service", title: "For the mechanic", paras: ["Notes to show at your next service: a noise, a loose part, a question about price. Tick each one off once it’s sorted."]),
+    "visits": Help(eyebrow: "Service", title: "Workshop visits", paras: ["A record of each service: what was done, where, the odometer and the bill. Handy when you sell the bike or claim warranty."]),
+    "mileage": Help(eyebrow: "Fuel", title: "How mileage is worked out", paras: ["Fill the tank to the brim, ride, then fill to the brim again. The litres of the second fill, plus any top-ups in between, divided by the kilometres ridden, is your mileage.", "Top-ups alone can’t give a figure, so log them as top-ups and the next full tank does the maths."]),
+    "brim": Help(eyebrow: "Fuel", title: "Filling to the brim", paras: ["Ask for the tank to be filled until the fuel reaches the bottom of the filler neck, not just until the nozzle clicks off. That top line is the same every time, so the next full tank tells exactly how much you used.", "Stopping at the first click leaves a different gap each time, and mileage drifts. Top-ups are fine: log them with this switch off."]),
+    "cost": Help(eyebrow: "Fuel", title: "Cost", paras: ["What you’ve spent on fuel and what each kilometre costs you, from the fill-ups you logged."]),
+    "rehearse": Help(eyebrow: "Route", title: "Rehearse a route", paras: ["Plays a sample ride on your bike’s display, turn by turn, without moving. Use it to learn how the arrows and countdown look before a real trip."]),
+    "testturn": Help(eyebrow: "Route", title: "Test one turn", paras: ["Sends a single arrow to the bike. Pick a turn, slide the distance and add a street name to see exactly how it shows.", "Under 100 m the arrow blinks, just as it will on the road."]),
+    "display": Help(eyebrow: "Route", title: "Display", paras: ["Choices for what the bike shows while you navigate."]),
+    "showbike": Help(eyebrow: "Alerts", title: "Show on the bike", paras: ["Choose what reaches your bike’s display. Phone calls show as they ring, and a call you don’t answer counts as missed.", "iPhone keeps the caller’s name private and doesn’t let apps read WhatsApp or text notifications, so the bike shows “Phone call” and chats stay on the phone."]),
+    "send": Help(eyebrow: "Alerts", title: "Test the display", paras: ["Real calls and chats reach the bike on their own. Use these buttons to see how the display shows them, with any name you like.", "Ring shows a ringing call, Missed shows a missed call and Chat shows a WhatsApp alert. Tests aren’t saved to your counts or history."]),
+    "handlebar": Help(eyebrow: "Alerts", title: "Handlebar button", paras: ["The Mode (M) button on the left switch (on some bikes a phone icon) tells this app when it’s pressed, but only while a call rings or is on.", "A press under 1 second answers; holding it over 3 seconds declines or ends the call on the display. iPhone doesn’t let apps answer or end a real call, so pick it up on the phone or your headset. With no call, M only changes the display’s screens."]),
+    "riding": Help(eyebrow: "Settings", title: "Riding", paras: ["How ride mode behaves: whether it opens by itself when you start moving, whether rides record themselves, and whether the screen stays on."]),
+    "papers": Help(eyebrow: "Settings", title: "Records", paras: ["Your bike’s service record, fuel log and papers, all kept on this phone."]),
+    "backup": Help(eyebrow: "Settings", title: "Data & region", paras: ["Your country sets the currency, fuel price and emergency numbers. Everything else lives on this phone, unless you link a computer, which gets a locked copy without your private details. Export a backup before you change phones or reinstall the app, then restore it on the new one."]),
+    "preview": Help(eyebrow: "Developer", title: "Preview states", paras: ["Shows the app as a brand-new rider would see it, or with extreme data: very long names, huge numbers and everything overdue. Your real data is put aside and comes back when you tap Exit."]),
+    "developer": Help(eyebrow: "Settings", title: "Developer", paras: ["Tools for trying the app without a bike, and for seeing the raw Bluetooth messages it sends."]),
+    "medical": Help(eyebrow: "Profile", title: "Medical ID", paras: ["Shown on the SOS screen so whoever helps you knows your blood group, allergies and who to call. It stays on this phone."]),
+]
