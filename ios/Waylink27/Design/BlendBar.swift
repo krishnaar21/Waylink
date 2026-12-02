@@ -60,8 +60,8 @@ struct BlendFade: View {
         let b = GK.base(scheme == .dark)
         LinearGradient(stops: [
             .init(color: b.opacity(0), location: 0),
-            .init(color: b.opacity(0.7), location: 0.5),
-            .init(color: b.opacity(0.92), location: 1),
+            .init(color: b.opacity(0.88), location: 0.4),
+            .init(color: b, location: 0.7),
         ], startPoint: .top, endPoint: .bottom)
         .allowsHitTesting(false)
     }

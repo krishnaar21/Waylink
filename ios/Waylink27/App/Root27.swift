@@ -177,7 +177,7 @@ struct Tabs27: View {
                     nav.goTab(t)
                 }
             }
-            .padding(.top, 28)
+            .padding(.top, 40)
             .background(BlendFade().ignoresSafeArea(edges: .bottom))
             // Typing: the bar steps aside rather than riding up on the keyboard.
             .opacity(keyboard ? 0 : 1)
