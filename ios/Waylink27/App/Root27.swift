@@ -135,26 +135,48 @@ struct Tabs27: View {
                 NavigationStack(path: $todayPath) {
                     TodayTab().navigationDestination(for: Page27.self) { page($0) }
                 }
+                .toolbarVisibility(.hidden, for: .tabBar)
             }
             SwiftUI.Tab("Route", systemImage: "map", value: Tab.route) {
                 NavigationStack { RouteTab() }
+                .toolbarVisibility(.hidden, for: .tabBar)
             }
             SwiftUI.Tab("Rides", systemImage: "road.lanes", value: Tab.trips) {
                 NavigationStack { RidesTab() }
+                .toolbarVisibility(.hidden, for: .tabBar)
             }
             SwiftUI.Tab("Alerts", systemImage: "bell", value: Tab.alerts) {
                 NavigationStack { AlertsTab() }
+                .toolbarVisibility(.hidden, for: .tabBar)
             }
             .badge(alertsBadge)
             SwiftUI.Tab("Settings", systemImage: "gearshape", value: Tab.settings) {
                 NavigationStack(path: $settingsPath) {
                     SettingsTab().navigationDestination(for: Page27.self) { page($0) }
                 }
+                .toolbarVisibility(.hidden, for: .tabBar)
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: (live.rec != nil || live.nav != nil) && !live.rideMode) {
-            LiveAccessory()
+        // The blended tab bar: icons on the page itself, the chosen one in a sliding glass pill.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 6) {
+                if (live.rec != nil || live.nav != nil) && !live.rideMode {
+                    LiveAccessory()
+                        .frame(height: 44)
+                        .glassEffect(.regular.interactive(), in: Capsule())
+                        .padding(.horizontal, 20)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+                BlendBar(current: nav.tab, badge: alertsBadge) { t in
+                    if t == nav.tab {
+                        if t == .today { todayPath = [] } else if t == .settings { settingsPath = [] }
+                    }
+                    nav.goTab(t)
+                }
+            }
+            .padding(.top, 28)
+            .background(BlendFade().ignoresSafeArea(edges: .bottom))
+            .animation(.spring(duration: 0.35), value: live.rec != nil || live.nav != nil)
         }
         .sheet(isPresented: Binding(get: { !nav.stack.isEmpty }, set: { if !$0 { nav.close() } })) {
             SheetStack27()
@@ -222,7 +244,6 @@ struct Tabs27: View {
 private struct LiveAccessory: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
-    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     var body: some View {
         let live = m.live, f = m.fmt()
         Button {
@@ -233,13 +254,13 @@ private struct LiveAccessory: View {
                     Image(systemName: "location.north.line.fill").foregroundStyle(.tint)
                     let (v, u) = distText(n.stepMeters, f)
                     Text("\(v) \(u)").font(.subheadline.weight(.semibold)).monospacedDigit()
-                    if placement != .inline {
+                    if true {
                         Text(n.say.isEmpty ? Maneuvers.of(n.maneuver).label : n.say).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                 } else if let r = live.rec {
                     Image(systemName: "record.circle").foregroundStyle(.red).symbolEffect(.pulse)
                     Text("\(f.num(r.km, 1)) km").font(.subheadline.weight(.semibold)).monospacedDigit()
-                    if placement != .inline {
+                    if true {
                         TimelineView(.periodic(from: .now, by: 1)) { tl in
                             Text(clock(tl.date.timeIntervalSince1970 - Double(r.start) / 1000)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                         }
