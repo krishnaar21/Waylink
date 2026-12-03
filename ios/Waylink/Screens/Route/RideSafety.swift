@@ -20,7 +20,7 @@ struct AutoReplyBody: View {
         let st = m.s.settings
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("When someone messages you on WhatsApp or by text while you ride, Waylink replies once for you. Each person gets one reply per half hour, and groups are left alone.", T.sheetLead, c.ink2)
+            Txt("Replies once to chats while you ride. Groups are skipped.", T.sheetLead, c.ink2)
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Auto-reply", desc: st.autoReply ? "On" : "Off", icon: "chat", chevron: false, compact: true) {
@@ -64,7 +64,7 @@ struct CrashBody: View {
         let st = m.s.settings, p = m.s.profile
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("If you fall while riding, Waylink sounds an alarm and counts down 30 seconds. Tap I’m OK to stop it. If you don’t, it opens a call to your emergency contact and shows SOS.", T.sheetLead, c.ink2)
+            Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your emergency contact gets called.", T.sheetLead, c.ink2)
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Crash detection", desc: st.crashDetect ? "On while you ride" : "Off", icon: "siren", chevron: false, compact: true) {
@@ -77,7 +77,7 @@ struct CrashBody: View {
             Gap(16)
             HStack(alignment: .top, spacing: 10) {
                 Ic("info", size: 16, tint: c.ink3)
-                Txt("It needs a hard hit while moving, then the bike stopped and the phone lying still. Potholes, speed breakers and a dropped phone at rest don’t set it off. Keep the phone on you or on the bike, with Waylink open or recording. iPhone asks for one tap before a call goes out.",
+                Txt("Potholes and bumps won’t trigger it. Keep Waylink open while riding.",
                     T.row, c.ink3)
             }
             Gap(16)
@@ -214,14 +214,14 @@ struct HandlebarBody: View {
             Gap(16)
             HStack(alignment: .top, spacing: 10) {
                 Ic("check", size: 16, tint: c.sageInk)
-                Txt(cx.map { "Built in on the \(model.name) from \($0.since): the \($0.button) on the left switch. Nothing to buy or fit." }
-                    ?? "Bajaj doesn’t list a Bluetooth display for the \(model.name), so it may not have this button. On Bluetooth Pulsars it’s the Mode (M) button on the left switch.",
+                Txt(cx.map { "The \($0.button) on the left switch. Built in from \($0.since)." }
+                    ?? "This model may not have it. On Pulsars it’s the M button.",
                     T.row.with(lineHeight: 20), c.ink2)
             }
             Gap(10)
             HStack(alignment: .top, spacing: 10) {
                 Ic("info", size: 16, tint: c.ink3)
-                Txt("With no call, M just flips the display between ODO and trips, and the phone never hears it. During a call it clears the call from the display. iPhone doesn’t let apps answer or end a real call, so pick up on the phone or your headset.",
+                Txt("During a call, M clears it from the display. Answer on the phone or headset.",
                     T.row.with(lineHeight: 20), c.ink3)
             }
             Gap(18)
@@ -341,7 +341,7 @@ struct ClusterSheetBody: View {
         let parts = kind == "all" ? ["turn", "call", "missed"] : [kind]
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("A sample of what your bike’s display shows. The exact look differs by model.", T.sheetLead, c.ink2)
+            Txt("A sample. Your display may look different.", T.sheetLead, c.ink2)
             ForEach(parts, id: \.self) { k in
                 Gap(16)
                 SheetEyebrow(k == "call" ? "Incoming call" : k == "missed" ? "Missed calls" : "Next turn")
@@ -354,14 +354,14 @@ struct ClusterSheetBody: View {
                         }
                     }
                 }
-                Txt(k == "call" ? (Platform.caps.callerNames ? "The caller’s name from your contacts. A handlebar tap answers, a long press declines." : "“Phone call” while it rings. iPhone keeps the caller’s name private.")
+                Txt(k == "call" ? (Platform.caps.callerNames ? "Who’s calling. Tap answers, hold declines." : "“Phone call” while it rings. iPhone keeps the caller’s name private.")
                     : k == "missed" ? "A count only. Names and messages stay on the phone."
-                    : "The arrow, the distance to it, what’s left and when you’ll arrive. The street shows if Street names is on.",
+                    : "Next turn, distance and arrival time.",
                     T.row.with(size: 13.5, lineHeight: 21), c.ink3)
                     .padding(.top, 8).padding(.horizontal, 4)
             }
             Gap(16)
-            Txt("Along the top: time, your phone’s signal and battery, and the Bluetooth link.", T.row.with(size: 13.5, lineHeight: 21), c.ink3).padding(.horizontal, 4)
+            Txt("Time, signal, battery and link.", T.row.with(size: 13.5, lineHeight: 21), c.ink3).padding(.horizontal, 4)
         }
     }
 }

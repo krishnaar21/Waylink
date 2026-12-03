@@ -37,10 +37,10 @@ private struct BikeSheetBody: View {
                 let name = live.simulated ? "Simulated cluster" : (live.linkName ?? s.vehicle.bike.name ?? "Bike cluster")
                 return "\(name). \(f.num(Double(live.frameCount))) frames sent. Status every 5 s, turns every 0.8 s."
             case .connecting: return "Linking with \(live.linkName ?? s.vehicle.bike.name ?? "your bike"). Keep the ignition on."
-            case .reconnecting: return "The bike went quiet. Waylink keeps trying, so switch on the ignition and it links by itself."
+            case .reconnecting: return "Bike went quiet. Switch on the ignition to reconnect."
             default:
-                if !m.btSupported { return "This phone has no Bluetooth LE. Try the simulated bike to see how it works." }
-                return "Switch on the ignition first, so the display is awake. Then pick your bike from the list."
+                if !m.btSupported { return "No Bluetooth LE here. Try the simulated bike." }
+                return "Switch on the ignition, then pick your bike."
             }
         }()
         VStack(alignment: .leading, spacing: 0) {
@@ -93,7 +93,7 @@ private struct PickBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(12)
             if m.btDenied {
-                Txt("Waylink needs Bluetooth to find your bike. Nothing else is looked at, and your location is never used for this.", T.sheetLead, c.ink2)
+                Txt("Bluetooth is used only to find your bike.", T.sheetLead, c.ink2)
                 Gap(20)
                 Btn("Open iPhone Settings", icon: "bt", fill: true) { Perms.openAppSettings() }
             } else if started && !m.btEnabled && !scanning {
@@ -101,7 +101,7 @@ private struct PickBody: View {
                 Gap(20)
                 Btn("Search again", icon: "btSearch", fill: true) { m.pair(all) }
             } else {
-                Txt(all ? "Every Bluetooth device nearby. Your bike's cluster may show under a short code." : "Switch on the ignition, so the display is awake. Bikes appear here as they answer.", T.sheetLead, c.ink2)
+                Txt(all ? "All nearby devices. Your bike may show as a short code." : "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2)
                 Gap(16)
                 ListCard(flat: true) {
                     ForEach(Array(live.found.enumerated()), id: \.element.id) { i, b in

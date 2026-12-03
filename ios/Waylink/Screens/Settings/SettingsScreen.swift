@@ -293,7 +293,7 @@ private struct DevCard: View {
                 }
                 Gap(12)
                 SegPills(items: [("real", "My data"), ("empty", "Empty"), ("edge", "Edge cases")], on: live.scenario ?? "real") { k in m.setScenario(k == "real" ? nil : k) }
-                Hint("Empty shows a brand-new rider. Edge cases shows long names, huge numbers and everything overdue. Nothing is saved while previewing.")
+                Hint("Preview only. Nothing is saved.")
             }
             .padding(18)
             .card(20)

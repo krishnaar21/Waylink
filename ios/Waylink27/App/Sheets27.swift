@@ -116,7 +116,7 @@ struct SearchPage27: View {
                     VStack(spacing: 10) {
                         Image(systemName: "magnifyingglass").font(.largeTitle).foregroundStyle(.secondary)
                         Text("No results for “\(q.trimmed)”").font(.headline).multilineTextAlignment(.center)
-                        Text("Search looks through Waylink’s screens, settings and what you’ve saved. Try a simpler word.")
+                        Text("Try a simpler word.")
                             .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         HStack { ForEach(Array(Finder.TRY.prefix(3)), id: \.self) { w in GButton(title: w, kind: .secondary, small: true) { q = w } } }
                             .padding(.top, 4)

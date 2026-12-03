@@ -219,7 +219,7 @@ struct FuelPage: View {
                     .accessibilityLabel("km per litre, by tank")
                 }
             }
-            Text("Mileage counts only between full tanks. Top-ups roll into the next full one.")
+            Text("Counted between full tanks only.")
                 .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
 
             GTitle("Cost") { InfoButton { nav.help("cost") } }

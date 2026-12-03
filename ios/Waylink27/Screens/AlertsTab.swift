@@ -84,7 +84,7 @@ struct AlertsTab: View {
 
             if !s.vehicle.display {
                 GPanel {
-                    Text("\(vehicleTitle(s)) has no Bluetooth display, so calls, chats and the handlebar button stay on the phone. Turn it on in Garage if your bike has one.")
+                    Text("\(vehicleTitle(s)) has no Bluetooth display. Turn it on in Garage if it has one.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {
@@ -100,7 +100,7 @@ struct AlertsTab: View {
                 }
                 if !Platform.caps.readMessages {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("On iPhone your bike shows “Phone call”, not the caller’s name: iPhone keeps callers private from apps. WhatsApp and text alerts stay on the phone too.")
+                        Text("iPhone hides caller names from apps, so the bike shows “Phone call”.")
                         Button("About caller names") { nav.openSheet("ios-callers") }.font(.footnote.weight(.semibold))
                     }
                     .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)

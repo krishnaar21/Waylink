@@ -91,7 +91,7 @@ struct AlertsScreen: View {
 
         if !s.vehicle.display {
             SectionGap()
-            Txt("\(vehicleTitle(s)) has no Bluetooth display, so calls, chats and the handlebar button stay on the phone. Turn it on in Garage if your bike has one.",
+            Txt("\(vehicleTitle(s)) has no Bluetooth display. Turn it on in Garage if it has one.",
                 T.row.with(size: 14.5, lineHeight: 22), c.ink3)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.vertical, 18)
@@ -115,7 +115,7 @@ struct AlertsScreen: View {
             }
             if !Platform.caps.readMessages {
                 VStack(alignment: .leading, spacing: 6) {
-                    Txt("On iPhone your bike shows “Phone call”, not the caller’s name: iPhone keeps callers private from apps. WhatsApp and text alerts stay on the phone too.",
+                    Txt("iPhone hides caller names from apps, so the bike shows “Phone call”.",
                         T.row.with(size: 13.5, lineHeight: 21), c.ink3)
                     LinkText("About caller names") { nav.openSheet("ios-callers") }
                 }
@@ -337,7 +337,7 @@ struct WhatsAppPickBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("You have WhatsApp and WhatsApp Business. Which one should Waylink open? You can change this in Settings.", T.sheetLead, c.ink2)
+            Txt("Which WhatsApp should Waylink open? You can change it later.", T.sheetLead, c.ink2)
             Gap(18)
             Btn("WhatsApp", kind: WhatsAppApp.choice == "business" ? .line : .ink, icon: "chat", fill: true) { WhatsAppApp.pick("personal", nav, open: thenOpen) }
             Gap(8)

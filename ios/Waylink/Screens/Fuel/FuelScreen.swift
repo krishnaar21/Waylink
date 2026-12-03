@@ -81,7 +81,7 @@ struct FuelScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .card(20).padding(.top, 12)
             }
-            Txt("Mileage counts only between full tanks. Top-ups roll into the next full one.", T.row.with(size: 13.5, lineHeight: 21), c.ink3)
+            Txt("Counted between full tanks only.", T.row.with(size: 13.5, lineHeight: 21), c.ink3)
                 .padding(.horizontal, 4).padding(.top, 12)
 
             SectionGap()

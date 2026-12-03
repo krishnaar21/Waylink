@@ -35,7 +35,7 @@ private struct RecStartBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Waylink logs distance, time and route with the phone’s GPS until you end the ride. Keep the phone on you.", T.sheetLead.with(size: 15, lineHeight: 22), c.ink2)
+            Txt("Logs your route with GPS. Keep the phone on you.", T.sheetLead.with(size: 15, lineHeight: 22), c.ink2)
             Gap(22)
             Btn("Start recording", icon: "play", fill: true) { nav.close(); nav.beginRec() }
             Gap(8)
@@ -172,7 +172,7 @@ private struct GloveBody: View {
         let slots: [(String, String)] = [("\(v.id):rc", title), ("\(v.id):insurance", title), ("\(v.id):puc", title), ("rider:licence", "You"), ("\(v.id):other", title)]
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Copies for when there’s no signal. Kept only on this phone, and never in backups.", T.sheetLead, c.ink2)
+            Txt("Offline copies. Only on this phone.", T.sheetLead, c.ink2)
             Gap(16)
             ListCard(flat: true) {
                 ForEach(Array(slots.enumerated()), id: \.offset) { i, sw in

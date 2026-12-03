@@ -22,7 +22,7 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "veh-del":
         guard let v = s.vehicles.first(where: { $0.id == arg }) else { return nil }
         return SheetSpec("Remove \(vehicleTitle(s, v))?", "Garage") {
-            Confirm(text: "Its fuel log, rides and service history go with it. Export a backup first if you might need them.", yes: "Remove", no: "Keep it",
+            Confirm(text: "Its rides, fuel and service go too. Back up first.", yes: "Remove", no: "Keep it",
                     onYes: { m.deleteVehicle(v.id); nav.close() }, onNo: { nav.back() })
         }
     case "specs":
@@ -34,7 +34,7 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "computers": return SheetSpec("Linked computers", "Waylink for desktop") { ComputersBody() }
     case "unlink-computer":
         return SheetSpec("Unlink this computer?", "Linked computers") {
-            Confirm(text: "It stops showing your garage and forgets this phone the next time it checks. You can link it again with a new code.", yes: "Unlink", no: "Keep it",
+            Confirm(text: "It stops showing your garage. Relink anytime.", yes: "Unlink", no: "Keep it",
                     onYes: { m.unlinkComputer(arg); nav.close() }, onNo: { nav.close() })
         }
     case "copy": return SheetSpec("Your backup", "Backup") { CopyBody() }
@@ -44,7 +44,7 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "wipe":
         return SheetSpec("Erase & reset", "Backup") {
             Gap(8)
-            Lead("Both can’t be undone. Export a backup first if you might want anything back.")
+            Lead("This can’t be undone. Back up first.")
             Gap(16)
             ListCard(flat: true) {
                 ListRow(s.sample ? "Erase sample data" : "Erase my data", desc: "Bikes, rides, fuel, service, alerts and profile. Settings stay.", icon: "trash", danger: true) { nav.open("erase") }
@@ -56,12 +56,12 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         }
     case "erase":
         return SheetSpec(s.sample ? "Erase sample data?" : "Erase everything?", "Backup") {
-            Confirm(text: "Bikes, rides, fuel, service and alerts on this phone will go. Export a backup first if you want to keep them.", yes: "Erase", no: "Keep my data",
+            Confirm(text: "Bikes, rides, fuel and service will be deleted. Back up first.", yes: "Erase", no: "Keep my data",
                     onYes: { nav.close(); m.eraseAll() }, onNo: { nav.close() })
         }
     case "reset":
         return SheetSpec("Reset Waylink?", "Backup") {
-            Confirm(text: "Everything on this phone goes: bikes, rides, fuel, service, your profile, theme and every setting. The app starts again like a fresh install. Export a backup first if you might want any of it.",
+            Confirm(text: "Deletes everything and starts fresh. Back up first.",
                     yes: "Reset everything", no: "Cancel", onYes: { nav.close(); m.resetAll() }, onNo: { nav.close() })
         }
     case "faq": return SheetSpec("Questions and answers", "Help") { Faq() }
@@ -367,7 +367,7 @@ private struct VehicleBody: View {
 
     private func displayNote(_ cx: Connect?) -> String {
         if !display { return "Calls, chats and turns stay on the phone." }
-        guard let cx else { return "Bajaj doesn’t list a Bluetooth display for this model. Keep this on only if yours has one." }
+        guard let cx else { return "Keep on only if your bike has a Bluetooth display." }
         let parts = [cx.turns ? "Turns" : nil, cx.calls ? "calls" : nil, cx.sms ? "SMS alerts" : nil, cx.music ? "music" : nil].compactMap { $0 }
         let list = parts.joined(separator: ", ")
         return list.prefix(1).uppercased() + list.dropFirst() + " on the display. Source: \(cx.source)."
@@ -420,7 +420,7 @@ private struct BackupBody: View {
                 Hairline(start: 66)
                 ListRow("Restore from text", desc: "Paste a copied backup", icon: "doc") { nav.open("paste") }
             }
-            Hint("Backups from the Waylink web app and the Android app work here too. Restoring replaces what’s on this phone.")
+            Hint("Restoring replaces what’s on this phone.")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText, .data]) { r in
             guard case .success(let url) = r else { return }
@@ -464,7 +464,7 @@ private struct PasteBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("Paste a backup you copied from Waylink. It replaces everything on this phone.")
+            Lead("Paste a backup. It replaces this phone’s data.")
             FormField("Backup") { Input($text, placeholder: "{\"format\":\"waylink-vault\", …}", label: "Backup text", caps: .none, maxLength: 5_000_000, multiline: true) }
             Gap(16)
             Btn("Restore", fill: true) {
@@ -483,7 +483,7 @@ private struct ComputersBody: View {
         let f = m.fmt()
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("Open \(DESKTOP_URL) on your computer and scan the code it shows. Your garage, rides, fuel and service show there, and what you change there comes back to this phone.")
+            Lead("Open \(DESKTOP_URL) on your computer and scan its code.")
             Gap(16)
             if !m.computers.isEmpty {
                 ListCard(flat: true) {
@@ -498,7 +498,7 @@ private struct ComputersBody: View {
                 Gap(12)
             }
             Btn(m.linking ? "Linking…" : "Link a computer", icon: "camera", fill: true) { if !m.linking { scanning = true } }
-            Hint("Locked end to end: the relay in between passes sealed data and can’t read it. Medical ID, emergency contacts, documents, call alerts, places and parking stay on this phone.")
+            Hint("End-to-end encrypted. Medical and contact details stay on this phone.")
         }
         .fullScreenCover(isPresented: $scanning) {
             QRScanSheet(title: "Scan the code on your computer", onCode: { m.linkComputer($0) }, onError: { m.toast($0) })
@@ -566,7 +566,7 @@ private struct ReportBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("Say what you tapped, what you expected and what happened. Your app details are added for you. Nothing personal is included.")
+            Lead("What happened? App details are added for you.")
             FormField("Subject") { Input($subj, placeholder: "Turn arrows stop after a few minutes", label: "Subject", maxLength: 80) }
             FormField("What happened") { Input($text, placeholder: "Steps, what you expected, what you saw", label: "What happened", maxLength: 4000, multiline: true) }
             Gap(12)
@@ -716,7 +716,7 @@ private struct PaperLockedBody: View {
             Gap(20)
             Txt("Made for supporters", T.tileTitle.with(size: 22), c.ink)
             Gap(6)
-            Lead("Paper and Paper dark are warm, hand-made looks, kept as a token of thanks for riders who support Waylink.")
+            Lead("Paper themes are a thank-you for supporters.")
             Gap(22)
             Btn("Support Waylink", icon: "love", fill: true) { nav.open("support:0") }
             Gap(8)
@@ -738,7 +738,7 @@ private struct ThanksBody: View {
             Gap(20)
             Txt("You’re a \(t.name) now", T.tileTitle.with(size: 22), c.ink)
             Gap(6)
-            Lead("Thank you for backing Waylink. It keeps the app free, private and getting better for every rider.")
+            Lead("Thank you for backing Waylink.")
             Gap(16)
             Txt("Unlocked", T.eyebrow, c.ink3)
             Gap(6)

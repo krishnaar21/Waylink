@@ -334,7 +334,7 @@ private struct AboutYou: View {
 
     var body: some View {
         ZStack {
-            StepPage(eyebrow: "Step 2 of 3", title: "About you", lead: "For your profile and the SOS screen. All optional, and it stays on this phone.", onBack: onBack, onSkip: onSkip) {
+            StepPage(eyebrow: "Step 2 of 3", title: "About you", lead: "Optional. Used for SOS, kept on this phone.", onBack: onBack, onSkip: onSkip) {
                 // .onb-avs: the row runs edge to edge, so circles slide off the screen's edge instead of being cut at the margin.
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 2) {

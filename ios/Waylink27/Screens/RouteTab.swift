@@ -43,7 +43,7 @@ private struct Planner27: View {
         if picked, let la = pickLat, let ln = pickLng { m.rideWithWaylink(lat: la, lng: ln, name: d); return }
         if GeoLink.isLink(d) {
             if let g = GeoLink.parse(d) { m.rideWithWaylink(lat: g.0, lng: g.1, name: "the pinned place") }
-            else { m.toast("Waylink can’t read that link. Pick a place from the search, or open it in \(MapsApp.name).") }
+            else { m.toast("Can’t read that link. Pick a place instead.") }
             return
         }
         m.rideWithWaylink(query: d)

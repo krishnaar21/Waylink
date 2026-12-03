@@ -405,7 +405,7 @@ func buildSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         let n = wa ? s.alerts.wa.count : s.alerts.missed.count
         return SheetSpec(wa ? "Clear WhatsApp alerts?" : "Clear missed calls?", "Alerts") {
             Gap(12)
-            Lead("\(plural(n, wa ? "chat" : "call", wa ? "chats" : "calls")) will be removed here and the count on your bike goes to zero. Your phone keeps its own history.")
+            Lead("\(plural(n, wa ? "chat" : "call", wa ? "chats" : "calls")) will be cleared from Waylink and your bike.")
             Gap(24)
             Btn("Clear", kind: .danger, fill: true) { if wa { m.clearWa() } else { m.clearMissed() }; nav.close() }
             Gap(8)

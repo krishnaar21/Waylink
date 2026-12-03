@@ -156,7 +156,7 @@ private struct PlaceBody: View {
                     }
                 }
             }
-            Hint(pinned ? "Navigation goes straight to this spot." : "Pick a suggestion, paste a Google Maps link or coordinates (12.97, 77.59), or use where you are now, so navigation goes straight there. A typed address is searched in your maps app.")
+            Hint(pinned ? "Navigation goes straight to this spot." : "Pick a suggestion, paste a Maps link or coordinates, or use your location.")
             Gap(24)
             Btn("Save", fill: true) {
                 if let err = m.savePlace(place?.id, name: name, kind: kind, address: address, lat: lat, lng: lng, label: label) { m.toast(err) } else { nav.close() }
@@ -216,7 +216,7 @@ private struct SpeedBody: View {
         let limit = m.s.settings.speedAlert
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("A firm double buzz and a horn note when you pass it. Then quiet until you’re back under.", T.sheetLead, c.ink2)
+            Txt("Buzzes once when you pass it.", T.sheetLead, c.ink2)
             Gap(20)
             HStack(spacing: 0) {
                 SpeedStep(plus: false, label: "Lower", enabled: limit > 0) { m.setSpeedAlert(limit <= 30 ? 0 : limit - 5) }
@@ -240,7 +240,7 @@ private struct SpeedBody: View {
                         .pressable(label: k == 0 ? "Off" : "\(k) km/h", scale: 0.95) { m.setSpeedAlert(k) }
                 }
             }
-            Hint("Works while GPS runs: when a ride is recording. Speed from GPS can read a little off.")
+            Hint("Works while a ride is recording.")
         }
     }
 }
@@ -276,7 +276,7 @@ private struct PermsBody: View {
             // The promise first, plainly.
             HStack(alignment: .top, spacing: 12) {
                 Ic("shield", size: 20, tint: c.sageInk)
-                Txt("Everything stays on this phone. No account, and we never sell or share your data. Each switch only unlocks what it says, and you can turn any of them off.",
+                Txt("Your data stays on this phone. Turn any of these off anytime.",
                     T.row.with(lineHeight: 20), c.ink2)
             }
             .padding(14)
@@ -291,7 +291,7 @@ private struct PermsBody: View {
                     }
                 }
             }
-            Hint("Turning one off opens iOS Settings, since only iOS can take a permission back. Changes show here when you come back.")
+            Hint("To turn one off, use iOS Settings.")
         }
         .onChange(of: phase) { _, ph in if ph == .active { Perms.refresh { tick += 1 } } }
         .onAppear { Perms.refresh { tick += 1 } }
@@ -422,7 +422,7 @@ private struct NearbyBody: View {
                 Gap(14)
                 Btn("Try again", kind: .line, icon: "refresh", fill: true) { load() }
             } else if let list = spots, list.isEmpty {
-                Txt("No \(kind.one)s found within 15 km on OpenStreetMap. Your maps app may know more.", T.sheetLead, c.ink2)
+                Txt("No \(kind.one)s within 15 km. Try your maps app.", T.sheetLead, c.ink2)
             } else if let list = spots {
                 ListCard(flat: true) {
                     ForEach(Array(list.enumerated()), id: \.offset) { i, p in
@@ -445,7 +445,7 @@ private struct NearbyBody: View {
             Btn("Search in \(MapsApp.name)", kind: failed ? .ink : .line, icon: MapsApp.icon, fill: true) {
                 if !NavApps.search(MapsApp.source, kind.search) { m.toast("No app can open maps.") }
             }
-            Hint("From OpenStreetMap, so a few may be missing. Tap one to navigate there\(kind == .hospital ? ". In an emergency, call 112 first" : "").")
+            Hint("Tap one to go there\(kind == .hospital ? ". Emergency? Call 112 first" : "").")
         }
         .onAppear { guard !started else { return }; started = true; load() }
         .task(id: busy) { if busy { try? await Task.sleep(nanoseconds: 45_000_000_000); busy = false } }
@@ -459,35 +459,35 @@ enum IosGuide {
     private static func open(_ s: String) { if let u = URL(string: s) { UIApplication.shared.open(u) } }
 
     static var focus: some View {
-        GuideBody(lead: "Waylink can’t read or answer messages on iPhone. Driving Focus can: it silences chats while you ride and texts people back for you.",
+        GuideBody(lead: "Driving Focus silences chats and texts people back while you ride.",
                   steps: [
-                    ("Open Settings, then Focus,", " and tap + to add Driving if it isn’t there yet."),
-                    ("Turn on Auto-Reply,", " and choose who gets it: Recents, Favourites or All Contacts."),
-                    ("Write your message,", " for example “Riding right now, I’ll call you back.”"),
-                    ("Set it to turn on by itself:", " under Turn On Automatically, pick When Connected to Car Bluetooth or While Driving."),
+                    ("Open Settings, then Focus,", " then add Driving."),
+                    ("Turn on Auto-Reply,", " and pick who gets it."),
+                    ("Write your message,", " like “Riding, will call back.”"),
+                    ("Set it to turn on by itself:", " pick While Driving."),
                   ],
-                  hint: "Anyone can still reach you by sending “urgent”, which breaks through Driving Focus.",
+                  hint: "“Urgent” messages still get through.",
                   button: "Open Settings", go: { open(UIApplication.openSettingsURLString) })
     }
 
     static var answer: some View {
-        GuideBody(lead: "iPhone doesn’t let apps pick up calls, so the bike’s answer button can’t take a call on its own. Two iPhone settings do the job instead.",
+        GuideBody(lead: "iPhone won’t let apps answer calls. Use one of these.",
                   steps: [
-                    ("Pair a helmet headset", " with the iPhone. Most have a button that answers and hangs up, and the call plays in your helmet."),
-                    ("Or turn on Auto-Answer Calls:", " Settings, Accessibility, Touch, Call Audio Routing, Auto-Answer Calls. Pick a few seconds so you can still decline."),
-                    ("Set Call Audio Routing to Bluetooth Headset", " on the same screen, so answered calls go to your helmet, not the phone speaker."),
+                    ("Pair a helmet headset", " and answer with its button."),
+                    ("Or turn on Auto-Answer Calls:", " in Accessibility › Touch › Call Audio Routing."),
+                    ("Set Call Audio Routing to Bluetooth Headset", " on the same screen."),
                   ],
-                  hint: "The bike still shows that a call is coming in, and the iPhone’s own crash detection works alongside Waylink’s.",
+                  hint: "The bike still shows incoming calls.",
                   button: "Open Settings", go: { open(UIApplication.openSettingsURLString) })
     }
 
     static var callers: some View {
-        GuideBody(lead: "iPhone tells apps that a call is ringing, but not who is calling. So on iPhone your bike shows “Phone call” instead of the caller’s name.",
+        GuideBody(lead: "iPhone hides who’s calling, so the bike shows “Phone call”.",
                   steps: [
-                    ("Check who’s calling", " on your helmet headset, which reads the name out if it supports that."),
-                    ("Or glance at the phone", " when you’ve stopped. Waylink never answers or declines for you."),
+                    ("Check who’s calling", " on your headset, if it reads names."),
+                    ("Or glance at the phone", " once you’ve stopped."),
                   ],
-                  hint: "This is an iPhone rule, not a setting. Android phones show the caller’s name on the bike.",
+                  hint: "An iPhone rule. Android shows names.",
                   button: nil, go: nil)
     }
 }

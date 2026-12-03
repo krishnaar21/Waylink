@@ -54,7 +54,7 @@ private struct Planner: View {
         if picked, let la = pickLat, let ln = pickLng { m.rideWithWaylink(lat: la, lng: ln, name: d); return }
         if GeoLink.isLink(d) {
             if let g = GeoLink.parse(d) { m.rideWithWaylink(lat: g.0, lng: g.1, name: "the pinned place") }
-            else { m.toast("Waylink can’t read that link. Pick a place from the search, or open it in \(MapsApp.name).") }
+            else { m.toast("Can’t read that link. Pick a place instead.") }
             return
         }
         m.rideWithWaylink(query: d)
@@ -734,7 +734,7 @@ struct HowToSteps: View {
     let srcName: String
     var body: some View {
         NumberedSteps([
-            ("Ride with Waylink:", " pick where you’re going and Waylink plans the route with Apple Maps, then sends each turn and distance to your bike."),
+            ("Ride with Waylink:", " pick a place and turns go to your bike."),
             ("Rehearse a route", " to see how turns look on your bike’s display before you ride."),
             ("Test one turn", " to check a single arrow and distance on the display."),
         ])

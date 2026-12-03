@@ -117,7 +117,7 @@ private struct PriceBody: View {
                         else { Chip("Use") { m.useFuelPrice(fp); text = two(fp) } }
                     }
                 } else {
-                    Txt(found != nil ? "No rate for \(found!.state) yet. Enter the pump price below." : "Add your city in Profile, or use your location, to see the petrol rate where you ride.", T.row.with(size: 14), c.ink2)
+                    Txt(found != nil ? "No rate for \(found!.state) yet. Enter the pump price below." : "Add your city or use your location to see local rates.", T.row.with(size: 14), c.ink2)
                 }
                 Gap(12)
                 // web fuel-locate: find the state from where the phone is, and use its rate
@@ -131,7 +131,7 @@ private struct PriceBody: View {
             .card(20).padding(.top, 16)
         }
         FormField("Your price") { Input(tb, placeholder: "0", suffix: cur, label: "Your price", kind: .decimal) }
-        if s.country.code == "IN" { Hint("Rates are state averages that come with the app. Your pump may differ by a rupee or two, and logging a fill-up with litres and cost updates this for you.") }
+        if s.country.code == "IN" { Hint("State averages. Logging a fill-up updates it.") }
         Gap(24)
         Btn("Save", fill: true) {
             if let n = parseNum(tb.wrappedValue), n > 0 { m.setFuelPrice(n); nav.close() } else { m.toast("Enter a price.") }

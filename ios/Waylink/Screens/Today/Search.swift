@@ -62,7 +62,7 @@ struct SearchPage: View {
                         Gap(12)
                         VStack(alignment: .leading, spacing: 0) {
                             Txt("No results for “\(q.trimmed)”", T.rowTitle, c.ink)
-                            Txt("Search looks through Waylink’s screens, settings and what you’ve saved. Try a simpler word:", T.rowSub, c.ink3).padding(.top, 4)
+                            Txt("Try a simpler word:", T.rowSub, c.ink3).padding(.top, 4)
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 8) { ForEach(Finder.TRY, id: \.self) { w in Chip(w) { q = w } } }
                             }

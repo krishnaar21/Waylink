@@ -242,7 +242,7 @@ private struct DevSection27: View {
         GSegment(items: [("real", "My data"), ("empty", "Empty"), ("edge", "Edge cases")], selection: live.scenario ?? "real") {
             m.setScenario($0 == "real" ? nil : $0)
         }
-        Text("Empty shows a brand-new rider. Edge cases shows long names, huge numbers and everything overdue. Nothing is saved while previewing.")
+        Text("Preview only. Nothing is saved.")
             .font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
     }
 }
