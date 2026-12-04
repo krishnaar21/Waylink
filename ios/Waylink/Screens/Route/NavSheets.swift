@@ -272,8 +272,6 @@ private struct PermsBody: View {
         let perms = Perms.list(m.s, m)
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Your data stays on this phone. Turn any off in iOS Settings.", T.sheetLead, c.ink2)
-            Gap(16)
             ListCard(flat: true) {
                 ForEach(Array(perms.enumerated()), id: \.element.key) { i, p in
                     if i > 0 { Hairline(start: 66) }
