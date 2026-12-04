@@ -8,7 +8,7 @@ let HELP: [String: Help] = [
     "reminders": Help(eyebrow: "Service", title: "Reminders", paras: ["Due at a distance or a date, whichever comes first. Green is fine, amber is soon, red is overdue."]),
     "mechanic": Help(eyebrow: "Service", title: "For the mechanic", paras: ["Notes for your next service. Tick them off when sorted."]),
     "visits": Help(eyebrow: "Service", title: "Workshop visits", paras: ["Every service with its date, odometer and bill. Handy at resale."]),
-    "mileage": Help(eyebrow: "Fuel", title: "How mileage is worked out", paras: ["Fill to the brim, ride, then fill to the brim again. Km ÷ litres is your mileage; top-ups count too."]),
+    "mileage": Help(eyebrow: "Fuel", title: "How mileage is worked out", paras: ["Fill to the brim, ride, then fill to the brim again. Mileage is km\u{00A0}÷\u{00A0}litres; top-ups count too."]),
     "brim": Help(eyebrow: "Fuel", title: "Filling to the brim", paras: ["Fill to the filler neck, not the first click. The same level each time keeps mileage accurate."]),
     "cost": Help(eyebrow: "Fuel", title: "Cost", paras: ["Your fuel spend and cost per km, from your fill-ups."]),
     "rehearse": Help(eyebrow: "Route", title: "Rehearse a route", paras: ["Plays a sample ride on your bike’s display, without moving."]),

@@ -216,7 +216,7 @@ private struct SpeedBody: View {
         let limit = m.s.settings.speedAlert
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Buzzes once when you pass it, while a ride records.", T.sheetLead, c.ink2).noteInset()
+            Txt("Buzzes once when you pass it during a ride.", T.sheetLead, c.ink2).noteInset()
             Gap(20)
             HStack(spacing: 0) {
                 SpeedStep(plus: false, label: "Lower", enabled: limit > 0) { m.setSpeedAlert(limit <= 30 ? 0 : limit - 5) }
@@ -459,7 +459,7 @@ enum IosGuide {
     }
 
     static var answer: some View {
-        GuideBody(lead: "iPhone won’t let apps answer calls. Try one of these.",
+        GuideBody(lead: "iPhone won’t let apps answer calls.",
                   steps: [
                     ("Pair a helmet headset", " and answer with its button."),
                     ("Or turn on Auto-Answer Calls:", " in Accessibility › Touch › Call Audio Routing."),
@@ -470,7 +470,7 @@ enum IosGuide {
     }
 
     static var callers: some View {
-        GuideBody(lead: "iPhone hides who’s calling, so the bike shows “Phone call”.",
+        GuideBody(lead: "iPhone hides caller names from apps.",
                   steps: [
                     ("Check who’s calling", " on your headset."),
                     ("Or glance at the phone", " once you’ve stopped."),
