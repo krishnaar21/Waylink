@@ -407,7 +407,7 @@ private struct BackupBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("Save a copy or move to a new phone.")
+            Lead("Save a copy or move to a new phone. Restoring replaces what’s here.")
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Export backup", desc: "Save one .json file", icon: "down") {
@@ -420,7 +420,6 @@ private struct BackupBody: View {
                 Hairline(start: 66)
                 ListRow("Restore from text", desc: "Paste a copied backup", icon: "doc") { nav.open("paste") }
             }
-            Hint("Restoring replaces what’s on this phone.")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .plainText, .data]) { r in
             guard case .success(let url) = r else { return }
@@ -441,7 +440,7 @@ private struct CopyBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("Copy it somewhere safe, or paste it into Waylink on your new phone.")
+            Lead("Paste it into Waylink on your new phone. It holds your profile, so keep it private.")
             Gap(16)
             Txt(text.take(1200) + (text.count > 1200 ? "…" : ""), T.plate.with(size: 11, lineHeight: 16), c.ink2)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -451,7 +450,6 @@ private struct CopyBody: View {
                 .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             Gap(12)
             Btn("Copy", icon: "copy", fill: true) { UIPasteboard.general.string = text; m.toast("Backup copied.") }
-            Hint("Contains your profile. Keep it private.")
         }
         .onAppear { if text.isEmpty { text = String(data: m.backupData(), encoding: .utf8) ?? "" } }
     }
@@ -483,7 +481,7 @@ private struct ComputersBody: View {
         let f = m.fmt()
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("Open \(DESKTOP_URL) on your computer and scan its code.")
+            Lead("Open \(DESKTOP_URL) on your computer and scan its code. End-to-end encrypted.")
             Gap(16)
             if !m.computers.isEmpty {
                 ListCard(flat: true) {
@@ -498,7 +496,6 @@ private struct ComputersBody: View {
                 Gap(12)
             }
             Btn(m.linking ? "Linking…" : "Link a computer", icon: "camera", fill: true) { if !m.linking { scanning = true } }
-            Hint("End-to-end encrypted. Medical and contact details stay on this phone.")
         }
         .fullScreenCover(isPresented: $scanning) {
             QRScanSheet(title: "Scan the code on your computer", onCode: { m.linkComputer($0) }, onError: { m.toast($0) })

@@ -64,7 +64,7 @@ struct CrashBody: View {
         let st = m.s.settings, p = m.s.profile
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your emergency contact gets called.", T.sheetLead, c.ink2)
+            Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your contact gets called. Bumps won’t trigger it.", T.sheetLead, c.ink2)
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Crash detection", desc: st.crashDetect ? "On while you ride" : "Off", icon: "siren", chevron: false, compact: true) {
@@ -75,14 +75,7 @@ struct CrashBody: View {
                         icon: "heart", compact: true) { nav.close(); nav.goPage("profile") }
             }
             Gap(16)
-            HStack(alignment: .top, spacing: 10) {
-                Ic("info", size: 16, tint: c.ink3)
-                Txt("Potholes and bumps won’t trigger it. Keep Waylink open while riding.",
-                    T.row, c.ink3)
-            }
-            Gap(16)
-            Btn("Try the countdown", kind: .line, icon: "timer", fill: true) { nav.close(); m.crashDetected(test: true) }
-            Hint("The try-out is silent and calls no one.")
+            Btn("Try it silently", kind: .line, icon: "timer", fill: true) { nav.close(); m.crashDetected(test: true) }
         }
     }
 }
@@ -212,18 +205,9 @@ struct HandlebarBody: View {
             Gap(8)
             HandlebarSample()
             Gap(16)
-            HStack(alignment: .top, spacing: 10) {
-                Ic("check", size: 16, tint: c.sageInk)
-                Txt(cx.map { "The \($0.button) on the left switch. Built in from \($0.since)." }
-                    ?? "This model may not have it. On Pulsars it’s the M button.",
-                    T.row.with(lineHeight: 20), c.ink2)
-            }
-            Gap(10)
-            HStack(alignment: .top, spacing: 10) {
-                Ic("info", size: 16, tint: c.ink3)
-                Txt("During a call, M clears it from the display. Answer on the phone or headset.",
-                    T.row.with(lineHeight: 20), c.ink3)
-            }
+            Txt((cx.map { "The \($0.button) on the left switch, from \($0.since)." } ?? "On Pulsars it’s the M button.")
+                + " It clears calls from the display; answer on your phone.",
+                T.row.with(lineHeight: 20), c.ink2)
             Gap(18)
             ListCard(flat: true) {
                 ListRow("Press, under 1 second", desc: "Answers a test call", icon: "hand", chevron: false, compact: true)

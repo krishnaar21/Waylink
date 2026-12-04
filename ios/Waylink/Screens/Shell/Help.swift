@@ -5,11 +5,11 @@ struct Help { let eyebrow, title: String; let paras: [String] }
 
 let HELP: [String: Help] = [
     "readings": Help(eyebrow: "Today", title: "Readings", paras: ["Live from your bike over Bluetooth. Recorded rides keep them moving when it isn’t linked.", "Tap a trip to reset it."]),
-    "reminders": Help(eyebrow: "Service", title: "Reminders", paras: ["Due after a distance or a time, whichever comes first.", "Green is fine, amber is soon, red is overdue. Tap a job to mark it done."]),
+    "reminders": Help(eyebrow: "Service", title: "Reminders", paras: ["Due at a distance or a date, whichever comes first. Green is fine, amber is soon, red is overdue."]),
     "mechanic": Help(eyebrow: "Service", title: "For the mechanic", paras: ["Notes for your next service. Tick them off when sorted."]),
     "visits": Help(eyebrow: "Service", title: "Workshop visits", paras: ["Every service with its date, odometer and bill. Handy at resale."]),
-    "mileage": Help(eyebrow: "Fuel", title: "How mileage is worked out", paras: ["Fill to the brim, ride, fill to the brim again. Litres ÷ km gives your mileage.", "Top-ups count toward the next full tank."]),
-    "brim": Help(eyebrow: "Fuel", title: "Filling to the brim", paras: ["Fill up to the filler neck, not just the first click.", "Same level every time means accurate mileage."]),
+    "mileage": Help(eyebrow: "Fuel", title: "How mileage is worked out", paras: ["Fill to the brim, ride, then fill to the brim again. Km ÷ litres is your mileage; top-ups count too."]),
+    "brim": Help(eyebrow: "Fuel", title: "Filling to the brim", paras: ["Fill to the filler neck, not the first click. The same level each time keeps mileage accurate."]),
     "cost": Help(eyebrow: "Fuel", title: "Cost", paras: ["Your fuel spend and cost per km, from your fill-ups."]),
     "rehearse": Help(eyebrow: "Route", title: "Rehearse a route", paras: ["Plays a sample ride on your bike’s display, without moving."]),
     "testturn": Help(eyebrow: "Route", title: "Test one turn", paras: ["Sends one arrow to the bike to see how it looks.", "Under 100 m the arrow blinks."]),

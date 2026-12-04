@@ -216,7 +216,7 @@ private struct SpeedBody: View {
         let limit = m.s.settings.speedAlert
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Buzzes once when you pass it.", T.sheetLead, c.ink2)
+            Txt("Buzzes once when you pass it, while a ride records.", T.sheetLead, c.ink2)
             Gap(20)
             HStack(spacing: 0) {
                 SpeedStep(plus: false, label: "Lower", enabled: limit > 0) { m.setSpeedAlert(limit <= 30 ? 0 : limit - 5) }
@@ -240,7 +240,6 @@ private struct SpeedBody: View {
                         .pressable(label: k == 0 ? "Off" : "\(k) km/h", scale: 0.95) { m.setSpeedAlert(k) }
                 }
             }
-            Hint("Works while a ride is recording.")
         }
     }
 }
@@ -273,15 +272,7 @@ private struct PermsBody: View {
         let perms = Perms.list(m.s, m)
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            // The promise first, plainly.
-            HStack(alignment: .top, spacing: 12) {
-                Ic("shield", size: 20, tint: c.sageInk)
-                Txt("Your data stays on this phone. Turn any of these off anytime.",
-                    T.row.with(lineHeight: 20), c.ink2)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(c.tintSage, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            Txt("Your data stays on this phone. Turn any off in iOS Settings.", T.sheetLead, c.ink2)
             Gap(16)
             ListCard(flat: true) {
                 ForEach(Array(perms.enumerated()), id: \.element.key) { i, p in
@@ -291,7 +282,6 @@ private struct PermsBody: View {
                     }
                 }
             }
-            Hint("To turn one off, use iOS Settings.")
         }
         .onChange(of: phase) { _, ph in if ph == .active { Perms.refresh { tick += 1 } } }
         .onAppear { Perms.refresh { tick += 1 } }
@@ -459,35 +449,35 @@ enum IosGuide {
     private static func open(_ s: String) { if let u = URL(string: s) { UIApplication.shared.open(u) } }
 
     static var focus: some View {
-        GuideBody(lead: "Driving Focus silences chats and texts people back while you ride.",
+        GuideBody(lead: "Driving Focus silences chats and replies while you ride.",
                   steps: [
                     ("Open Settings, then Focus,", " then add Driving."),
                     ("Turn on Auto-Reply,", " and pick who gets it."),
-                    ("Write your message,", " like “Riding, will call back.”"),
+                    ("Write a message,", " like “Riding, call later.”"),
                     ("Set it to turn on by itself:", " pick While Driving."),
                   ],
-                  hint: "“Urgent” messages still get through.",
+                  hint: "“Urgent” still gets through.",
                   button: "Open Settings", go: { open(UIApplication.openSettingsURLString) })
     }
 
     static var answer: some View {
-        GuideBody(lead: "iPhone won’t let apps answer calls. Use one of these.",
+        GuideBody(lead: "iPhone won’t let apps answer calls. Try one of these.",
                   steps: [
                     ("Pair a helmet headset", " and answer with its button."),
                     ("Or turn on Auto-Answer Calls:", " in Accessibility › Touch › Call Audio Routing."),
                     ("Set Call Audio Routing to Bluetooth Headset", " on the same screen."),
                   ],
-                  hint: "The bike still shows incoming calls.",
+                  hint: "",
                   button: "Open Settings", go: { open(UIApplication.openSettingsURLString) })
     }
 
     static var callers: some View {
         GuideBody(lead: "iPhone hides who’s calling, so the bike shows “Phone call”.",
                   steps: [
-                    ("Check who’s calling", " on your headset, if it reads names."),
+                    ("Check who’s calling", " on your headset."),
                     ("Or glance at the phone", " once you’ve stopped."),
                   ],
-                  hint: "An iPhone rule. Android shows names.",
+                  hint: "",
                   button: nil, go: nil)
     }
 }
@@ -502,10 +492,9 @@ private struct GuideBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt(lead, T.body.with(size: 15.5, lineHeight: 23), c.ink2)
+            Txt(hint.isEmpty ? lead : lead + " " + hint, T.body.with(size: 15.5, lineHeight: 23), c.ink2)
             Gap(16)
             NumberedSteps(steps)
-            Hint(hint)
             if let button, let go {
                 Gap(16)
                 Btn(button, kind: .accent, icon: "settings", fill: true, action: go)

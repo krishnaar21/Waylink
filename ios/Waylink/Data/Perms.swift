@@ -32,8 +32,8 @@ enum Perms {
     static func list(_ s: AppState, _ m: AppModel) -> [Perm] {
         var out: [Perm] = []
         out.append(Perm(key: "location", title: "Location", desc: "Rides, parking and local weather", icon: "pin", ok: Location.shared.allowed, required: true))
-        out.append(Perm(key: "nearby", title: "Bluetooth", desc: "Finds your bike so turns and calls reach its display", icon: "bt", ok: CBCentralManager.authorization == .allowedAlways, required: true))
-        out.append(Perm(key: "notify", title: "Notifications", desc: "Reminds you when service, papers or fuel are due", icon: "bell",
+        out.append(Perm(key: "nearby", title: "Bluetooth", desc: "Finds your bike for turns and calls", icon: "bt", ok: CBCentralManager.authorization == .allowedAlways, required: true))
+        out.append(Perm(key: "notify", title: "Notifications", desc: "Service, papers and fuel reminders", icon: "bell",
                         ok: notify == .authorized || notify == .provisional, required: s.settings.reminders))
         return out
     }
