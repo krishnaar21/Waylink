@@ -102,6 +102,12 @@ jobs:
           b = io.BytesIO(); sheet.save(b, "JPEG", quality=45)
           print("ORDER " + " ".join(f.split("/")[-1] for f in files))
           print("SHEET " + base64.b64encode(b.getvalue()).decode())
+          # Tab bar close-ups: the bottom of a few screens, wide enough to judge.
+          for n in ["today-light", "today-dark", "trips-light", "settings-dark", "today-cool"]:
+              im = Image.open(f"shots/{n}.png").convert("RGB"); W, H = im.size
+              im = im.crop((0, int(H * 0.78), W, H)).resize((600, int(H * 0.22 * 600 / W)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=75)
+              print("IMG bar-" + n + ".png " + base64.b64encode(b.getvalue()).decode())
           for f in sorted(glob.glob("textshots/*.png")):
               im = Image.open(f).convert("RGB"); im = im.resize((480, int(im.height * 480 / im.width)))
               b = io.BytesIO(); im.save(b, "JPEG", quality=70)
