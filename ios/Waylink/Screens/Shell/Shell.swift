@@ -605,7 +605,7 @@ private struct SosSheet: View {
     var body: some View {
         let co = s.country, p = s.profile
         Gap(8)
-        Txt("Tap to call. If it doesn’t dial, the number is right there.", T.sheetLead, c.ink2)
+        Txt("Tap to call.", T.sheetLead, c.ink2)
         Gap(16)
         ListCard(flat: true) {
             tel(co.amb, "Ambulance", "Medical emergency", "ambulance"); Hairline(start: 66)

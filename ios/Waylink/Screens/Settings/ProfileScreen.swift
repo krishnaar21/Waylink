@@ -51,7 +51,7 @@ struct ProfileScreen: View {
             SectionGap()
             HStack(spacing: 12) {
                 Ic("lock", size: 17, tint: c.ink3)
-                Txt("Your profile stays on this phone. It’s in your backup, and nowhere else.", T.row.with(size: 14.5, lineHeight: 23.2), c.ink2)
+                Txt("Stays on this phone.", T.row.with(size: 14.5, lineHeight: 23.2), c.ink2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 18).padding(.vertical, 16)

@@ -64,7 +64,7 @@ struct AlertsScreen: View {
 
     @ViewBuilder private func status(_ needs: [InboxItem]) -> some View {
         if needs.isEmpty {
-            Txt("All clear. Service, papers and fuel show up here when they need you.", T.row.with(size: 14.5), c.ink3)
+            Txt("All clear.", T.row.with(size: 14.5), c.ink3)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 22).padding(.vertical, 30)

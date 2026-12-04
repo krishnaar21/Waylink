@@ -153,7 +153,7 @@ private struct SpecsBody: View {
             .padding(.horizontal, 18).padding(.vertical, 2)
             .background(c.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(c.line, lineWidth: 1))
-            Hint("Cold tyre pressures. Check your owner’s manual for your variant.")
+            Hint("Cold tyre pressures.")
         }
     }
 }
@@ -184,7 +184,7 @@ private struct RideChartBody: View {
         let ch = rideCharts(m.s.vehicle.trips), f = m.fmt()
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("How the Rides tab draws your riding. You can also swipe the chart there." + (ch.demo ? " Shown with example rides until you have your own." : ""))
+            Lead("How the Rides chart looks." + (ch.demo ? " Shown with example rides until you have your own." : ""))
             Gap(16)
             // .rcopts: each chart drawn in full as its own choice, the picked one ringed in ink
             VStack(spacing: 10) {
@@ -202,7 +202,7 @@ private struct RideAutoBody: View {
         let st = m.s.settings
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("What Waylink does by itself when you ride. Each one can be turned off.")
+            Lead("What happens by itself when you ride.")
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Open ride mode by itself", desc: "Above 15 km/h", icon: "speed") { WSwitch(on: st.autoRide, label: "Open ride mode by itself") { m.toggleSetting("autoRide") } }
@@ -407,7 +407,7 @@ private struct BackupBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Lead("Everything stays on this phone. Keep a copy, or move it to a new phone.")
+            Lead("Save a copy or move to a new phone.")
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Export backup", desc: "Save one .json file", icon: "down") {
@@ -451,7 +451,7 @@ private struct CopyBody: View {
                 .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             Gap(12)
             Btn("Copy", icon: "copy", fill: true) { UIPasteboard.general.string = text; m.toast("Backup copied.") }
-            Hint("It holds your profile and every bike’s history. Keep it private.")
+            Hint("Contains your profile. Keep it private.")
         }
         .onAppear { if text.isEmpty { text = String(data: m.backupData(), encoding: .utf8) ?? "" } }
     }
@@ -507,12 +507,12 @@ private struct ComputersBody: View {
 }
 
 private let FAQ: [(String, String)] = [
-    ("Which bikes work?", "Pulsar and Dominar models with the Bluetooth digital cluster. Settings, About Waylink, Bike models lists every model Waylink knows. If your cluster can show calls from your phone, it should work."),
-    ("Do turn arrows reach the bike from iPhone?", "Not from Google Maps or Apple Maps: iPhone doesn’t let one app read another app’s directions. Rehearse a route and Test one turn send arrows to the bike, and the bike still shows the time, calls and your trips while you ride."),
-    ("How is mileage worked out?", "From full tank to full tank: fill to the brim, ride, fill to the brim again. The litres of the second fill, plus any top-ups between, divided by the distance ridden."),
-    ("Where does the petrol price come from?", "State rates that come with the app, from published city prices. Tap the price in Fuel to use your state’s rate or type your pump’s price."),
-    ("Why does weather say offline?", "Weather needs the internet and your city. Add your city in Profile, then pull to refresh on Today."),
-    ("Is my data shared?", "Your rides, bike and profile stay on this phone. Weather sends only your city to Open-Meteo. Ads come from Google AdMob, which may use your phone’s advertising ID if you allow tracking; Backers and Patrons see no ads. Use Backup in Settings to move to a new phone."),
+    ("Which bikes work?", "Pulsar and Dominar with the Bluetooth digital cluster."),
+    ("Do turn arrows reach the bike from iPhone?", "Yes, with Ride with Waylink. Not from Google or Apple Maps."),
+    ("How is mileage worked out?", "Brim to brim: litres used ÷ km ridden."),
+    ("Where does the petrol price come from?", "Built-in state rates. Tap the price in Fuel to change it."),
+    ("Why does weather say offline?", "Add your city in Profile and check your internet."),
+    ("Is my data shared?", "No. It stays on this phone. Ads may use your ad ID if you allow tracking."),
 ]
 
 private struct Faq: View {
@@ -614,7 +614,7 @@ private struct AboutBody: View {
                 Hairline(start: 66)
                 ListRow("Privacy", desc: "Your data stays on this phone. Ads are by Google.", icon: "lock", chevron: false)
             }
-            Hint("Not affiliated with Bajaj Auto, OTC, Apple, Google or WhatsApp. Names and marks belong to their owners.")
+            Hint("Not affiliated with Bajaj Auto, OTC, Apple, Google or WhatsApp.")
         }
     }
 }

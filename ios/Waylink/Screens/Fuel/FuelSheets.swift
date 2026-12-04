@@ -150,7 +150,7 @@ struct BrimPicture: View {
         .padding(.horizontal, 12).padding(.vertical, 16)
         .card(20)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Two fuel tanks. Left: stopped at the click, with a gap below the filler neck. Right: filled to the brim, fuel up into the neck.")
+        .accessibilityLabel("Left: stopped at the click. Right: filled to the brim.")
     }
 }
 

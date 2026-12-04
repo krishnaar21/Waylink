@@ -64,7 +64,15 @@ jobs:
           done
           shoot today-cool paper 0 today
           shoot today-night obsidian 1 today
-          ls shots
+          # Text review: sheets with the most words, dark like the phone.
+          mkdir -p textshots
+          for t in crash perms ios-focus ios-answer ios-callers handlebar speed backup faq ride-auto help:mileage help:reminders; do
+            xcrun simctl terminate "$DEV" app.waylink.ios >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEV" app.waylink.ios -shot "sheet:$t" -theme sketchdark -dark 1 -sample 1 >/dev/null
+            sleep 5
+            xcrun simctl io "$DEV" screenshot "textshots/$(echo "$t" | tr ':' '-').png" >/dev/null
+          done
+          ls shots textshots
       - name: Tap test
         if: success() || failure()
         timeout-minutes: 20
@@ -94,6 +102,10 @@ jobs:
           b = io.BytesIO(); sheet.save(b, "JPEG", quality=45)
           print("ORDER " + " ".join(f.split("/")[-1] for f in files))
           print("SHEET " + base64.b64encode(b.getvalue()).decode())
+          for f in sorted(glob.glob("textshots/*.png")):
+              im = Image.open(f).convert("RGB"); im = im.resize((480, int(im.height * 480 / im.width)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=70)
+              print("IMG " + f.split("/")[-1] + " " + base64.b64encode(b.getvalue()).decode())
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -101,5 +113,6 @@ jobs:
           name: ios-screenshots
           path: |
             ios/shots
+            ios/textshots
             ios/build.log
           if-no-files-found: ignore

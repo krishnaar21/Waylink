@@ -194,7 +194,7 @@ private struct PlaceBody: View {
                 if GeoLink.isLink(q) { address = coords(spot.0, spot.1) }
                 spotFor = address.trimmed; empty = nil
             } else {
-                empty = GeoLink.isLink(q) ? "Saved as a link. Navigate opens it in Google Maps, where you tap Start." : nil
+                empty = GeoLink.isLink(q) ? "Saved as a link. It opens in Google Maps." : nil
             }
             searching = false
             return

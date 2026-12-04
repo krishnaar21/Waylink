@@ -30,7 +30,7 @@ struct FuelScreen: View {
                 if hasRange { BigValue(value: "≈" + f.num(fs.range), unit: "km", size: 28) } else { Txt("—", T.verdict, c.ink) }
                 Gap(8)
                 Txt(hasRange ? "Based on your last \(n >= 3 ? "three" : WORDS.getOrNull(n) ?? "\(n)") full \(n == 1 ? "tank" : "tanks"): \(f.num(fs.avg, 1))\u{00A0}km\u{2060}/\u{2060}L." + (fs.onReserve ? " You’re on reserve." : "")
-                    : !v.fuel.isEmpty ? "Fill to the brim once more to see your range." : "Fill to the brim and log it. Range appears after the next full tank.",
+                    : !v.fuel.isEmpty ? "Fill to the brim once more to see your range." : "Log a full tank to see your range.",
                     T.lead, c.ink2)
                 if !hasRange || fs.tanks.count < 3 {
                     HStack(spacing: 6) {

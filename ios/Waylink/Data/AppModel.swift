@@ -989,7 +989,7 @@ final class AppModel: ObservableObject {
         guard let n = apple else { return }
         demo = true
         openRideMode(true)
-        toast("Fake ride: playing the route for you. Tap Stop on En route to end it.")
+        toast("Fake ride playing. Stop it on En route.")
         var at = n.progress
         var held: Set<Int> = [], holdTicks = 0
         demoTask = Task { [weak self] in
