@@ -109,7 +109,7 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
                 when {
                     hasRange -> "Based on your last ${if (n >= 3) "three" else WORDS.getOrElse(n) { n.toString() }} full ${if (n == 1) "tank" else "tanks"}: ${f.num(fs.avg, 1)}\u00A0km\u2060/\u2060L." + if (fs.onReserve) " You’re on reserve." else ""
                     v.fuel.isNotEmpty() -> "Fill to the brim once more to see your range."
-                    else -> "Fill to the brim and log it. Range appears after the next full tank."
+                    else -> "Fill to the brim and log it. Range shows after the next one."
                 },
                 T.lead, c.ink2,
             )
@@ -155,7 +155,7 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
                 MileageChart(fs, f)
             }
         }
-        Txt("Mileage counts only between full tanks. Top-ups roll into the next full one.", T.row.copy(fontSize = 13.5.sp, lineHeight = 21.sp), c.ink3, Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp))
+        Txt("Counted between full tanks only.", T.row.copy(fontSize = 13.5.sp, lineHeight = 21.sp), c.ink3, Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp))
 
         SectionGap()
         SectionHead("Cost", help = { act.help("cost") })

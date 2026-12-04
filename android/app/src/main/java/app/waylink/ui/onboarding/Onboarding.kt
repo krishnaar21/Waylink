@@ -315,7 +315,7 @@ private fun AboutYou(s: AppState, onBack: () -> Unit, onSkip: () -> Unit, onSave
     var icePhone by rememberSaveable { mutableStateOf(p.icePhone) }
     var picker by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
-        StepPage("Step 2 of 3", "About you", "For your profile and the SOS screen. All optional, and it stays on this phone.", onBack, onSkip) {
+        StepPage("Step 2 of 3", "About you", "Optional. Used for SOS, kept on this phone.", onBack, onSkip) {
             Row(
                 // .onb-avs { margin: 0 -24px; padding: 0 24px }: the row runs edge to edge, so circles slide off the
                 // screen's edge instead of being cut at the page margin, and the first one still lines up with the text.

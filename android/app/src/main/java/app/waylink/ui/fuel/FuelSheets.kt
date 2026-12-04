@@ -148,7 +148,7 @@ private fun PriceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val price = fuelPriceOf(s)
     var text by rememberSaveable { mutableStateOf(two(price).removeSuffix(".00")) }
     Spacer(Modifier.height(12.dp))
-    Txt("Fills in the cost when you log fuel.", T.sheetLead, c.ink2)
+    Txt("Fills in the cost when you log fuel.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     if (s.country.code == "IN") {
         val area = s.profile.fuelArea
         val found = FuelPrices.lookup(area?.state, area?.place, s.profile.city)
@@ -167,7 +167,7 @@ private fun PriceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
                     else Chip("Use", { vm.useFuelPrice(fp); text = two(fp) })
                 }
             } else Txt(
-                if (found != null) "No rate for ${found.state} yet. Enter the pump price below." else "Add your city in Profile, or use your location, to see the petrol rate where you ride.",
+                if (found != null) "No rate for ${found.state} yet. Enter the pump price below." else "Add your city or use your location to see local rates.",
                 T.row.copy(fontSize = 14.sp), c.ink2,
             )
             // web fuel-locate: find the state from where the phone is, and use its rate
@@ -184,7 +184,7 @@ private fun PriceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
         }
     }
     FormField("Your price") { Input(text, { text = decimal(it, 8) }, placeholder = "0", suffix = cur, label = "Your price", keyboard = KeyboardType.Decimal) }
-    if (s.country.code == "IN") Hint("Rates are state averages that come with the app. Your pump may differ by a rupee or two, and logging a fill-up with litres and cost updates this for you.")
+    if (s.country.code == "IN") Hint("State averages. Logging a fill-up updates it.")
     Spacer(Modifier.height(24.dp))
     Btn("Save", {
         val n = parseNum(text)

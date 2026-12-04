@@ -338,7 +338,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
             }
             Spacer(Modifier.height(12.dp))
             SegPills(listOf("real" to "My data", "empty" to "Empty", "edge" to "Edge cases"), live.scenario ?: "real") { act.scenario(it.takeIf { k -> k != "real" }) }
-            app.waylink.ui.components.Hint("Empty shows a brand-new rider. Edge cases shows long names, huge numbers and everything overdue. Nothing is saved while previewing.")
+            app.waylink.ui.components.Hint("Preview only. Nothing is saved.")
         }
         }
 

@@ -141,7 +141,7 @@ data class Toast(val text: String, val id: Long = System.nanoTime())
  * Holds the app's state and saves it to a JSON file on this phone (same shape as the web app's
  * localStorage), with a short delay so quick taps write once.
  */
-const val PAPER_LOCKED = "Paper themes are made for supporters, as a token of thanks."
+const val PAPER_LOCKED = "Paper themes are a thank-you for supporters."
 
 class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.route.RouteActions {
     private val file = AtomicFile(File(app.filesDir, "waylink-state.json"))
@@ -734,7 +734,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         // No call: on most Pulsars M only changes the display's own screens. Only a display Bajaj says controls
         // music (the NS400Z) gets media keys, and only with that switch on; otherwise nothing reaches the phone.
         val music = _state.value.model.connect?.music == true && _state.value.settings.handlebarMedia
-        if (!music) { toast("No call right now. Mode (M) only changes the display’s screens."); return }
+        if (!music) { toast("No call right now."); return }
         val label = if (kind == "tap") "Play / pause" else "Next track"
         commit { it.copy(alerts = logAlert(it.alerts, "button", "${if (kind == "tap") "Tap" else "Long press"} · $label", count = false)) }
         val ctx = getApplication<Application>()
@@ -1207,7 +1207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val n = way ?: return
         _way.update { it.copy(demo = true) }
         openRideMode(true)
-        toast("Fake ride: playing the route for you. Tap Stop on En route to end it.")
+        toast("Fake ride playing. Tap Stop to end it.")
         var at = n.progress
         var route = n
         val held = HashSet<Int>(); var holdTicks = 0

@@ -94,7 +94,7 @@ fun logbookSheet(key: String, s: AppState, vm: AppViewModel, nav: SheetNav): She
             val t = if (arg == "A") v.tripA else v.tripB
             SheetSpec("Trip $arg · ${f.num(t.km, 1)} km", null) {
                 Spacer(Modifier.height(12.dp))
-                Txt("Since ${dFull(t.since)}. Every ride you record adds to it.", T.sheetLead, W.c.ink2)
+                Txt("Since ${dFull(t.since)}. Every ride you record adds to it.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(24.dp))
                 Btn("Reset trip $arg", { vm.resetTrip(arg); nav.close() }, Modifier.fillMaxWidth())
             }
@@ -132,7 +132,7 @@ private fun SvcBody(s: AppState, id: String, vm: AppViewModel, nav: SheetNav) {
     Spacer(Modifier.height(12.dp))
     JobGauge(st, 10, 6.dp, labels = true)
     Spacer(Modifier.height(14.dp))
-    Txt(dueSentence(st, f), T.sheetLead, c.ink2)
+    Txt(dueSentence(st, f), T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     if (hint != null) Hint(hint)
     Spacer(Modifier.height(20.dp))
     Btn("Mark as done", { vm.serviceDone(id); nav.close() }, Modifier.fillMaxWidth(), icon = "check")
@@ -201,7 +201,7 @@ private fun SvcEditBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     FormField("Icon") { IconGrid(icon) { x -> icon = x } }
     if (milestone) {
         FormField("Next service at") { Input(target, { x -> target = digits(x) }, placeholder = "0", suffix = "km", label = "Next service at", keyboard = KeyboardType.Number) }
-        Hint("Bajaj schedule: 500 km, 5,000 km, 10,000 km, then every 5,000.")
+        Hint("Bajaj: 500, 5,000, 10,000 km, then every 5,000.")
     } else {
         FormField("Due by") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

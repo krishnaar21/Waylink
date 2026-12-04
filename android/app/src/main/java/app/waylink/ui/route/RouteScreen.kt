@@ -180,7 +180,7 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             picked -> vm.rideWithWaylink(pickLat!!, pickLng!!, d)
             app.waylink.core.GeoLink.isLink(d) -> {
                 val g = app.waylink.core.GeoLink.parse(d)
-                if (g != null) vm.rideWithWaylink(g.first, g.second, "the pinned place") else vm.toast("Waylink can’t read that link. Pick a place from the search, or open it in ${src.name}.")
+                if (g != null) vm.rideWithWaylink(g.first, g.second, "the pinned place") else vm.toast("Can’t read that link. Pick a place instead.")
             }
             else -> vm.rideWithWaylink(d)
         }
@@ -197,7 +197,7 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
         Spacer(Modifier.height(6.dp))
         SectionHead("Where to?")
         // .sec-note: tucked 6 dp up under the heading, inset like it, 12 above the card
-        Txt("Waylink plans the route and sends each turn to your bike. Or navigate in ${src.name} and Waylink reads its turns.", T.row.copy(lineHeight = 20.3.sp), c.ink3, Modifier.offset(y = (-6).dp).padding(horizontal = 14.dp))
+        Txt("Pick a place and turns go to your bike.", T.row.copy(lineHeight = 20.3.sp), c.ink3, Modifier.offset(y = (-6).dp).padding(horizontal = 14.dp))
         Spacer(Modifier.height(6.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp)) {
             Txt("Destination", T.eyebrow, c.ink3)
@@ -402,7 +402,7 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
                 }
             }
             if (n.mode != "way" && n.mode != "single") Txt(
-                if (s.settings.streetNames) "The bike shows the arrow, distances, arrival time and street." else "Street names stay on your phone. The bike shows the arrow, distances and arrival time.",
+                if (s.settings.streetNames) "Bike shows turns, distance, arrival and street." else "Bike shows turns, distance and arrival.",
                 T.row.copy(fontSize = 13.5.sp), c.ink3, Modifier.padding(top = 14.dp),
             )
         }
@@ -847,9 +847,9 @@ fun HowToSteps(srcName: String) {
     val c = W.c
     Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         listOf(
-            "Start navigation in $srcName," to " from Waylink or in $srcName itself. Waylink reads each turn and sends the arrow and distance to your bike. You don’t need to come back here.",
-            "Rehearse a route" to " to see how turns look on your bike’s display before you ride.",
-            "Test one turn" to " to check a single arrow and distance on the display.",
+            "Start navigation in $srcName," to " and turns go to your bike on their own.",
+            "Rehearse a route" to " to preview turns on your bike.",
+            "Test one turn" to " to check one arrow.",
         ).forEachIndexed { i, (b, rest) ->
             Row {
                 Box(Modifier.padding(top = 1.dp).size(24.dp).clip(CircleShape).background(c.ink), contentAlignment = Alignment.Center) {

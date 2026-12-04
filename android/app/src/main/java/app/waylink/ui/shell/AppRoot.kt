@@ -476,7 +476,7 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
             val n = if (wa) s.alerts.wa.size else s.alerts.missed.size
             SheetSpec(if (wa) "Clear WhatsApp alerts?" else "Clear missed calls?", "Alerts") {
                 Spacer(Modifier.height(12.dp))
-                Txt("${app.waylink.core.plural(n, if (wa) "chat" else "call", if (wa) "chats" else "calls")} will be removed here and the count on your bike goes to zero. Your phone keeps its own history.", T.sheetLead, W.c.ink2)
+                Txt("${app.waylink.core.plural(n, if (wa) "chat" else "call", if (wa) "chats" else "calls")} will be cleared from Waylink and your bike.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(24.dp))
                 Btn("Clear", { if (wa) vm.clearWa() else vm.clearMissed(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
                 Spacer(Modifier.height(8.dp))
@@ -607,7 +607,7 @@ private fun Placeholder(title: String, sub: String, what: String, bottom: androi
         Column(Modifier.fillMaxWidth().card(20.dp).padding(20.dp)) {
             Txt("Coming next on Android", T.rowTitle, c.ink)
             Spacer(Modifier.height(6.dp))
-            Txt(what, T.sheetLead, c.ink2)
+            Txt(what, T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
         }
     }
 }
@@ -623,7 +623,7 @@ private fun SosSheet(s: AppState, @Suppress("UNUSED_PARAMETER") live: Live, near
     fun open(i: Intent) = runCatching { ctx.startActivity(i) }
     fun dial(n: String) = open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n.replace(" ", "")))))
     Spacer(Modifier.height(8.dp))
-    Txt("Tap to call. If it doesn’t dial, the number is right there.", T.sheetLead, c.ink2)
+    Txt("Tap to call, or dial the number yourself.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     @Composable
     fun tel(n: String, t: String, d: String, ic: String) = ListRow(t, d, ic, chevron = false, onClick = { dial(n) }, trailing = {

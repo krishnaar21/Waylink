@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,7 +57,7 @@ fun AutoReplyBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val st = s.settings
     var own by rememberSaveable { mutableStateOf(if (st.autoReplyText in AUTO_REPLIES) "" else st.autoReplyText) }
     Spacer(Modifier.height(8.dp))
-    Txt("When someone messages you on WhatsApp or by text while you ride, Waylink replies once for you. Each person gets one reply per half hour, and groups are left alone.", T.sheetLead, c.ink2)
+    Txt("Replies once to chats while you ride, from WhatsApp or Messages. Skips groups.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Auto-reply", if (st.autoReply) "On" else "Off", "chat", chevron = false, compact = true, trailing = {
@@ -87,7 +88,6 @@ fun AutoReplyBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
         Spacer(Modifier.height(10.dp))
         Btn("Use my message", { vm.setAutoReply(text = own) }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
     }
-    Hint("The reply goes out from WhatsApp or your messages app, like replying from the notification. Waylink needs notification access for this and never reads the message itself.")
 }
 
 /** Crash detection: what it does, the switch (which asks to place calls), and a safe try-out of the countdown. */
@@ -98,7 +98,7 @@ fun CrashBody(s: AppState, vm: AppViewModel, nav: SheetNav, host: app.waylink.ui
     val st = s.settings
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* Works either way: without it, the dialer opens instead. */ }
     Spacer(Modifier.height(8.dp))
-    Txt("If you fall while riding, Waylink sounds an alarm and counts down 30 seconds. Tap I’m OK to stop it. If you don’t, it calls your emergency contact and opens SOS.", T.sheetLead, c.ink2)
+    Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or we call your emergency contact.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Crash detection", if (st.crashDetect) "On while you ride" else "Off", "siren", chevron = false, compact = true, trailing = {
@@ -111,13 +111,6 @@ fun CrashBody(s: AppState, vm: AppViewModel, nav: SheetNav, host: app.waylink.ui
         val p = s.profile
         ListRow("Who gets called", if (p.icePhone.isNotBlank()) "${p.iceName.ifBlank { "Emergency contact" }} · ${p.icePhone}" else "Add an emergency contact first",
             "heart", onClick = { nav.close(); host.page("profile") }, compact = true)
-    }
-    Spacer(Modifier.height(16.dp))
-    Row {
-        Ic("info", size = 16.dp, tint = c.ink3)
-        Spacer(Modifier.width(10.dp))
-        Txt("It needs a hard hit while moving, then the bike stopped and the phone lying still. Potholes, speed breakers and a dropped phone at rest don’t set it off. Keep the phone on you or on the bike, with Waylink open or recording.",
-            T.row, c.ink3)
     }
     Spacer(Modifier.height(16.dp))
     Btn("Try the countdown", { nav.close(); vm.crashDetected(test = true) }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "timer")
