@@ -240,6 +240,10 @@ private struct LookMoreBody: View {
                 ListRow("Ride chart", desc: RIDE_CHARTS[st.rideChart.clamped(0, 2)], icon: "trips") { nav.open("pick-ridechart") }
                 Hairline(start: 66)
                 ListRow("Progress style", desc: Looks.PROGRESS.first { $0.0 == st.progress }?.1 ?? "Fuel gauge", icon: "progress") { nav.open("pick-progress") }
+                Hairline(start: 66)
+                ListRow("Classic tab bar", desc: "Labels under the icons", icon: "settings", chevron: false) {
+                    WSwitch(on: st.tabBar == "classic", label: "Classic tab bar") { m.setTabBar(st.tabBar == "classic" ? "pill" : "classic") }
+                }
             }
         }
     }

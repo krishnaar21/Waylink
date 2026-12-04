@@ -435,7 +435,8 @@ private struct HelpBody: View {
     }
 }
 
-/// The tab bar: icons only on a soft frosted fade (no hairline), the current tab in a rounded pill that slides between tabs.
+/// The tab bar. "pill" (default): icons only, the current tab in a rounded pill that slides, on a soft fade into the page.
+/// "classic": icons with labels and a short line over the current tab. Settings › Look chooses.
 private struct TabBar: View {
     let current: Tab
     var onSwipe: (Int) -> Void = { _ in }
@@ -448,38 +449,38 @@ private struct TabBar: View {
         let v = m.s.vehicle, live = m.live
         let needs = needsYou(v) > 0 || fuelStats(v).onReserve
         let alerts = m.s.alerts.missed.count + m.s.alerts.wa.count > 0 || needs
+        let classic = m.s.settings.tabBar == "classic"
         VStack(spacing: 0) {
-            Color.clear.frame(height: 28).allowsHitTesting(false)
-            VStack(spacing: 0) {
-                HStack(spacing: 4) {
-                    ForEach(Tab.allCases) { t in
-                        let pip: Color? = {
-                            switch t {
-                            case .today: return needs ? c.red : nil
-                            case .route: return live.nav != nil ? c.sageInk : nil
-                            case .trips: return live.rec != nil ? c.accent : nil
-                            case .alerts: return alerts ? c.red : nil
-                            case .settings: return nil
-                            }
-                        }()
-                        TabItem(t: t, on: t == current, pip: pip, pill: pill) { onTab(t) }.frame(maxWidth: 76)
-                    }
+            Color.clear.frame(height: 36).allowsHitTesting(false)
+            HStack(spacing: 4) {
+                ForEach(Tab.allCases) { t in
+                    let pip: Color? = {
+                        switch t {
+                        case .today: return needs ? c.red : nil
+                        case .route: return live.nav != nil ? c.sageInk : nil
+                        case .trips: return live.rec != nil ? c.accent : nil
+                        case .alerts: return alerts ? c.red : nil
+                        case .settings: return nil
+                        }
+                    }()
+                    TabItem(t: t, on: t == current, pip: pip, classic: classic, pill: pill) { onTab(t) }.frame(maxWidth: 76)
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 22).padding(.top, 8).padding(.bottom, 14)
-                .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
-                .animation(Motion.spring(320), value: current)
             }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 22).padding(.top, classic ? 12 : 8).padding(.bottom, classic ? 10 : 14)
+            .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
+            .animation(Motion.spring(320), value: current)
         }
-        // A soft fade from clear to frosted page colour: content slides under it, the icons always read.
+        // One long, eased fade from clear to the page colour: no edge, no blur band, in light and dark.
         .background(alignment: .bottom) {
-            let fade = LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45), .init(color: .black, location: 1)],
-                                      startPoint: .top, endPoint: .bottom)
-            ZStack {
-                Rectangle().fill(.ultraThinMaterial)
-                c.bg.opacity(0.72)
-            }
-            .mask(fade)
+            LinearGradient(stops: [
+                .init(color: c.bg.opacity(0), location: 0),
+                .init(color: c.bg.opacity(0.35), location: 0.18),
+                .init(color: c.bg.opacity(0.7), location: 0.36),
+                .init(color: c.bg.opacity(0.9), location: 0.52),
+                .init(color: c.bg.opacity(0.97), location: 0.68),
+                .init(color: c.bg, location: 1),
+            ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
         }
@@ -490,28 +491,38 @@ private struct TabItem: View {
     let t: Tab
     let on: Bool
     let pip: Color?
+    let classic: Bool
     let pill: Namespace.ID
     let action: () -> Void
     @Environment(\.w) private var c
 
     var body: some View {
         Button(action: action) {
-            ZStack {
-                if on {
+            ZStack(alignment: classic ? .top : .center) {
+                if classic {
+                    // A 22 × 3 line at the bar's top edge, fading in and widening from 30 %.
+                    UnevenRoundedRectangle(bottomLeadingRadius: 3, bottomTrailingRadius: 3).fill(c.ink).frame(width: 22, height: 3)
+                        .opacity(on ? 1 : 0).scaleEffect(x: on ? 1 : 0.3, y: 1).offset(y: -12)
+                        .animation(Motion.spring(300), value: on)
+                } else if on {
                     Capsule().fill(c.inkA(0.08))
                         .frame(width: 68, height: 46)
                         .matchedGeometryEffect(id: "pill", in: pill)
                 }
-                TabIcon(icon: t.icon, tint: on ? c.ink : c.ink3)
-                    .overlay(alignment: .topLeading) {
-                        if let pip {
-                            Circle().fill(pip).frame(width: 7, height: 7).padding(2).background(Circle().fill(c.bg))
-                                .offset(x: 22.5, y: 1)
+                VStack(spacing: 4) {
+                    TabIcon(icon: t.icon, tint: on ? c.ink : (classic ? c.ink4 : c.ink3), size: classic ? 29 : 27)
+                        .overlay(alignment: .topLeading) {
+                            if let pip {
+                                Circle().fill(pip).frame(width: 7, height: 7).padding(2).background(Circle().fill(c.bg))
+                                    .offset(x: 22.5, y: 1)
+                            }
                         }
-                    }
-                    .animation(.easeInOut(duration: 0.2), value: on)
+                    if classic { Txt(t.label, T.tab.with(weight: on ? 700 : 500), on ? c.ink : c.ink4, maxLines: 1) }
+                }
+                .padding(.vertical, classic ? 4 : 0)
+                .animation(.easeInOut(duration: 0.2), value: on)
             }
-            .frame(maxWidth: .infinity).frame(height: 50)
+            .frame(maxWidth: .infinity).frame(height: classic ? nil : 50)
             .contentShape(Rectangle())
         }
         .buttonStyle(TabPress())
@@ -536,9 +547,10 @@ private extension EnvironmentValues {
 private struct TabIcon: View {
     let icon: String
     let tint: Color
+    var size: CGFloat = 29
     @Environment(\.tabPressed) private var pressed
     var body: some View {
-        Ic(icon, size: 27, tint: tint).scaleEffect(pressed ? 0.88 : 1).animation(Motion.spring(250), value: pressed)
+        Ic(icon, size: size, tint: tint).scaleEffect(pressed ? 0.88 : 1).animation(Motion.spring(250), value: pressed)
     }
 }
 
