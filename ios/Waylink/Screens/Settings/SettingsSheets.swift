@@ -642,7 +642,7 @@ private struct SupportInner: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(15)
             // The lead follows the picked plan, so it only ever describes one.
-            Txt("\(tier.pitch) GST included, paid through the App Store.", T.sheetLead.with(size: 14, lineHeight: 21), c.ink2)
+            Txt("\(tier.pitch) GST included, paid through the App Store.", T.sheetLead.with(size: 14, lineHeight: 21), c.ink2).noteInset()
                 .id(tier.id).transition(.opacity)
             Gap(20)
             // Web .give: card paper with a hairline ring, the amount in the display face, a segmented amount picker.

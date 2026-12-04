@@ -337,7 +337,7 @@ struct WhatsAppPickBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Which WhatsApp should Waylink open? You can change it later.", T.sheetLead, c.ink2)
+            Txt("Which WhatsApp should Waylink open? You can change it later.", T.sheetLead, c.ink2).noteInset()
             Gap(18)
             Btn("WhatsApp", kind: WhatsAppApp.choice == "business" ? .line : .ink, icon: "chat", fill: true) { WhatsAppApp.pick("personal", nav, open: thenOpen) }
             Gap(8)

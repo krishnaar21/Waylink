@@ -45,7 +45,7 @@ private struct BikeSheetBody: View {
         }()
         VStack(alignment: .leading, spacing: 0) {
             Gap(12)
-            Txt(lead, T.sheetLead, c.ink2)
+            Txt(lead, T.sheetLead, c.ink2).noteInset()
             Gap(24)
             VStack(spacing: 8) {
                 switch st {
@@ -93,15 +93,15 @@ private struct PickBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(12)
             if m.btDenied {
-                Txt("Bluetooth is used only to find your bike.", T.sheetLead, c.ink2)
+                Txt("Bluetooth is used only to find your bike.", T.sheetLead, c.ink2).noteInset()
                 Gap(20)
                 Btn("Open iPhone Settings", icon: "bt", fill: true) { Perms.openAppSettings() }
             } else if started && !m.btEnabled && !scanning {
-                Txt("Bluetooth is off. Switch it on in Control Centre to look for your bike.", T.sheetLead, c.ink2)
+                Txt("Bluetooth is off. Switch it on in Control Centre to look for your bike.", T.sheetLead, c.ink2).noteInset()
                 Gap(20)
                 Btn("Search again", icon: "btSearch", fill: true) { m.pair(all) }
             } else {
-                Txt(all ? "All nearby devices. Your bike may show as a short code." : "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2)
+                Txt(all ? "All nearby devices. Your bike may show as a short code." : "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2).noteInset()
                 Gap(16)
                 ListCard(flat: true) {
                     ForEach(Array(live.found.enumerated()), id: \.element.id) { i, b in

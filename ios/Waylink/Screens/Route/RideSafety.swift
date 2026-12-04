@@ -20,7 +20,7 @@ struct AutoReplyBody: View {
         let st = m.s.settings
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Replies once to chats while you ride. Groups are skipped.", T.sheetLead, c.ink2)
+            Txt("Replies once to chats while you ride. Groups are skipped.", T.sheetLead, c.ink2).noteInset()
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Auto-reply", desc: st.autoReply ? "On" : "Off", icon: "chat", chevron: false, compact: true) {
@@ -64,7 +64,7 @@ struct CrashBody: View {
         let st = m.s.settings, p = m.s.profile
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your contact gets called. Bumps won’t trigger it.", T.sheetLead, c.ink2)
+            Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your contact gets called. Bumps won’t trigger it.", T.sheetLead, c.ink2).noteInset()
             Gap(16)
             ListCard(flat: true) {
                 ListRow("Crash detection", desc: st.crashDetect ? "On while you ride" : "Off", icon: "siren", chevron: false, compact: true) {
@@ -207,7 +207,7 @@ struct HandlebarBody: View {
             Gap(16)
             Txt((cx.map { "The \($0.button) on the left switch, from \($0.since)." } ?? "On Pulsars it’s the M button.")
                 + " It clears calls from the display; answer on your phone.",
-                T.row.with(lineHeight: 20), c.ink2)
+                T.row.with(lineHeight: 20), c.ink2).noteInset()
             Gap(18)
             ListCard(flat: true) {
                 ListRow("Press, under 1 second", desc: "Answers a test call", icon: "hand", chevron: false, compact: true)
@@ -325,7 +325,7 @@ struct ClusterSheetBody: View {
         let parts = kind == "all" ? ["turn", "call", "missed"] : [kind]
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("A sample. Your display may look different.", T.sheetLead, c.ink2)
+            Txt("A sample. Your display may look different.", T.sheetLead, c.ink2).noteInset()
             ForEach(parts, id: \.self) { k in
                 Gap(16)
                 SheetEyebrow(k == "call" ? "Incoming call" : k == "missed" ? "Missed calls" : "Next turn")

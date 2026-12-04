@@ -47,7 +47,7 @@ private struct AutoAskBody: View {
         let st = m.s.settings
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Waylink can record a ride as soon as the bike links, and open ride mode once you're moving. Both are off unless you turn them on.", T.sheetLead, c.ink2)
+            Txt("Record rides and open ride mode on their own. Both are off until you turn them on.", T.sheetLead, c.ink2).noteInset()
             Gap(16)
             ListCard {
                 ListRow("Record rides by themselves", desc: "When the bike links", icon: "route") { WSwitch(on: st.autoRecord, label: "Record rides by themselves") { m.toggleSetting("autoRecord") } }
@@ -66,7 +66,7 @@ private struct SheetLeadText: View {
     let text: String
     @Environment(\.w) private var c
     init(_ text: String) { self.text = text }
-    var body: some View { Txt(text, T.sheetLead, c.ink2) }
+    var body: some View { Txt(text, T.sheetLead, c.ink2).noteInset() }
 }
 
 private struct Radio: View {
@@ -222,7 +222,7 @@ private struct ProgressPicker: View {
         let rows = stride(from: 0, to: Looks.PROGRESS.count, by: 2).map { Array(Looks.PROGRESS[$0..<min($0 + 2, Looks.PROGRESS.count)]) }
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("How service jobs show what’s left.", T.sheetLead, c.ink2)
+            Txt("How service jobs show what’s left.", T.sheetLead, c.ink2).noteInset()
             Gap(16)
             VStack(spacing: 10) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -316,7 +316,7 @@ private struct ProtocolBody: View {
         ]
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("A byte-for-byte port of PulsarNav’s packet builder. Writes go out one at a time.", T.sheetLead, c.ink2)
+            Txt("A byte-for-byte port of PulsarNav’s packet builder. Writes go out one at a time.", T.sheetLead, c.ink2).noteInset()
             Gap(16)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(chars.enumerated()), id: \.offset) { i, e in
@@ -365,7 +365,7 @@ private struct WeatherBody: View {
             else if !need && err == nil { WeatherSkeleton() }
             else {
                 Gap(8)
-                Txt(need ? "Add your city in Profile, or share your location, to see rain, heat and wind for your ride." : (err ?? "").ifBlank("Couldn’t reach the weather service."), T.sheetLead, c.ink2)
+                Txt(need ? "Add your city in Profile, or share your location, to see rain, heat and wind for your ride." : (err ?? "").ifBlank("Couldn’t reach the weather service."), T.sheetLead, c.ink2).noteInset()
                 if err != nil { Gap(16); Btn("Try again", icon: "refresh", fill: true) { m.refreshWeather() } }
                 Gap(16)
                 HStack(spacing: 8) {

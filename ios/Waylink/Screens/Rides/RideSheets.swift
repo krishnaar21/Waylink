@@ -63,7 +63,7 @@ private struct RecEndBody: View {
                                   ("Top", f.num(r.top), "km/h")])
                 }
                 Gap(14)
-                Txt(short ? "This ride is under 100 m, so it won’t be kept." : "Saving adds \(f.num(r.km, 1)) km to the odometer and both trips.", T.sheetLead, c.ink2)
+                Txt(short ? "This ride is under 100 m, so it won’t be kept." : "Saving adds \(f.num(r.km, 1)) km to the odometer and both trips.", T.sheetLead, c.ink2).noteInset()
                 Gap(20)
                 Btn(short ? "End ride" : "Save ride", kind: .accent, icon: "check", fill: true) { m.stopRecording(keep: true); nav.close() }
                 Gap(8)

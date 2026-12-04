@@ -428,7 +428,7 @@ private struct HelpBody: View {
         if key == "brim" { Gap(12); BrimPicture() }
         ForEach(Array(h.paras.enumerated()), id: \.offset) { i, p in
             Gap(i == 0 ? 12 : 10)
-            Txt(p, i == 0 ? T.sheetLead : T.sheetLead.with(size: 15), i == 0 ? c.ink2 : c.ink3)
+            Txt(p, i == 0 ? T.sheetLead : T.sheetLead.with(size: 15), i == 0 ? c.ink2 : c.ink3).noteInset()
         }
         Gap(24)
         Btn("Got it", fill: true, action: done)
@@ -605,7 +605,7 @@ private struct SosSheet: View {
     var body: some View {
         let co = s.country, p = s.profile
         Gap(8)
-        Txt("Tap to call.", T.sheetLead, c.ink2)
+        Txt("Tap to call.", T.sheetLead, c.ink2).noteInset()
         Gap(16)
         ListCard(flat: true) {
             tel(co.amb, "Ambulance", "Medical emergency", "ambulance"); Hairline(start: 66)
@@ -653,5 +653,5 @@ struct Lead: View {
     var faint = false
     @Environment(\.w) private var c
     init(_ text: String, size: CGFloat? = nil, faint: Bool = false) { self.text = text; self.size = size; self.faint = faint }
-    var body: some View { Txt(text, size.map { T.sheetLead.with(size: $0) } ?? T.sheetLead, faint ? c.ink3 : c.ink2) }
+    var body: some View { Txt(text, size.map { T.sheetLead.with(size: $0) } ?? T.sheetLead, faint ? c.ink3 : c.ink2).noteInset() }
 }

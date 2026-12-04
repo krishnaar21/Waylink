@@ -312,7 +312,7 @@ struct Hint: View {
     let text: String
     @Environment(\.w) private var c
     init(_ text: String) { self.text = text }
-    var body: some View { Txt(text, T.row.with(size: 13.5, lineHeight: 21), c.ink3).padding(.top, 10) }
+    var body: some View { Txt(text, T.row.with(size: 13.5, lineHeight: 21), c.ink3).noteInset().padding(.top, 10) }
 }
 
 /// Two fields side by side (.two).
@@ -545,4 +545,9 @@ extension View {
             onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y + $0.contentInsets.top }) { _, v in y.wrappedValue = v }
         } else { self }
     }
+}
+
+extension View {
+    /// Text above or below a rounded card starts where the card's corner ends, not at its outer edge.
+    func noteInset() -> some View { padding(.horizontal, 12) }
 }

@@ -216,7 +216,7 @@ private struct SpeedBody: View {
         let limit = m.s.settings.speedAlert
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Buzzes once when you pass it, while a ride records.", T.sheetLead, c.ink2)
+            Txt("Buzzes once when you pass it, while a ride records.", T.sheetLead, c.ink2).noteInset()
             Gap(20)
             HStack(spacing: 0) {
                 SpeedStep(plus: false, label: "Lower", enabled: limit > 0) { m.setSpeedAlert(limit <= 30 ? 0 : limit - 5) }
@@ -403,14 +403,14 @@ private struct NearbyBody: View {
             if spots == nil && err == nil {
                 HStack(spacing: 10) {
                     Circle().fill(c.amber).frame(width: 8, height: 8)
-                    Txt(!busy ? "Allow location to see what’s near you." : m.live.locating ? "Finding where you are…" : "Looking for \(kind.one)s near you…", T.sheetLead, c.ink2)
+                    Txt(!busy ? "Allow location to see what’s near you." : m.live.locating ? "Finding where you are…" : "Looking for \(kind.one)s near you…", T.sheetLead, c.ink2).noteInset()
                 }
             } else if let err {
-                Txt(err, T.sheetLead, c.ink2)
+                Txt(err, T.sheetLead, c.ink2).noteInset()
                 Gap(14)
                 Btn("Try again", kind: .line, icon: "refresh", fill: true) { load() }
             } else if let list = spots, list.isEmpty {
-                Txt("No \(kind.one)s within 15 km. Try your maps app.", T.sheetLead, c.ink2)
+                Txt("No \(kind.one)s within 15 km. Try your maps app.", T.sheetLead, c.ink2).noteInset()
             } else if let list = spots {
                 ListCard(flat: true) {
                     ForEach(Array(list.enumerated()), id: \.offset) { i, p in
@@ -490,7 +490,7 @@ private struct GuideBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt(hint.isEmpty ? lead : lead + " " + hint, T.body.with(size: 15.5, lineHeight: 23), c.ink2)
+            Txt(hint.isEmpty ? lead : lead + " " + hint, T.body.with(size: 15.5, lineHeight: 23), c.ink2).noteInset()
             Gap(16)
             NumberedSteps(steps)
             if let button, let go {
