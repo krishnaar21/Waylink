@@ -182,7 +182,7 @@ private fun SourceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val cur = NavSource.of(s.settings.navSource)
     val allowed = remember(tick) { NavFeed.allowed(ctx) }
     Spacer(Modifier.height(8.dp))
-    Txt("Waylink reads your maps app’s turn card and sends it to your bike. Nothing is stored.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("Waylink reads your maps app’s turn card and sends it to your bike. Nothing is stored.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(18.dp))
     ListCard(flat = true) {
         NavSource.available().forEachIndexed { i, src ->
@@ -216,7 +216,7 @@ private fun WaPickBody(s: AppState, vm: AppViewModel, nav: SheetNav, thenOpen: B
     val ctx = LocalContext.current
     val cur = s.settings.waApp
     Spacer(Modifier.height(8.dp))
-    Txt("Which WhatsApp should Waylink open? You can change it later in Settings, under Phone.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("Which WhatsApp should Waylink open? You can change it later in Settings.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(18.dp))
     ListCard(flat = true) {
         listOf(
@@ -252,7 +252,7 @@ private fun NavLogBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val log by NavFeed.log.collectAsState()
     val count by NavFeed.received.collectAsState()
     Spacer(Modifier.height(8.dp))
-    Txt("While ${src.name} navigates, cards arrive every few seconds. Nothing is saved.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("While ${src.name} navigates, cards arrive every few seconds. Nothing is saved.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     when {
         !allowed -> {
@@ -425,7 +425,7 @@ private fun SpeedBody(s: AppState, vm: AppViewModel) {
     val c = W.c
     val limit = s.settings.speedAlert
     Spacer(Modifier.height(8.dp))
-    Txt("Buzzes when you go over it on a recorded ride.", T.sheetLead, c.ink2)
+    Txt("Buzzes when you go over it on a ride.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 14.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Step(false, "Lower", enabled = limit > 0) { vm.setSpeedAlert(if (limit <= 30) 0 else limit - 5) }
@@ -504,8 +504,8 @@ private fun NavAccessBody(s: AppState) {
     val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
     val restricted = remember { Perms.restricted(ctx) }
     Spacer(Modifier.height(8.dp))
-    Txt("Waylink reads only ${src.name}’s turns and caller names. Messages are never read. Android’s warning is the same for all apps.",
-        T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
+    Txt("Waylink reads only ${src.name}’s turns and caller names, never messages. Android shows this warning for all such apps.",
+        T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(18.dp))
     if (allowed) StatusLine(true, "Notification access is on.")
     else {
@@ -669,14 +669,14 @@ private fun NearbyBody(kind: app.waylink.data.Nearby.Kind, s: AppState, live: Li
         list == null && err == null -> Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(c.amber))
             Spacer(Modifier.width(10.dp))
-            Txt(if (!busy) "Allow location to see what’s near you." else if (live.locating) "Finding where you are…" else "Looking for ${kind.one}s near you…", T.sheetLead, c.ink2)
+            Txt(if (!busy) "Allow location to see what’s near you." else if (live.locating) "Finding where you are…" else "Looking for ${kind.one}s near you…", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
         }
         err != null -> {
-            Txt(err ?: "", T.sheetLead, c.ink2)
+            Txt(err ?: "", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(14.dp))
             Btn("Try again", { load() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "refresh")
         }
-        list != null && list.isEmpty() -> Txt("No ${kind.one}s within 15 km. Try your maps app.", T.sheetLead, c.ink2)
+        list != null && list.isEmpty() -> Txt("No ${kind.one}s within 15 km. Try your maps app.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
         list != null -> {
             ListCard(flat = true) {
                 list.forEachIndexed { i, p ->

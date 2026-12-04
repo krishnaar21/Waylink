@@ -117,7 +117,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
         "rec-start" -> SheetSpec("Start recording?", null) {
             val c = W.c
             Spacer(Modifier.height(8.dp))
-            Txt("Logs your route by GPS. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
+            Txt("Logs your route by GPS. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(22.dp))
             Btn("Start recording", { nav.close(); host.startRec() }, Modifier.fillMaxWidth(), icon = "play")
             Spacer(Modifier.height(8.dp))
@@ -127,7 +127,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
             val c = W.c
             val title = vehicleTitle(s)
             Spacer(Modifier.height(8.dp))
-            Txt("Offline copies. Only on this phone.", T.sheetLead, c.ink2)
+            Txt("Offline copies. Only on this phone.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title).forEachIndexed { i, (slot, who) ->
@@ -172,7 +172,7 @@ private fun DocBody(s: AppState, slot: String, vm: AppViewModel, nav: SheetNav) 
         }
     }
     Spacer(Modifier.height(16.dp))
-    if (d == null) Txt("Add a clear photo or a PDF.", T.sheetLead, c.ink2)
+    if (d == null) Txt("Add a clear photo or a PDF.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     else if (d.type.startsWith("image/")) {
         val b = img
         Box(Modifier.fillMaxWidth().heightIn(min = 160.dp).clip(RoundedCornerShape(16.dp)).background(c.raised), contentAlignment = Alignment.Center) {

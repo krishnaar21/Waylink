@@ -147,9 +147,9 @@ fun HandlebarBody(model: app.waylink.core.BikeModel = app.waylink.core.Catalog.M
     Spacer(Modifier.height(8.dp))
     HandlebarSample()
     Spacer(Modifier.height(16.dp))
-    Txt(if (cx != null) "The ${cx.button} on the left switch, built in since ${cx.since}. Waylink only hears it while a call rings or is on."
+    Txt(if (cx != null) "The ${cx.button} on the left switch, built in since ${cx.since}. Waylink only hears it during a call."
         else "This model may not have it. On Pulsars it’s the M button, and Waylink hears it only during a call.",
-        T.row.copy(lineHeight = 20.sp), c.ink2)
+        T.row.copy(lineHeight = 20.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(18.dp))
     ListCard(flat = true) {
         ListRow("Press, under 1 second", "Answers a ringing call", icon = "hand", chevron = false, compact = true)

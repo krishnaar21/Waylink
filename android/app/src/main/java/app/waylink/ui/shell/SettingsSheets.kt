@@ -125,7 +125,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
                 val c = W.c
                 val f = Fmt(s.country.locale)
                 Spacer(Modifier.height(8.dp))
-                Txt(m.engine, T.sheetLead, c.ink2)
+                Txt(m.engine, T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(16.dp))
                 // Web: .card with box-shadow none on raised paper, so only the hairline ring shows.
                 Column(Modifier.fillMaxWidth().border(1.dp, c.line, RoundedCornerShape(20.dp)).clip(RoundedCornerShape(20.dp)).background(c.raised).padding(horizontal = 18.dp, vertical = 2.dp)) {
@@ -147,13 +147,13 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
                         }
                     }
                 }
-                Hint("Cold tyre pressures. Check your manual for your variant.")
+                Hint("Cold tyre pressures. Check your manual.")
             }
         }
         "country" -> SheetSpec("Country", "Region") {
             val c = W.c
             Spacer(Modifier.height(8.dp))
-            Txt("Sets your currency, fuel price and SOS numbers.", T.sheetLead, c.ink2)
+            Txt("Sets your currency, fuel price and SOS.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 Catalog.COUNTRIES.forEachIndexed { i, co ->
@@ -167,7 +167,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             Spacer(Modifier.height(8.dp))
             val ch = remember(s.vehicle.trips) { app.waylink.core.rideCharts(s.vehicle.trips) }
             val f = remember(s.country.locale) { app.waylink.core.Fmt(s.country.locale) }
-            Txt("How the Rides chart looks. You can swipe it there too." + if (ch.demo) " Shown with example rides until you have your own." else "", T.sheetLead, c.ink2)
+            Txt("How the Rides chart looks. You can swipe it there too." + if (ch.demo) " Shown with example rides until you have your own." else "", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             // .rcopts: each chart drawn in full as its own choice, the picked one ringed in ink
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -186,7 +186,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val board = LocalClipboardManager.current
             val text = remember { vm.backupText() }
             Spacer(Modifier.height(8.dp))
-            Txt("Keep it safe, or paste it on your new phone.", T.sheetLead, c.ink2)
+            Txt("Keep it safe, or paste it on your new phone.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             Txt(text.take(1200) + if (text.length > 1200) "…" else "", T.plate.copy(fontSize = 11.sp, lineHeight = 16.sp), c.ink2,
                 Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)).background(c.raised).padding(14.dp))
@@ -198,7 +198,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val c = W.c
             var text by remember { mutableStateOf("") }
             Spacer(Modifier.height(8.dp))
-            Txt("Paste a backup. It replaces this phone’s data.", T.sheetLead, c.ink2)
+            Txt("Paste a backup. It replaces this data.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             FormField("Backup") { Input(text, { text = it }, placeholder = "{\"format\":\"waylink-vault\", …}", label = "Backup text", multiline = true, maxLength = 5_000_000, caps = KeyboardCapitalization.None) }
             Spacer(Modifier.height(16.dp))
             Btn("Restore", { if (text.isBlank()) vm.toast("Paste a backup first.") else if (vm.restore(text)) nav.close() }, Modifier.fillMaxWidth())
@@ -207,7 +207,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val c = W.c
             val st = s.settings
             Spacer(Modifier.height(8.dp))
-            Txt("What Waylink does on its own. Turn any off.", T.sheetLead, c.ink2)
+            Txt("What Waylink does on its own. Turn any off.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 ListRow("Open ride mode by itself", "Above 15 km/h", icon = "speed", trailing = { Switch(st.autoRide, "Open ride mode by itself", { vm.toggleSetting("autoRide") }) })
@@ -241,7 +241,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
             val c = W.c
             Spacer(Modifier.height(8.dp))
-            Txt("This can’t be undone. Back up first.", T.sheetLead, c.ink2)
+            Txt("This can’t be undone. Back up first.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 ListRow(if (s.sample) "Erase sample data" else "Erase my data", "Bikes, rides, fuel, service, alerts and profile. Settings stay.", icon = "trash", danger = true, onClick = { nav.open("erase") })
@@ -285,7 +285,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
                 if (uri != null) { vm.setPhoto(uri); nav.close() }
             }
             Spacer(Modifier.height(8.dp))
-            Txt("Pick a rider, or add a photo.", T.sheetLead, c.ink2)
+            Txt("Pick a rider, or add a photo.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             ((1..11).map { "a$it" } + "photo").chunked(4).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -341,7 +341,7 @@ private fun Check(on: Boolean) {
 @Composable
 private fun Confirm(text: String, yes: String, no: String, onYes: () -> Unit, onNo: () -> Unit) {
     Spacer(Modifier.height(12.dp))
-    Txt(text, T.sheetLead, W.c.ink2)
+    Txt(text, T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(24.dp))
     Btn(yes, onYes, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
     Spacer(Modifier.height(8.dp))
@@ -473,7 +473,7 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
         } catch (e: Exception) { vm.toast("Couldn’t open the file.") }
     }
     Spacer(Modifier.height(8.dp))
-    Txt("Keep a copy or move to a new phone. A restore replaces what’s on this phone now.", T.sheetLead, c.ink2)
+    Txt("Keep a copy or move to a new phone. A restore replaces what’s on this phone now.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Export backup", "Save one .json file", icon = "down", onClick = { save.launch("waylink-backup-${java.time.LocalDate.now()}.json") })
@@ -495,7 +495,7 @@ private fun ComputersBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val linking by vm.linking.collectAsState()
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
     Spacer(Modifier.height(8.dp))
-    Txt("Open $DESKTOP_URL on your computer and scan its code. It’s end-to-end encrypted.", T.sheetLead, c.ink2)
+    Txt("Open $DESKTOP_URL on your computer and scan its code. It’s end-to-end encrypted.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     if (list.isNotEmpty()) {
         ListCard(flat = true) {
@@ -573,7 +573,7 @@ private fun ReportBody(s: AppState, live: Live, vm: AppViewModel) {
     fun full() = (body.trim().ifEmpty { "(Describe what happened)" }) + "\n\n---\n" + info
     fun go(i: Intent) = try { ctx.startActivity(i) } catch (e: Exception) { vm.toast("No app can open that.") }
     Spacer(Modifier.height(8.dp))
-    Txt("What happened? App details are added for you.", T.sheetLead, c.ink2)
+    Txt("What happened? App details are added.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     FormField("Subject") { Input(subj, { subj = it }, placeholder = "Turn arrows stop after a few minutes", label = "Subject", maxLength = 80) }
     FormField("What happened") { Input(body, { body = it }, placeholder = "Steps, what you expected, what you saw", label = "What happened", multiline = true, maxLength = 4000) }
     Spacer(Modifier.height(12.dp))
@@ -620,7 +620,7 @@ private fun AboutBody(nav: SheetNav) {
         Hairline(66.dp)
         ListRow("Privacy", "Your data stays on this phone. Ads are by Google.", icon = "lock", chevron = false)
     }
-    Hint("Not affiliated with Bajaj Auto, OTC, Google or WhatsApp. Names and marks belong to their owners.")
+    Hint("Not affiliated with Bajaj Auto, OTC, Google or WhatsApp. Marks belong to their owners.")
 }
 
 @Composable
@@ -638,7 +638,7 @@ private fun SupportBody(vm: AppViewModel, nav: SheetNav, pick: Int? = null) {
     Spacer(Modifier.height(15.dp))
     // The lead follows the picked plan, so it only ever describes one.
     androidx.compose.animation.Crossfade(tier, label = "pitch") { t ->
-        Txt("${t.pitch} GST included, paid via Google Play.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+        Txt("${t.pitch} GST included, paid via Google Play.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
     }
     Spacer(Modifier.height(20.dp))
     // Web .give: card paper with a hairline ring, neutral icon square, the amount in the display face, a segmented amount picker.
@@ -708,7 +708,7 @@ private fun PaperLockedBody(nav: SheetNav) {
     Spacer(Modifier.height(20.dp))
     Txt("Made for supporters", T.tileTitle.copy(fontSize = 22.sp), c.ink)
     Spacer(Modifier.height(6.dp))
-    Txt("Paper themes are a thank-you for supporters.", T.sheetLead, c.ink2)
+    Txt("Paper themes thank our supporters.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(22.dp))
     Btn("Support Waylink", { nav.open("support:0") }, Modifier.fillMaxWidth(), icon = "love")
     Spacer(Modifier.height(8.dp))
@@ -724,7 +724,7 @@ private fun ThanksBody(t: app.waylink.data.Support.Tier, vm: AppViewModel, nav: 
     Spacer(Modifier.height(20.dp))
     Txt("You’re a ${t.name} now", T.tileTitle.copy(fontSize = 22.sp), c.ink)
     Spacer(Modifier.height(6.dp))
-    Txt("Thank you for backing Waylink.", T.sheetLead, c.ink2)
+    Txt("Thank you for backing Waylink.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     Txt("Unlocked", T.eyebrow, c.ink3)
     Spacer(Modifier.height(6.dp))

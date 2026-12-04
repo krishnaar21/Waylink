@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,7 +57,7 @@ fun AutoReplyBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val st = s.settings
     var own by rememberSaveable { mutableStateOf(if (st.autoReplyText in AUTO_REPLIES) "" else st.autoReplyText) }
     Spacer(Modifier.height(8.dp))
-    Txt("Replies once to chats while you ride, from WhatsApp or Messages. Groups are skipped.", T.sheetLead, c.ink2)
+    Txt("Replies once to chats while you ride, from WhatsApp or Messages. Skips groups.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Auto-reply", if (st.autoReply) "On" else "Off", "chat", chevron = false, compact = true, trailing = {
@@ -97,7 +98,7 @@ fun CrashBody(s: AppState, vm: AppViewModel, nav: SheetNav, host: app.waylink.ui
     val st = s.settings
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* Works either way: without it, the dialer opens instead. */ }
     Spacer(Modifier.height(8.dp))
-    Txt("After a fall, an alarm counts down 30 seconds. Tap I’m OK, or we call your emergency contact.", T.sheetLead, c.ink2)
+    Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or we call your emergency contact.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Crash detection", if (st.crashDetect) "On while you ride" else "Off", "siren", chevron = false, compact = true, trailing = {

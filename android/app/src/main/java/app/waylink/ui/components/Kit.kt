@@ -316,7 +316,7 @@ fun FormField(label: String, modifier: Modifier = Modifier, content: @Composable
 
 /** .hint: small grey help under a field. */
 @Composable
-fun Hint(text: String) = Txt(text, T.row.copy(fontSize = 13.5.sp, lineHeight = 21.sp), W.c.ink3, Modifier.padding(top = 10.dp))
+fun Hint(text: String) = Txt(text, T.row.copy(fontSize = 13.5.sp, lineHeight = 21.sp), W.c.ink3, Modifier.padding(top = 10.dp, start = 16.dp, end = 16.dp))
 
 /** A date input: looks like the other inputs and opens the system date picker. */
 @Composable

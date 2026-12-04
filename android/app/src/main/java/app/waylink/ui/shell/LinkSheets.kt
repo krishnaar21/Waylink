@@ -80,7 +80,7 @@ private fun ColumnScope.BikeSheet(s: AppState, live: Live, vm: AppViewModel, nav
         else -> "Switch on the ignition, then pick your bike."
     }
     Spacer(Modifier.height(12.dp))
-    Txt(lead, T.sheetLead, c.ink2)
+    Txt(lead, T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(24.dp))
     when (st) {
         LinkState.CONNECTED -> Btn("Disconnect", { vm.disconnect(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
@@ -135,7 +135,7 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
     Spacer(Modifier.height(12.dp))
     when {
         !granted -> {
-            Txt(if (denied) "“Nearby devices” is used only to find your bike." else "Allow “Nearby devices” so Waylink can find your bike.", T.sheetLead, c.ink2)
+            Txt(if (denied) "“Nearby devices” is used only to find your bike." else "Allow “Nearby devices” so Waylink can find your bike.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(20.dp))
             Btn(if (denied) "Open app settings" else "Allow", {
                 if (denied) runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
@@ -144,14 +144,14 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
             return
         }
         !on -> {
-            Txt("Bluetooth is off. Switch it on to find your bike.", T.sheetLead, c.ink2)
+            Txt("Bluetooth is off. Switch it on.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(20.dp))
             Btn("Turn on Bluetooth", { runCatching { enable.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) } }, Modifier.fillMaxWidth(), icon = "bt")
             return
         }
     }
     val scanning = live.link == LinkState.SCANNING
-    Txt(if (all) "All nearby devices. Your bike may show as a short code." else "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2)
+    Txt(if (all) "All nearby devices. Your bike may show as a short code." else "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         live.found.forEachIndexed { i, b ->
