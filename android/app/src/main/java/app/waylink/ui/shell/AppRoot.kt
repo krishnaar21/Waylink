@@ -521,7 +521,7 @@ internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, h
             // Progressive: clear at the top edge, fully blurred from the icons down, like iOS.
             if (haze != null) Modifier.hazeEffect(haze, dev.chrisbanes.haze.HazeStyle(
                 backgroundColor = c.bg, tints = listOf(dev.chrisbanes.haze.HazeTint(c.bg.copy(alpha = 0.5f))), blurRadius = 24.dp, noiseFactor = 0f,
-            )) { progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f, endY = fadePx) }
+            )) { progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f, endY = fadePx, preferPerformance = true) }
             else Modifier,
         ),
     ) {

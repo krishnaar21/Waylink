@@ -75,14 +75,14 @@ class ScreenshotTest {
             }
         }
 
-    @Test fun navTintToday() = navShot("today", "auto", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Test fun navBlurToday() = navShot("today", "auto", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Test fun navTintTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Test fun navBlurTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Test fun navTintRides() = navShot("rides", "auto", Tab.RIDES, false) { RidesScreen(sample, live, noop(), 80.dp) }
-    @Test fun navBlurRides() = navShot("rides", "auto", Tab.RIDES, true) { RidesScreen(sample, live, noop(), 80.dp) }
-    @Test fun navTintSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
-    @Test fun navBlurSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, true) { SettingsScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintToday() = navShot("today", "auto", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurToday() = navShot("today", "auto", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintRides() = navShot("rides", "auto", Tab.RIDES, false) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurRides() = navShot("rides", "auto", Tab.RIDES, true) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
+    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, true) { SettingsScreen(sample, live, noop(), 80.dp) }
 
     @Test fun today() = shot("today", tab = Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun todayDark() = shot("today-dark", "sketchdark", Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
