@@ -73,11 +73,11 @@ private fun ColumnScope.BikeSheet(s: AppState, live: Live, vm: AppViewModel, nav
     val known = s.vehicle.bike.id != null
     val st = live.link
     val lead = when {
-        st == LinkState.CONNECTED -> "${if (live.simulated) "Simulated cluster" else live.linkName ?: s.vehicle.bike.name ?: "Bike cluster"}. ${app.waylink.core.Fmt(s.country.locale).num(live.frameCount.toDouble())} frames sent. Status every 5 s, turns every 0.8 s."
+        st == LinkState.CONNECTED -> "${if (live.simulated) "Simulated cluster" else live.linkName ?: s.vehicle.bike.name ?: "Bike cluster"}. ${app.waylink.core.Fmt(s.country.locale).num(live.frameCount.toDouble())} frames sent."
         st == LinkState.CONNECTING -> "Linking with ${live.linkName ?: s.vehicle.bike.name ?: "your bike"}. Keep the ignition on."
-        st == LinkState.RECONNECTING -> "The bike went quiet. Waylink keeps trying, so switch on the ignition and it links by itself."
-        !vm.btSupported() -> "This phone has no Bluetooth LE. Try the simulated bike to see how it works."
-        else -> "Switch on the ignition first, so the display is awake. Then pick your bike from the list."
+        st == LinkState.RECONNECTING -> "Bike went quiet. Switch on the ignition to reconnect."
+        !vm.btSupported() -> "No Bluetooth LE here. Try the simulated bike."
+        else -> "Switch on the ignition, then pick your bike."
     }
     Spacer(Modifier.height(12.dp))
     Txt(lead, T.sheetLead, c.ink2)
@@ -135,7 +135,7 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
     Spacer(Modifier.height(12.dp))
     when {
         !granted -> {
-            Txt(if (denied) "Waylink needs “Nearby devices” to find your bike. Nothing else is looked at, and your location is never used for this." else "Allow “Nearby devices” so Waylink can find your bike.", T.sheetLead, c.ink2)
+            Txt(if (denied) "“Nearby devices” is used only to find your bike." else "Allow “Nearby devices” so Waylink can find your bike.", T.sheetLead, c.ink2)
             Spacer(Modifier.height(20.dp))
             Btn(if (denied) "Open app settings" else "Allow", {
                 if (denied) runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName))) }
@@ -151,7 +151,7 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
         }
     }
     val scanning = live.link == LinkState.SCANNING
-    Txt(if (all) "Every Bluetooth device nearby. Your bike's cluster may show under a short code." else "Switch on the ignition, so the display is awake. Bikes appear here as they answer.", T.sheetLead, c.ink2)
+    Txt(if (all) "All nearby devices. Your bike may show as a short code." else "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         live.found.forEachIndexed { i, b ->

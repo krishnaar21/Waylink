@@ -97,11 +97,11 @@ object Perms {
 
     fun list(ctx: Context, s: AppState): List<Perm> = buildList {
         val loc = granted(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) || granted(ctx, android.Manifest.permission.ACCESS_COARSE_LOCATION)
-        add(Perm("location", "Location", "Records your rides, saves where you parked and shows the weather where you are", "pin", loc, true))
-        if (Platform.caps.bluetooth) add(Perm("nearby", "Nearby devices", "Finds your bike over Bluetooth so turns and calls reach its display", "bt", BikeLink.hasPermissions(ctx), true))
+        add(Perm("location", "Location", "Rides, parking and local weather", "pin", loc, true))
+        if (Platform.caps.bluetooth) add(Perm("nearby", "Nearby devices", "Finds your bike over Bluetooth", "bt", BikeLink.hasPermissions(ctx), true))
         if (Platform.caps.readNavApps) {
             val src = NavSource.of(s.settings.navSource)
-            add(Perm("navaccess", "Notification access", if (src.readsNotifications) "Turn cards from ${src.name}, and caller names for your bike" else "Caller and WhatsApp names for your bike", "nav", NavFeed.allowed(ctx), src.readsNotifications || s.settings.alerts.let { it.calls || it.waCalls || it.waMsgs }))
+            add(Perm("navaccess", "Notification access", if (src.readsNotifications) "Turns from ${src.name} and caller names" else "Caller and WhatsApp names for your bike", "nav", NavFeed.allowed(ctx), src.readsNotifications || s.settings.alerts.let { it.calls || it.waCalls || it.waMsgs }))
         }
         if (android.os.Build.VERSION.SDK_INT >= 33) add(Perm("notify", "Notifications", "Reminds you when service, papers or fuel are due", "bell", app.waylink.data.Reminders.allowed(ctx), s.settings.reminders))
         val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -182,7 +182,7 @@ private fun SourceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val cur = NavSource.of(s.settings.navSource)
     val allowed = remember(tick) { NavFeed.allowed(ctx) }
     Spacer(Modifier.height(8.dp))
-    Txt("While your maps app guides, Waylink reads its turn card and sends the arrow and distance to the bike. Only that card is read, and nothing is kept.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("Waylink reads your maps app’s turn card and sends it to the bike. Nothing is kept.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
     Spacer(Modifier.height(18.dp))
     ListCard(flat = true) {
         NavSource.available().forEachIndexed { i, src ->
@@ -216,7 +216,7 @@ private fun WaPickBody(s: AppState, vm: AppViewModel, nav: SheetNav, thenOpen: B
     val ctx = LocalContext.current
     val cur = s.settings.waApp
     Spacer(Modifier.height(8.dp))
-    Txt("You have WhatsApp and WhatsApp Business. Which one should Waylink open?", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("Which WhatsApp should Waylink open? You can change it later.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
     Spacer(Modifier.height(18.dp))
     ListCard(flat = true) {
         listOf(
@@ -253,7 +253,7 @@ private fun NavLogBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val log by NavFeed.log.collectAsState()
     val count by NavFeed.received.collectAsState()
     Spacer(Modifier.height(8.dp))
-    Txt("While ${src.name} navigates, a new card should arrive every few seconds. Nothing here is saved.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("While ${src.name} navigates, cards arrive every few seconds. Nothing is saved.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
     Spacer(Modifier.height(16.dp))
     when {
         !allowed -> {
@@ -261,8 +261,8 @@ private fun NavLogBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
             Spacer(Modifier.height(14.dp))
             Btn("Allow notification access", { nav.open("navaccess") }, Modifier.fillMaxWidth(), icon = "bell")
         }
-        !connected -> StatusLine(false, "Access is on, but Android hasn’t started the reader yet. Turn access off and on again if this stays.")
-        count == 0 -> StatusLine(false, "Ready. Nothing from ${src.name} yet: start navigation there.")
+        !connected -> StatusLine(false, "Access is on, but the reader hasn’t started. Turn access off and on.")
+        count == 0 -> StatusLine(false, "Ready. Start navigating in ${src.name}.")
         else -> StatusLine(true, "$count ${if (count == 1) "card" else "cards"} received this session.")
     }
     if (log.isNotEmpty()) {
@@ -334,7 +334,7 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
                 lat = spot.first; lng = spot.second
                 if (app.waylink.core.GeoLink.isLink(q)) address = "%.5f, %.5f".format(java.util.Locale.ROOT, spot.first, spot.second)
                 spotFor = address.trim(); empty = null
-            } else empty = if (app.waylink.core.GeoLink.isLink(q)) "Saved as a link. Navigate opens it in Google Maps, where you tap Start." else null
+            } else empty = if (app.waylink.core.GeoLink.isLink(q)) "Saved as a link. Navigate opens it in Google Maps." else null
             searching = false
             return@LaunchedEffect
         }
@@ -409,7 +409,7 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
             }
         }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "pin")
     }
-    Hint(if (pinned) "Navigation goes straight to this spot." else "Pick a suggestion, paste a Google Maps link or coordinates (12.97, 77.59), or use where you are now, so navigation goes straight there. A typed address is searched in your maps app.")
+    Hint(if (pinned) "Navigation goes straight to this spot." else "Pick a suggestion, paste a Maps link or coordinates, or use your location.")
     Spacer(Modifier.height(24.dp))
     Btn("Save", {
         val err = vm.savePlace(p?.id, name, kind, address, lat, lng, label)
@@ -426,7 +426,7 @@ private fun SpeedBody(s: AppState, vm: AppViewModel) {
     val c = W.c
     val limit = s.settings.speedAlert
     Spacer(Modifier.height(8.dp))
-    Txt("A firm double buzz and a horn note when you pass it. Then quiet until you’re back under.", T.sheetLead, c.ink2)
+    Txt("Buzzes when you pass it.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 14.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Step(false, "Lower", enabled = limit > 0) { vm.setSpeedAlert(if (limit <= 30) 0 else limit - 5) }
@@ -440,7 +440,7 @@ private fun SpeedBody(s: AppState, vm: AppViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SpeedAlert.PRESETS.forEach { k -> Chip(if (k == 0) "Off" else "$k", { vm.setSpeedAlert(k) }, Modifier.weight(1f), on = limit == k) }
     }
-    Hint("Works while GPS runs: when a ride is recording. Speed from GPS can read a little off.")
+    Hint("Works while a ride is recording.")
 }
 
 @Composable
@@ -470,7 +470,7 @@ private fun PermsBody(s: AppState, nav: SheetNav) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tintSage).padding(14.dp), verticalAlignment = Alignment.Top) {
         Ic("shield", size = 20.dp, tint = c.sageInk)
         Spacer(Modifier.width(12.dp))
-        Txt("Everything stays on this phone. No account, and we never sell or share your data. Each switch only unlocks what it says, and you can turn any of them off.",
+        Txt("Your data stays on this phone. Turn any of these off anytime.",
             T.row.copy(lineHeight = 20.sp), c.ink2)
     }
     Spacer(Modifier.height(16.dp))
@@ -498,7 +498,7 @@ private fun PermsBody(s: AppState, nav: SheetNav) {
             ListRow(p.title, p.why, icon = p.icon, chevron = false, compact = true, trailing = { app.waylink.ui.components.Switch(p.ok, p.title, toggle) })
         }
     }
-    Hint("Turning one off opens Android settings, since only Android can take a permission back. Changes show here when you come back.")
+    Hint("To turn one off, use Android settings.")
 }
 
 /**
@@ -515,19 +515,19 @@ private fun NavAccessBody(s: AppState) {
     val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
     val restricted = remember { Perms.restricted(ctx) }
     Spacer(Modifier.height(8.dp))
-    Txt("Waylink reads only ${src.name}’s turn card (the arrow, the distance and the street) and the name on a call or WhatsApp card, and sends them to your bike. Message text is never read, and nothing is stored or sent anywhere else.",
+    Txt("Waylink reads only ${src.name}’s turns and caller names for your bike. Messages are never read or stored.",
         T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
     Spacer(Modifier.height(10.dp))
-    Txt("Android warns about every app that reads notifications. That warning is generic and isn’t about Waylink.", T.row.copy(lineHeight = 20.sp), c.ink3)
+    Txt("Android shows this warning for every app that reads notifications.", T.row.copy(lineHeight = 20.sp), c.ink3)
     Spacer(Modifier.height(18.dp))
     if (allowed) StatusLine(true, "Notification access is on.")
     else {
         val steps = buildList {
             if (restricted) {
-                add("Open App info below, tap ⋮ at the top right, then Allow restricted settings. (Android asks this once for apps installed from a file.)")
+                add("Open App info below, tap ⋮, then Allow restricted settings.")
                 add("Come back and tap Turn on access.")
             }
-            add("Find Waylink in the list and switch on Allow notification access.")
+            add("Find Waylink and switch on access.")
             add("Come back here. It shows as on.")
         }
         steps.forEachIndexed { i, t ->
@@ -689,7 +689,7 @@ private fun NearbyBody(kind: app.waylink.data.Nearby.Kind, s: AppState, live: Li
             Spacer(Modifier.height(14.dp))
             Btn("Try again", { load() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "refresh")
         }
-        list != null && list.isEmpty() -> Txt("No ${kind.one}s found within 15 km on OpenStreetMap. Your maps app may know more.", T.sheetLead, c.ink2)
+        list != null && list.isEmpty() -> Txt("No ${kind.one}s within 15 km. Try your maps app.", T.sheetLead, c.ink2)
         list != null -> {
             ListCard(flat = true) {
                 list.forEachIndexed { i, p ->
@@ -711,7 +711,7 @@ private fun NearbyBody(kind: app.waylink.data.Nearby.Kind, s: AppState, live: Li
     Spacer(Modifier.height(16.dp))
     // When the list can't help, the maps app's own search is the main way on.
     Btn("Search in ${src.name}", { if (!NavApps.search(ctx, src, kind.search)) vm.toast("No app can open maps.") }, Modifier.fillMaxWidth(), kind = if (failed) BtnKind.INK else BtnKind.LINE, icon = navIcon(src))
-    Hint("From OpenStreetMap, so a few may be missing. Tap one to navigate there${if (kind == app.waylink.data.Nearby.Kind.HOSPITAL) ". In an emergency, call 112 first" else ""}.")
+    Hint("Tap one to go there${if (kind == app.waylink.data.Nearby.Kind.HOSPITAL) ". Emergency? Call 112 first" else ""}.")
 }
 
 /** What stops turns or calls reaching the bike, worst first; null when nothing does. Key is the sheet that fixes it. */

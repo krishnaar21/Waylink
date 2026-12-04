@@ -476,7 +476,7 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
             val n = if (wa) s.alerts.wa.size else s.alerts.missed.size
             SheetSpec(if (wa) "Clear WhatsApp alerts?" else "Clear missed calls?", "Alerts") {
                 Spacer(Modifier.height(12.dp))
-                Txt("${app.waylink.core.plural(n, if (wa) "chat" else "call", if (wa) "chats" else "calls")} will be removed here and the count on your bike goes to zero. Your phone keeps its own history.", T.sheetLead, W.c.ink2)
+                Txt("${app.waylink.core.plural(n, if (wa) "chat" else "call", if (wa) "chats" else "calls")} will be cleared from Waylink and your bike.", T.sheetLead, W.c.ink2)
                 Spacer(Modifier.height(24.dp))
                 Btn("Clear", { if (wa) vm.clearWa() else vm.clearMissed(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
                 Spacer(Modifier.height(8.dp))

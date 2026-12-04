@@ -18,7 +18,7 @@ fun dueReminders(s: AppState, now: Long = System.currentTimeMillis()): List<Remi
     val fs = fuelStats(v)
     if (fs.onReserve && fs.range != null) {
         val last = v.fuel.maxOfOrNull { it.ts } ?: 0
-        out += Reminder("fuel:${v.id}:$last", "fuel", "Fuel on reserve", "About ${f.num(fs.range)} km left. Petrol pumps nearby are one tap away in Waylink.")
+        out += Reminder("fuel:${v.id}:$last", "fuel", "Fuel on reserve", "About ${f.num(fs.range)} km left. Find a pump nearby.")
     }
 
     for (r in sortedService(v, now)) {

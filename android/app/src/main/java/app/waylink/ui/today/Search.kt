@@ -175,7 +175,7 @@ fun SearchPage(s: AppState, onClose: () -> Unit, go: (String) -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.card).padding(16.dp)) {
                         Txt("No results for “${q.trim()}”", T.rowTitle, c.ink)
-                        Txt("Search looks through Waylink’s screens, settings and what you’ve saved. Try a simpler word:", T.rowSub, c.ink3, Modifier.padding(top = 4.dp))
+                        Txt("Try a simpler word:", T.rowSub, c.ink3, Modifier.padding(top = 4.dp))
                         Row(Modifier.padding(top = 12.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Finder.TRY.forEach { w -> Chip(w, { q = w }) }
                         }

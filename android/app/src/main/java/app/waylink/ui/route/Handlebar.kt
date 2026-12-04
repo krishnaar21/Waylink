@@ -150,15 +150,15 @@ fun HandlebarBody(model: app.waylink.core.BikeModel = app.waylink.core.Catalog.M
     Row {
         Ic("check", size = 16.dp, tint = c.sageInk)
         Spacer(Modifier.width(10.dp))
-        Txt(if (cx != null) "Built in on the ${model.name} from ${cx.since}: the ${cx.button} on the left switch. Nothing to buy or fit."
-            else "Bajaj doesn’t list a Bluetooth display for the ${model.name}, so it may not have this button. On Bluetooth Pulsars it’s the Mode (M) button on the left switch.",
+        Txt(if (cx != null) "The ${cx.button} on the left switch. Built in from ${cx.since}."
+            else "This model may not have it. On Pulsars it’s the M button.",
             T.row.copy(lineHeight = 20.sp), c.ink2)
     }
     Spacer(Modifier.height(10.dp))
     Row {
         Ic("info", size = 16.dp, tint = c.ink3)
         Spacer(Modifier.width(10.dp))
-        Txt("With no call, M just flips the display between ODO and trips, and the phone never hears it. It talks to Waylink only while a call rings or is on.",
+        Txt("Waylink hears M only during a call. Otherwise it flips ODO and trips.",
             T.row.copy(lineHeight = 20.sp), c.ink3)
     }
     Spacer(Modifier.height(18.dp))

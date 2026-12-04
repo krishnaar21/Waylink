@@ -133,7 +133,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
         Column(Modifier.graphicsLayer { alpha = slide.value; translationX = (1f - slide.value) * 24.dp.toPx() * from }) {
         if (tab == "needs") {
             if (needs.isEmpty()) Txt(
-                "All clear. Service, papers and fuel show up here when they need you.", T.row.copy(fontSize = 14.5.sp, textAlign = TextAlign.Center), c.ink3,
+                "All clear. Nothing needs you.", T.row.copy(fontSize = 14.5.sp, textAlign = TextAlign.Center), c.ink3,
                 Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 22.dp, vertical = 30.dp),
             ) else ListCard {
                 needs.forEachIndexed { i, x ->
@@ -157,7 +157,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
 
             if (!s.vehicle.display) {
                 SectionGap()
-                Txt("${app.waylink.core.vehicleTitle(s)} has no Bluetooth display, so calls, chats and the handlebar button stay on the phone. Turn it on in Garage if your bike has one.",
+                Txt("${app.waylink.core.vehicleTitle(s)} has no Bluetooth display. Turn it on in Garage if it has one.",
                     T.row.copy(fontSize = 14.5.sp, lineHeight = 22.sp), c.ink3, Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp))
             } else {
             SectionGap()

@@ -117,7 +117,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
         "rec-start" -> SheetSpec("Start recording?", null) {
             val c = W.c
             Spacer(Modifier.height(8.dp))
-            Txt("Waylink logs distance, time and route with the phone’s GPS until you end the ride. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
+            Txt("Logs your route with GPS. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
             Spacer(Modifier.height(22.dp))
             Btn("Start recording", { nav.close(); host.startRec() }, Modifier.fillMaxWidth(), icon = "play")
             Spacer(Modifier.height(8.dp))
@@ -127,7 +127,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
             val c = W.c
             val title = vehicleTitle(s)
             Spacer(Modifier.height(8.dp))
-            Txt("Copies for when there’s no signal. Kept only on this phone, and never in backups.", T.sheetLead, c.ink2)
+            Txt("Offline copies. Only on this phone.", T.sheetLead, c.ink2)
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title).forEachIndexed { i, (slot, who) ->

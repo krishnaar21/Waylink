@@ -114,7 +114,7 @@ private fun Battery(bars: Int, on: Color, off: Color) {
 fun ClusterSheetBody(kind: String, streetNames: Boolean? = null, onStreetNames: () -> Unit = {}) {
     val c = W.c
     Spacer(Modifier.height(8.dp))
-    Txt("A sample of what your bike’s display shows. The exact look differs by model.", T.sheetLead, c.ink2)
+    Txt("A sample. Your display may look different.", T.sheetLead, c.ink2)
     val parts = if (kind == "all") listOf("turn", "call", "missed") else listOf(kind)
     parts.forEach { k ->
         Spacer(Modifier.height(16.dp))
@@ -130,13 +130,13 @@ fun ClusterSheetBody(kind: String, streetNames: Boolean? = null, onStreetNames: 
         }
         Txt(
             when (k) {
-                "call" -> "The caller’s name from your contacts. A handlebar tap answers, a long press declines."
+                "call" -> "Who’s calling. Tap answers, hold declines."
                 "missed" -> "A count only. Names and messages stay on the phone."
-                else -> "The arrow, the distance to it, what’s left and when you’ll arrive. The street shows if Street names is on."
+                else -> "Next turn, distance and arrival time."
             },
             T.row.copy(fontSize = 13.5.sp, lineHeight = 21.sp), c.ink3, Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
         )
     }
     Spacer(Modifier.height(16.dp))
-    Txt("Along the top: time, your phone’s signal and battery, and the Bluetooth link.", T.row.copy(fontSize = 13.5.sp, lineHeight = 21.sp), c.ink3, Modifier.padding(horizontal = 4.dp))
+    Txt("Time, signal, battery and link.", T.row.copy(fontSize = 13.5.sp, lineHeight = 21.sp), c.ink3, Modifier.padding(horizontal = 4.dp))
 }

@@ -116,7 +116,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
         "veh-del" -> {
             val v = s.vehicles.firstOrNull { it.id == arg } ?: return null
             SheetSpec("Remove ${vehicleTitle(s, v)}?", "Garage") {
-                Confirm("Its fuel log, rides and service history go with it. Export a backup first if you might need them.", "Remove", "Keep it", { vm.deleteVehicle(v.id); nav.close() }, nav::back)
+                Confirm("Its rides, fuel and service go too. Back up first.", "Remove", "Keep it", { vm.deleteVehicle(v.id); nav.close() }, nav::back)
             }
         }
         "specs" -> {
@@ -167,7 +167,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             Spacer(Modifier.height(8.dp))
             val ch = remember(s.vehicle.trips) { app.waylink.core.rideCharts(s.vehicle.trips) }
             val f = remember(s.country.locale) { app.waylink.core.Fmt(s.country.locale) }
-            Txt("How the Rides tab draws your riding. You can also swipe the chart there." + if (ch.demo) " Shown with example rides until you have your own." else "", T.sheetLead, c.ink2)
+            Txt("How the Rides chart looks. You can swipe it there too." + if (ch.demo) " Shown with example rides until you have your own." else "", T.sheetLead, c.ink2)
             Spacer(Modifier.height(16.dp))
             // .rcopts: each chart drawn in full as its own choice, the picked one ringed in ink
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -179,26 +179,26 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
         "backup" -> SheetSpec("Backup & restore", "Data") { BackupBody(vm, nav) }
         "computers" -> SheetSpec("Linked computers", "Waylink for desktop") { ComputersBody(s, vm, nav) }
         "unlink-computer" -> SheetSpec("Unlink this computer?", "Linked computers") {
-            Confirm("It stops showing your garage and forgets this phone the next time it checks. You can link it again with a new code.", "Unlink", "Keep it", { vm.unlinkComputer(arg); nav.close() }, nav::close)
+            Confirm("It stops showing your garage. Relink anytime.", "Unlink", "Keep it", { vm.unlinkComputer(arg); nav.close() }, nav::close)
         }
         "copy" -> SheetSpec("Your backup", "Backup") {
             val c = W.c
             val board = LocalClipboardManager.current
             val text = remember { vm.backupText() }
             Spacer(Modifier.height(8.dp))
-            Txt("Copy it somewhere safe, or paste it into Waylink on your new phone.", T.sheetLead, c.ink2)
+            Txt("Keep it safe, or paste it on your new phone.", T.sheetLead, c.ink2)
             Spacer(Modifier.height(16.dp))
             Txt(text.take(1200) + if (text.length > 1200) "…" else "", T.plate.copy(fontSize = 11.sp, lineHeight = 16.sp), c.ink2,
                 Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)).background(c.raised).padding(14.dp))
             Spacer(Modifier.height(12.dp))
             Btn("Copy", { board.setText(AnnotatedString(text)); vm.toast("Backup copied.") }, Modifier.fillMaxWidth(), icon = "copy")
-            Hint("It holds your profile and every bike’s history. Keep it private.")
+            Hint("It holds all your data. Keep it private.")
         }
         "paste" -> SheetSpec("Restore from text", "Backup") {
             val c = W.c
             var text by remember { mutableStateOf("") }
             Spacer(Modifier.height(8.dp))
-            Txt("Paste a backup you copied from Waylink. It replaces everything on this phone.", T.sheetLead, c.ink2)
+            Txt("Paste a backup. It replaces this phone’s data.", T.sheetLead, c.ink2)
             FormField("Backup") { Input(text, { text = it }, placeholder = "{\"format\":\"waylink-vault\", …}", label = "Backup text", multiline = true, maxLength = 5_000_000, caps = KeyboardCapitalization.None) }
             Spacer(Modifier.height(16.dp))
             Btn("Restore", { if (text.isBlank()) vm.toast("Paste a backup first.") else if (vm.restore(text)) nav.close() }, Modifier.fillMaxWidth())
@@ -207,7 +207,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val c = W.c
             val st = s.settings
             Spacer(Modifier.height(8.dp))
-            Txt("What Waylink does by itself when you ride. Each one can be turned off.", T.sheetLead, c.ink2)
+            Txt("What Waylink does on its own. Turn any off.", T.sheetLead, c.ink2)
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 ListRow("Open ride mode by itself", "Above 15 km/h", icon = "speed", trailing = { Switch(st.autoRide, "Open ride mode by itself", { vm.toggleSetting("autoRide") }) })
@@ -241,7 +241,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
             val c = W.c
             Spacer(Modifier.height(8.dp))
-            Txt("Both can’t be undone. Export a backup first if you might want anything back.", T.sheetLead, c.ink2)
+            Txt("This can’t be undone. Back up first.", T.sheetLead, c.ink2)
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 ListRow(if (s.sample) "Erase sample data" else "Erase my data", "Bikes, rides, fuel, service, alerts and profile. Settings stay.", icon = "trash", danger = true, onClick = { nav.open("erase") })
@@ -252,10 +252,10 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             Btn("Backup first", { nav.open("backup") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "down", small = true)
         }
         "erase" -> SheetSpec(if (s.sample) "Erase sample data?" else "Erase everything?", "Backup") {
-            Confirm("Bikes, rides, fuel, service and alerts on this phone will go. Export a backup first if you want to keep them.", "Erase", "Keep my data", { nav.close(); vm.eraseAll() }, nav::close)
+            Confirm("Bikes, rides, fuel and service will be deleted. Back up first.", "Erase", "Keep my data", { nav.close(); vm.eraseAll() }, nav::close)
         }
         "reset" -> SheetSpec("Reset Waylink?", "Backup") {
-            Confirm("Everything on this phone goes: bikes, rides, fuel, service, your profile, theme and every setting. The app starts again like a fresh install. Export a backup first if you might want any of it.", "Reset everything", "Cancel", { nav.close(); vm.resetAll() }, nav::close)
+            Confirm("Deletes everything and starts fresh. Back up first.", "Reset everything", "Cancel", { nav.close(); vm.resetAll() }, nav::close)
         }
         "faq" -> SheetSpec("Questions and answers", "Help") { Faq() }
         "report" -> SheetSpec("Report a problem", "Help") { ReportBody(s, live, vm) }
@@ -436,7 +436,7 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     }
     Txt(when {
         !display -> "Calls, chats and turns stay on the phone."
-        cx == null -> "Bajaj doesn’t list a Bluetooth display for this model. Keep this on only if yours has one."
+        cx == null -> "Keep on only if your bike has a Bluetooth display."
         else -> listOfNotNull("Turns".takeIf { cx.turns }, "calls".takeIf { cx.calls }, "SMS alerts".takeIf { cx.sms }, "music".takeIf { cx.music })
             .joinToString(", ").replaceFirstChar { it.uppercase() } + " on the display. Source: ${cx.source}."
     }, T.rowSub.copy(fontSize = 12.sp, lineHeight = 16.sp), c.ink3, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
@@ -473,7 +473,7 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
         } catch (e: Exception) { vm.toast("Couldn’t open the file.") }
     }
     Spacer(Modifier.height(8.dp))
-    Txt("Everything stays on this phone. Keep a copy, or move it to a new phone.", T.sheetLead, c.ink2)
+    Txt("Keep a copy, or move to a new phone.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Export backup", "Save one .json file", icon = "down", onClick = { save.launch("waylink-backup-${java.time.LocalDate.now()}.json") })
@@ -484,7 +484,7 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
         Hairline(66.dp)
         ListRow("Restore from text", "Paste a copied backup", icon = "doc", onClick = { nav.open("paste") })
     }
-    Hint("Backups from the Waylink web app work here too. Restoring replaces what’s on this phone.")
+    Hint("Restoring replaces what’s on this phone.")
 }
 
 /** Waylink for desktop: scan the code on the computer, see what's linked, unlink. */
@@ -496,7 +496,7 @@ private fun ComputersBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val linking by vm.linking.collectAsState()
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
     Spacer(Modifier.height(8.dp))
-    Txt("Open $DESKTOP_URL on your computer and scan the code it shows. Your garage, rides, fuel and service show there, and what you change there comes back to this phone.", T.sheetLead, c.ink2)
+    Txt("Open $DESKTOP_URL on your computer and scan its code.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     if (list.isNotEmpty()) {
         ListCard(flat = true) {
@@ -513,7 +513,7 @@ private fun ComputersBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     Btn(if (linking) "Linking…" else "Link a computer", {
         if (!linking) app.waylink.data.QrScan.scan(ctx, onCode = vm::linkComputer, onError = vm::toast)
     }, Modifier.fillMaxWidth(), icon = "camera")
-    Hint("Locked end to end: the relay in between passes sealed data and can’t read it. Medical ID, emergency contacts, documents, call alerts, places and parking stay on this phone.")
+    Hint("End-to-end encrypted. Medical and contact details stay on this phone.")
 }
 
 /** Reads at most [max] bytes (InputStream.readNBytes needs API 33). */
@@ -529,12 +529,12 @@ private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
 }
 
 private val FAQ = listOf(
-    "Which bikes work?" to "Pulsar and Dominar models with the Bluetooth digital cluster. Settings, About Waylink, Bike models lists every model Waylink knows. If your cluster can show calls from your phone, it should work.",
-    "How do turn arrows reach the bike?" to "Plan your ride in Google Maps on the same phone, then keep Waylink open in Route. Each turn is sent to the cluster with the distance, and the arrow blinks in the last 100 m.",
-    "How is mileage worked out?" to "From full tank to full tank: fill to the brim, ride, fill to the brim again. The litres of the second fill, plus any top-ups between, divided by the distance ridden.",
-    "Where does the petrol price come from?" to "State rates that come with the app, from published city prices. Tap the price in Fuel to use your state’s rate or type your pump’s price.",
-    "Why does weather say offline?" to "Weather needs the internet and your city. Add your city in Profile, then pull to refresh on Today.",
-    "Is my data shared?" to "Your rides, bike and profile stay on this phone. Weather sends only your city to Open-Meteo. Ads come from Google AdMob, which uses your phone’s advertising ID; Backers and Patrons see no ads. Use Backup in Settings to move to a new phone.",
+    "Which bikes work?" to "Pulsar and Dominar models with a Bluetooth display. See Bike models in About Waylink.",
+    "How do turn arrows reach the bike?" to "Pick a place in Route, or navigate in Google Maps. Each turn and distance goes to the bike.",
+    "How is mileage worked out?" to "Fill to the brim, ride, fill to the brim again. Distance ÷ litres added.",
+    "Where does the petrol price come from?" to "State averages built into the app. Tap the price in Fuel to change it.",
+    "Why does weather say offline?" to "It needs internet and your city. Add your city in Profile, then pull to refresh.",
+    "Is my data shared?" to "No. Your data stays on this phone. Weather sends only your city. Ads use Google AdMob; Backers and Patrons see none.",
 )
 
 @Composable
@@ -575,7 +575,7 @@ private fun ReportBody(s: AppState, live: Live, vm: AppViewModel) {
     fun full() = (body.trim().ifEmpty { "(Describe what happened)" }) + "\n\n---\n" + info
     fun go(i: Intent) = try { ctx.startActivity(i) } catch (e: Exception) { vm.toast("No app can open that.") }
     Spacer(Modifier.height(8.dp))
-    Txt("Say what you tapped, what you expected and what happened. Your app details are added for you. Nothing personal is included.", T.sheetLead, c.ink2)
+    Txt("What happened? App details are added for you.", T.sheetLead, c.ink2)
     FormField("Subject") { Input(subj, { subj = it }, placeholder = "Turn arrows stop after a few minutes", label = "Subject", maxLength = 80) }
     FormField("What happened") { Input(body, { body = it }, placeholder = "Steps, what you expected, what you saw", label = "What happened", multiline = true, maxLength = 4000) }
     Spacer(Modifier.height(12.dp))
@@ -710,7 +710,7 @@ private fun PaperLockedBody(nav: SheetNav) {
     Spacer(Modifier.height(20.dp))
     Txt("Made for supporters", T.tileTitle.copy(fontSize = 22.sp), c.ink)
     Spacer(Modifier.height(6.dp))
-    Txt("Paper and Paper dark are warm, hand-made looks, kept as a token of thanks for riders who support Waylink.", T.sheetLead, c.ink2)
+    Txt("Paper themes are a thank-you for supporters.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(22.dp))
     Btn("Support Waylink", { nav.open("support:0") }, Modifier.fillMaxWidth(), icon = "love")
     Spacer(Modifier.height(8.dp))
@@ -726,7 +726,7 @@ private fun ThanksBody(t: app.waylink.data.Support.Tier, vm: AppViewModel, nav: 
     Spacer(Modifier.height(20.dp))
     Txt("You’re a ${t.name} now", T.tileTitle.copy(fontSize = 22.sp), c.ink)
     Spacer(Modifier.height(6.dp))
-    Txt("Thank you for backing Waylink. It keeps the app free, private and getting better for every rider.", T.sheetLead, c.ink2)
+    Txt("Thank you for backing Waylink.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     Txt("Unlocked", T.eyebrow, c.ink3)
     Spacer(Modifier.height(6.dp))
@@ -806,7 +806,7 @@ private fun ProfAbout(s: AppState, vm: AppViewModel, nav: SheetNav) {
     FormField("Phone") { Input(phone, { x -> phone = x.filter { it.isDigit() || it in "+ -" } }, placeholder = "${s.country.dial} 98450 12345", label = "Phone", keyboard = KeyboardType.Phone, maxLength = 20) }
     FormField("Email") { Input(email, { email = it.trim() }, placeholder = "you@example.in", label = "Email", keyboard = KeyboardType.Email, caps = KeyboardCapitalization.None, maxLength = 60) }
     FormField("City") { Input(city, { city = it }, placeholder = "Bengaluru", label = "City", caps = KeyboardCapitalization.Words, maxLength = 24) }
-    Hint("Your city sets the weather on Today and the petrol rate in Fuel.")
+    Hint("Sets your weather and petrol rate.")
     Spacer(Modifier.height(24.dp))
     Btn("Done", {
         if (email.isNotBlank() && !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email)) vm.toast("That email doesn’t look right.")
@@ -829,7 +829,7 @@ private fun ProfLicence(s: AppState, vm: AppViewModel, nav: SheetNav) {
             Txt("Remove the date", T.link, c.ink3, Modifier.padding(top = 10.dp).pressable(label = "Remove the date") { exp = null })
         }
     }
-    Hint("Waylink reminds you in Alerts two months before it runs out.")
+    Hint("You’re reminded two months before it runs out.")
     Spacer(Modifier.height(24.dp))
     Btn("Done", { vm.saveLicence(no, exp); nav.close() }, Modifier.fillMaxWidth())
 }
@@ -852,7 +852,7 @@ private fun ProfMedical(s: AppState, vm: AppViewModel, nav: SheetNav) {
         { m -> FormField("Emergency contact", m) { Input(iceName, { iceName = it }, placeholder = "Amma", label = "Emergency contact", caps = KeyboardCapitalization.Words, maxLength = 30) } },
         { m -> FormField("Their phone", m) { Input(icePhone, { x -> icePhone = x.filter { it.isDigit() || it in "+ -" } }, placeholder = "98860 55443", label = "Their phone", keyboard = KeyboardType.Phone, maxLength = 20) } },
     )
-    Hint("Shown on the SOS screen, so whoever helps you can see it.")
+    Hint("Shown on the SOS screen for whoever helps.")
     Spacer(Modifier.height(24.dp))
     Btn("Done", { vm.saveMedical(blood, medical, iceName, icePhone); nav.close() }, Modifier.fillMaxWidth())
 }
