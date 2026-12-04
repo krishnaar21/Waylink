@@ -515,16 +515,21 @@ internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, h
     val v = s.vehicle
     val needs = app.waylink.core.needsYou(v) > 0 || app.waylink.core.fuelStats(v).onReserve
     val alerts = s.alerts.missed.size + s.alerts.wa.size > 0 || needs
-    Column(modifier.fillMaxWidth()) {
+    val fadePx = with(androidx.compose.ui.platform.LocalDensity.current) { 34.dp.toPx() }
+    Column(
+        modifier.fillMaxWidth().then(
+            // Progressive: clear at the top edge, fully blurred from the icons down, like iOS.
+            if (haze != null) Modifier.hazeEffect(haze, dev.chrisbanes.haze.HazeStyle(
+                backgroundColor = c.bg, tints = listOf(dev.chrisbanes.haze.HazeTint(c.bg.copy(alpha = 0.5f))), blurRadius = 24.dp, noiseFactor = 0f,
+            )) { progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f, endY = fadePx) }
+            else Modifier,
+        ),
+    ) {
         if (haze == null) Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.9f)))))
+        else Spacer(Modifier.height(22.dp))
         Box(
             Modifier.fillMaxWidth()
-                .then(
-                    if (haze != null) Modifier.hazeEffect(haze, dev.chrisbanes.haze.HazeStyle(
-                        backgroundColor = c.bg, tints = listOf(dev.chrisbanes.haze.HazeTint(c.bg.copy(alpha = 0.55f))), blurRadius = 24.dp, noiseFactor = 0f,
-                    ))
-                    else Modifier.background(c.bg.copy(alpha = 0.96f)),
-                )
+                .then(if (haze != null) Modifier else Modifier.background(c.bg.copy(alpha = 0.96f)))
                 .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.tintSage.copy(alpha = 0.55f), c.bg.copy(alpha = 0f), c.accent.copy(alpha = 0.06f)))),
         ) {
             Row(
