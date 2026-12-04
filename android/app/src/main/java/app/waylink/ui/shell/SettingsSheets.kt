@@ -473,7 +473,7 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
         } catch (e: Exception) { vm.toast("Couldn’t open the file.") }
     }
     Spacer(Modifier.height(8.dp))
-    Txt("Keep a copy, or move to a new phone.", T.sheetLead, c.ink2)
+    Txt("Keep a copy, or move to a new phone. Restoring replaces this phone’s data.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Export backup", "Save one .json file", icon = "down", onClick = { save.launch("waylink-backup-${java.time.LocalDate.now()}.json") })
@@ -484,7 +484,6 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
         Hairline(66.dp)
         ListRow("Restore from text", "Paste a copied backup", icon = "doc", onClick = { nav.open("paste") })
     }
-    Hint("Restoring replaces what’s on this phone.")
 }
 
 /** Waylink for desktop: scan the code on the computer, see what's linked, unlink. */
@@ -496,7 +495,7 @@ private fun ComputersBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val linking by vm.linking.collectAsState()
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
     Spacer(Modifier.height(8.dp))
-    Txt("Open $DESKTOP_URL on your computer and scan its code.", T.sheetLead, c.ink2)
+    Txt("Open $DESKTOP_URL on your computer and scan its code. It’s end-to-end encrypted.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     if (list.isNotEmpty()) {
         ListCard(flat = true) {
@@ -513,7 +512,6 @@ private fun ComputersBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     Btn(if (linking) "Linking…" else "Link a computer", {
         if (!linking) app.waylink.data.QrScan.scan(ctx, onCode = vm::linkComputer, onError = vm::toast)
     }, Modifier.fillMaxWidth(), icon = "camera")
-    Hint("End-to-end encrypted. Medical and contact details stay on this phone.")
 }
 
 /** Reads at most [max] bytes (InputStream.readNBytes needs API 33). */

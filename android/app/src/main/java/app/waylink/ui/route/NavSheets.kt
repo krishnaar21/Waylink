@@ -216,7 +216,7 @@ private fun WaPickBody(s: AppState, vm: AppViewModel, nav: SheetNav, thenOpen: B
     val ctx = LocalContext.current
     val cur = s.settings.waApp
     Spacer(Modifier.height(8.dp))
-    Txt("Which WhatsApp should Waylink open? You can change it later.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("Which WhatsApp should Waylink open? You can change it later in Settings, under Phone.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
     Spacer(Modifier.height(18.dp))
     ListCard(flat = true) {
         listOf(
@@ -235,7 +235,6 @@ private fun WaPickBody(s: AppState, vm: AppViewModel, nav: SheetNav, thenOpen: B
             )
         }
     }
-    Hint("You can change this in Settings, under Phone.")
 }
 
 /**
@@ -426,7 +425,7 @@ private fun SpeedBody(s: AppState, vm: AppViewModel) {
     val c = W.c
     val limit = s.settings.speedAlert
     Spacer(Modifier.height(8.dp))
-    Txt("Buzzes when you pass it.", T.sheetLead, c.ink2)
+    Txt("Buzzes when you pass it, while a ride is recording.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 14.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Step(false, "Lower", enabled = limit > 0) { vm.setSpeedAlert(if (limit <= 30) 0 else limit - 5) }
@@ -440,7 +439,6 @@ private fun SpeedBody(s: AppState, vm: AppViewModel) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SpeedAlert.PRESETS.forEach { k -> Chip(if (k == 0) "Off" else "$k", { vm.setSpeedAlert(k) }, Modifier.weight(1f), on = limit == k) }
     }
-    Hint("Works while a ride is recording.")
 }
 
 @Composable
@@ -470,7 +468,7 @@ private fun PermsBody(s: AppState, nav: SheetNav) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tintSage).padding(14.dp), verticalAlignment = Alignment.Top) {
         Ic("shield", size = 20.dp, tint = c.sageInk)
         Spacer(Modifier.width(12.dp))
-        Txt("Your data stays on this phone. Turn any of these off anytime.",
+        Txt("Your data stays on this phone. Turn any of these off in Android settings.",
             T.row.copy(lineHeight = 20.sp), c.ink2)
     }
     Spacer(Modifier.height(16.dp))
@@ -498,7 +496,6 @@ private fun PermsBody(s: AppState, nav: SheetNav) {
             ListRow(p.title, p.why, icon = p.icon, chevron = false, compact = true, trailing = { app.waylink.ui.components.Switch(p.ok, p.title, toggle) })
         }
     }
-    Hint("To turn one off, use Android settings.")
 }
 
 /**
@@ -515,10 +512,8 @@ private fun NavAccessBody(s: AppState) {
     val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
     val restricted = remember { Perms.restricted(ctx) }
     Spacer(Modifier.height(8.dp))
-    Txt("Waylink reads only ${src.name}’s turns and caller names for your bike. Messages are never read or stored.",
+    Txt("Waylink reads only ${src.name}’s turns and caller names for your bike. Messages are never read or stored. Android shows the same warning for every app like this.",
         T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
-    Spacer(Modifier.height(10.dp))
-    Txt("Android shows this warning for every app that reads notifications.", T.row.copy(lineHeight = 20.sp), c.ink3)
     Spacer(Modifier.height(18.dp))
     if (allowed) StatusLine(true, "Notification access is on.")
     else {

@@ -56,7 +56,7 @@ fun AutoReplyBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val st = s.settings
     var own by rememberSaveable { mutableStateOf(if (st.autoReplyText in AUTO_REPLIES) "" else st.autoReplyText) }
     Spacer(Modifier.height(8.dp))
-    Txt("Replies once to chats while you ride. Groups are skipped.", T.sheetLead, c.ink2)
+    Txt("Replies once to chats while you ride, from WhatsApp or Messages. Groups are skipped.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Auto-reply", if (st.autoReply) "On" else "Off", "chat", chevron = false, compact = true, trailing = {
@@ -87,7 +87,6 @@ fun AutoReplyBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
         Spacer(Modifier.height(10.dp))
         Btn("Use my message", { vm.setAutoReply(text = own) }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
     }
-    Hint("Sent from WhatsApp or Messages. Waylink never reads the message.")
 }
 
 /** Crash detection: what it does, the switch (which asks to place calls), and a safe try-out of the countdown. */
@@ -98,7 +97,7 @@ fun CrashBody(s: AppState, vm: AppViewModel, nav: SheetNav, host: app.waylink.ui
     val st = s.settings
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* Works either way: without it, the dialer opens instead. */ }
     Spacer(Modifier.height(8.dp))
-    Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your emergency contact gets called.", T.sheetLead, c.ink2)
+    Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your emergency contact gets called. Bumps won’t trigger it.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Crash detection", if (st.crashDetect) "On while you ride" else "Off", "siren", chevron = false, compact = true, trailing = {
@@ -111,13 +110,6 @@ fun CrashBody(s: AppState, vm: AppViewModel, nav: SheetNav, host: app.waylink.ui
         val p = s.profile
         ListRow("Who gets called", if (p.icePhone.isNotBlank()) "${p.iceName.ifBlank { "Emergency contact" }} · ${p.icePhone}" else "Add an emergency contact first",
             "heart", onClick = { nav.close(); host.page("profile") }, compact = true)
-    }
-    Spacer(Modifier.height(16.dp))
-    Row {
-        Ic("info", size = 16.dp, tint = c.ink3)
-        Spacer(Modifier.width(10.dp))
-        Txt("Potholes and bumps won’t trigger it. Keep Waylink open while riding.",
-            T.row, c.ink3)
     }
     Spacer(Modifier.height(16.dp))
     Btn("Try the countdown", { nav.close(); vm.crashDetected(test = true) }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "timer")
