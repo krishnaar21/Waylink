@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.AnimatedContent
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
@@ -248,6 +250,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
     val view = LocalView.current
     val awake = live.rec != null || (live.rideMode && s.settings.wakeLock)
     DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }
+    val navHaze = remember { dev.chrisbanes.haze.HazeState() }
     Box(Modifier.fillMaxSize()) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
@@ -266,6 +269,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                         slideInVertically(tween(200, easing = androidx.compose.animation.core.CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f))) { it / 140 }) togetherWith fadeOut(tween(60))
                 }
             },
+            modifier = if (NAV_BLUR) Modifier.hazeSource(navHaze) else Modifier,
             label = "screen",
         ) { key ->
             when (key) {
@@ -364,7 +368,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // screen never holds back the feedback under the finger.
         var tapTab by remember { mutableStateOf<Tab?>(null) }
         LaunchedEffect(tapTab) { tapTab?.let { androidx.compose.runtime.withFrameNanos { }; page = null; tab = it; tapTab = null } }
-        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), onSwipe = { dir ->
+        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), haze = if (NAV_BLUR) navHaze else null, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
             Tab.entries.getOrNull(shownTab.ordinal + dir)?.let { vm.uiSwipe(dir); tapTab = it }
         }) {
@@ -499,8 +503,11 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
     }
 }
 
+/** Which tab bar to ship: false = tinted wash, true = real blur of the content behind it (Haze). Both are kept until Krishna picks one. */
+const val NAV_BLUR = false
+
 @Composable
-internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit) {
+internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, haze: dev.chrisbanes.haze.HazeState? = null, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit) {
     // A frosted, softly tinted bar: icons only, the current tab in a rounded pill.
     // Compose can't blur what's behind a view, so the bar is a near-opaque wash with a faint
     // sage-to-accent tint, and content fades out above it instead of showing through sharp.
@@ -509,9 +516,15 @@ internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, o
     val needs = app.waylink.core.needsYou(v) > 0 || app.waylink.core.fuelStats(v).onReserve
     val alerts = s.alerts.missed.size + s.alerts.wa.size > 0 || needs
     Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.9f)))))
+        if (haze == null) Box(Modifier.fillMaxWidth().height(28.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.9f)))))
         Box(
-            Modifier.fillMaxWidth().background(c.bg.copy(alpha = 0.96f))
+            Modifier.fillMaxWidth()
+                .then(
+                    if (haze != null) Modifier.hazeEffect(haze, dev.chrisbanes.haze.HazeStyle(
+                        backgroundColor = c.bg, tints = listOf(dev.chrisbanes.haze.HazeTint(c.bg.copy(alpha = 0.55f))), blurRadius = 24.dp, noiseFactor = 0f,
+                    ))
+                    else Modifier.background(c.bg.copy(alpha = 0.96f)),
+                )
                 .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.tintSage.copy(alpha = 0.55f), c.bg.copy(alpha = 0f), c.accent.copy(alpha = 0.06f)))),
         ) {
             Row(
