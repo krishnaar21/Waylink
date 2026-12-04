@@ -147,13 +147,13 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
                         }
                     }
                 }
-                Hint("Cold tyre pressures. Check your owner’s manual for your variant.")
+                Hint("Cold tyre pressures. Check your manual for your variant.")
             }
         }
         "country" -> SheetSpec("Country", "Region") {
             val c = W.c
             Spacer(Modifier.height(8.dp))
-            Txt("Sets currency, fuel price and emergency numbers.", T.sheetLead, c.ink2)
+            Txt("Sets your currency, fuel price and SOS numbers.", T.sheetLead, c.ink2)
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 Catalog.COUNTRIES.forEachIndexed { i, co ->
@@ -473,7 +473,7 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
         } catch (e: Exception) { vm.toast("Couldn’t open the file.") }
     }
     Spacer(Modifier.height(8.dp))
-    Txt("Keep a copy, or move to a new phone. Restoring replaces this phone’s data.", T.sheetLead, c.ink2)
+    Txt("Keep a copy or move to a new phone. A restore replaces what’s on this phone now.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Export backup", "Save one .json file", icon = "down", onClick = { save.launch("waylink-backup-${java.time.LocalDate.now()}.json") })

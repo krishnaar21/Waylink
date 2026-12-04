@@ -91,11 +91,7 @@ fun Txt(text: AnnotatedString, style: TextStyle, color: Color = W.c.ink, modifie
 private val CssLeading = androidx.compose.ui.text.style.LineHeightStyle(
     androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
 )
-// Balanced wrapping (like CSS text-wrap: balance) so a paragraph never ends on one or two lonely words.
-private fun TextStyle.css(color: Color): TextStyle = copy(
-    color = color, lineHeightStyle = lineHeightStyle ?: CssLeading,
-    lineBreak = if (lineBreak == androidx.compose.ui.text.style.LineBreak.Unspecified) androidx.compose.ui.text.style.LineBreak.Heading else lineBreak,
-)
+private fun TextStyle.css(color: Color): TextStyle = copy(color = color, lineHeightStyle = lineHeightStyle ?: CssLeading)
 
 /** A big reading with its small unit: "41,520 km". */
 @Composable

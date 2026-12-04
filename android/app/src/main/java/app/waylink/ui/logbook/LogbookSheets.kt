@@ -201,7 +201,7 @@ private fun SvcEditBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     FormField("Icon") { IconGrid(icon) { x -> icon = x } }
     if (milestone) {
         FormField("Next service at") { Input(target, { x -> target = digits(x) }, placeholder = "0", suffix = "km", label = "Next service at", keyboard = KeyboardType.Number) }
-        Hint("Bajaj schedule: 500 km, 5,000 km, 10,000 km, then every 5,000.")
+        Hint("Bajaj: 500 km, 5,000 km, 10,000 km, then every 5,000.")
     } else {
         FormField("Due by") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

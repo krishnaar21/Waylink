@@ -96,7 +96,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
     "protocol" -> SheetSpec("Protocol", "Developer") { ProtocolBody() }
     "pair-intro" -> SheetSpec("No bike linked", "Your bike") {
         Spacer(Modifier.height(8.dp))
-        Txt("Pair once. Waylink reconnects whenever the ignition is on.", T.sheetLead, W.c.ink2)
+        Txt("Pair once. Waylink reconnects by itself whenever the bike’s ignition is on.", T.sheetLead, W.c.ink2)
         Spacer(Modifier.height(20.dp))
         Btn("Pair your bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
         Spacer(Modifier.height(8.dp))
@@ -107,7 +107,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
     "auto-ask" -> SheetSpec("Start rides by themselves?", "Linked") {
         val st = s.settings
         Spacer(Modifier.height(8.dp))
-        Txt("Record rides and open ride mode on their own. Both start off.", T.sheetLead, W.c.ink2)
+        Txt("Waylink can record rides and open ride mode on its own. Both are off until you turn them on.", T.sheetLead, W.c.ink2)
         Spacer(Modifier.height(16.dp))
         ListCard {
             ListRow("Record rides by themselves", "When the bike links", icon = "route", trailing = { Switch(st.autoRecord, "Record rides by themselves", { vm.toggleSetting("autoRecord") }) })

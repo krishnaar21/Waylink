@@ -114,7 +114,7 @@ private fun Battery(bars: Int, on: Color, off: Color) {
 fun ClusterSheetBody(kind: String, streetNames: Boolean? = null, onStreetNames: () -> Unit = {}) {
     val c = W.c
     Spacer(Modifier.height(8.dp))
-    Txt("A sample. Yours may look different. The top row shows time, signal, battery and link.", T.sheetLead, c.ink2)
+    Txt("A sample. Yours may differ. The top row shows the time, signal, battery and Bluetooth link.", T.sheetLead, c.ink2)
     val parts = if (kind == "all") listOf("turn", "call", "missed") else listOf(kind)
     parts.forEach { k ->
         Spacer(Modifier.height(16.dp))

@@ -97,7 +97,7 @@ fun CrashBody(s: AppState, vm: AppViewModel, nav: SheetNav, host: app.waylink.ui
     val st = s.settings
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* Works either way: without it, the dialer opens instead. */ }
     Spacer(Modifier.height(8.dp))
-    Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your emergency contact gets called. Bumps won’t trigger it.", T.sheetLead, c.ink2)
+    Txt("After a fall, an alarm counts down 30 seconds. Tap I’m OK, or we call your emergency contact.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         ListRow("Crash detection", if (st.crashDetect) "On while you ride" else "Off", "siren", chevron = false, compact = true, trailing = {

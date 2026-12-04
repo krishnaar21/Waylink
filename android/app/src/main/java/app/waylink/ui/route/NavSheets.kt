@@ -182,7 +182,7 @@ private fun SourceBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val cur = NavSource.of(s.settings.navSource)
     val allowed = remember(tick) { NavFeed.allowed(ctx) }
     Spacer(Modifier.height(8.dp))
-    Txt("Waylink reads your maps app’s turn card and sends it to the bike. Nothing is kept.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
+    Txt("Waylink reads your maps app’s turn card and sends it to your bike. Nothing is stored.", T.sheetLead.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink2)
     Spacer(Modifier.height(18.dp))
     ListCard(flat = true) {
         NavSource.available().forEachIndexed { i, src ->
@@ -425,7 +425,7 @@ private fun SpeedBody(s: AppState, vm: AppViewModel) {
     val c = W.c
     val limit = s.settings.speedAlert
     Spacer(Modifier.height(8.dp))
-    Txt("Buzzes when you pass it, while a ride is recording.", T.sheetLead, c.ink2)
+    Txt("Buzzes when you go over it on a recorded ride.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(20.dp))
     Row(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 14.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Step(false, "Lower", enabled = limit > 0) { vm.setSpeedAlert(if (limit <= 30) 0 else limit - 5) }
@@ -464,14 +464,6 @@ private fun PermsBody(s: AppState, nav: SheetNav) {
     val perms = remember(tick, after, s.settings.navSource) { Perms.list(ctx, s) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { after++ }
     Spacer(Modifier.height(8.dp))
-    // The promise first, plainly.
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tintSage).padding(14.dp), verticalAlignment = Alignment.Top) {
-        Ic("shield", size = 20.dp, tint = c.sageInk)
-        Spacer(Modifier.width(12.dp))
-        Txt("Your data stays on this phone. Turn any of these off in Android settings.",
-            T.row.copy(lineHeight = 20.sp), c.ink2)
-    }
-    Spacer(Modifier.height(16.dp))
     ListCard(flat = true) {
         perms.forEachIndexed { i, p ->
             if (i > 0) Hairline(66.dp)
@@ -512,7 +504,7 @@ private fun NavAccessBody(s: AppState) {
     val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
     val restricted = remember { Perms.restricted(ctx) }
     Spacer(Modifier.height(8.dp))
-    Txt("Waylink reads only ${src.name}’s turns and caller names for your bike. Messages are never read or stored. Android shows the same warning for every app like this.",
+    Txt("Waylink reads only ${src.name}’s turns and caller names. Messages are never read. Android’s warning is the same for all apps.",
         T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
     Spacer(Modifier.height(18.dp))
     if (allowed) StatusLine(true, "Notification access is on.")

@@ -117,7 +117,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
         "rec-start" -> SheetSpec("Start recording?", null) {
             val c = W.c
             Spacer(Modifier.height(8.dp))
-            Txt("Logs your route with GPS. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
+            Txt("Logs your route by GPS. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2)
             Spacer(Modifier.height(22.dp))
             Btn("Start recording", { nav.close(); host.startRec() }, Modifier.fillMaxWidth(), icon = "play")
             Spacer(Modifier.height(8.dp))

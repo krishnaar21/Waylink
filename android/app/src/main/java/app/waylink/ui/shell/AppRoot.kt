@@ -623,7 +623,7 @@ private fun SosSheet(s: AppState, @Suppress("UNUSED_PARAMETER") live: Live, near
     fun open(i: Intent) = runCatching { ctx.startActivity(i) }
     fun dial(n: String) = open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n.replace(" ", "")))))
     Spacer(Modifier.height(8.dp))
-    Txt("Tap to call. If it doesn’t dial, the number is right there.", T.sheetLead, c.ink2)
+    Txt("Tap to call. If it doesn’t dial, use the number.", T.sheetLead, c.ink2)
     Spacer(Modifier.height(16.dp))
     @Composable
     fun tel(n: String, t: String, d: String, ic: String) = ListRow(t, d, ic, chevron = false, onClick = { dial(n) }, trailing = {

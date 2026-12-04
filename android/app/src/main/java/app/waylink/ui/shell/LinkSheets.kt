@@ -144,7 +144,7 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
             return
         }
         !on -> {
-            Txt("Bluetooth is off. Switch it on to look for your bike.", T.sheetLead, c.ink2)
+            Txt("Bluetooth is off. Switch it on to find your bike.", T.sheetLead, c.ink2)
             Spacer(Modifier.height(20.dp))
             Btn("Turn on Bluetooth", { runCatching { enable.launch(Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_ENABLE)) } }, Modifier.fillMaxWidth(), icon = "bt")
             return
