@@ -78,6 +78,8 @@ data class Settings(
     val autoAsked: Boolean = false,
     val wakeLock: Boolean = true,
     val streetNames: Boolean = false,
+    /** Labels under the tab icons and a line over the current tab, instead of the icon pill. */
+    val classicTabBar: Boolean = false,
     /** Handlebar tap plays or pauses the phone's music, a long press skips (when no call is showing). */
     val handlebarMedia: Boolean = true,
     /** Phone notifications for reserve fuel, service due and papers expiring. */

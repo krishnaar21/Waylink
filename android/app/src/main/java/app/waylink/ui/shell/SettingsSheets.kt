@@ -236,6 +236,8 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
                 ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { nav.open("pick-ridechart") })
                 Hairline(66.dp)
                 ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { nav.open("pick-progress") })
+                Hairline(66.dp)
+                ListRow("Classic tab bar", "Labels under the icons", icon = "grid", trailing = { Switch(st.classicTabBar, "Classic tab bar", { vm.toggleSetting("classicTabBar") }) })
             }
         }
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
@@ -532,7 +534,7 @@ private val FAQ = listOf(
     "How is mileage worked out?" to "Fill to the brim, ride, fill to the brim again. Distance ÷ litres added.",
     "Where does the petrol price come from?" to "State averages built into the app. Tap the price in Fuel to change it.",
     "Why does weather say offline?" to "It needs internet and your city. Add your city in Profile, then pull to refresh.",
-    "Is my data shared?" to "No. Your data stays on this phone. Weather sends only your city. Ads use Google AdMob; Backers and Patrons see none.",
+    "Is my data shared?" to "Never sold. It leaves this phone only in your phone’s backup or a sync you start. Ads may use your ad ID; Backers and Patrons see none.",
 )
 
 @Composable
@@ -618,7 +620,7 @@ private fun AboutBody(nav: SheetNav) {
         Hairline(66.dp)
         ListRow("Source code", "MIT licence, on GitHub", icon = "code", onClick = { open(REPO_URL) })
         Hairline(66.dp)
-        ListRow("Privacy", "Your data stays on this phone. Ads are by Google.", icon = "lock", chevron = false)
+        ListRow("Privacy", "Private and never sold. Ads are by Google.", icon = "lock", chevron = false)
     }
     Hint("Not affiliated with Bajaj Auto, OTC, Google or WhatsApp. Marks belong to their owners.")
 }

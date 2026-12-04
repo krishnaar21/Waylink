@@ -1503,6 +1503,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             "autoRecord" -> st.copy(autoRecord = !st.autoRecord)
             "wakeLock" -> st.copy(wakeLock = !st.wakeLock)
             "streetNames" -> st.copy(streetNames = !st.streetNames)
+            "classicTabBar" -> st.copy(classicTabBar = !st.classicTabBar)
             "handlebarMedia" -> st.copy(handlebarMedia = !st.handlebarMedia)
             "autoReply" -> st.copy(autoReply = !st.autoReply)
             "fuelNudge" -> st.copy(fuelNudge = !st.fuelNudge)
@@ -1523,7 +1524,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     }
         val st = _state.value.settings
         sound.enabled = st.sounds
-        sound.click(when (key) { "autoRide" -> st.autoRide; "autoRecord" -> st.autoRecord; "wakeLock" -> st.wakeLock; "streetNames" -> st.streetNames; "sounds" -> st.sounds; "devFrames" -> st.devFrames; else -> true })
+        sound.click(when (key) { "autoRide" -> st.autoRide; "autoRecord" -> st.autoRecord; "wakeLock" -> st.wakeLock; "streetNames" -> st.streetNames; "classicTabBar" -> st.classicTabBar; "sounds" -> st.sounds; "devFrames" -> st.devFrames; else -> true })
     }
 
     fun setCountry(code: String) {

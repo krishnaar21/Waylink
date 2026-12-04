@@ -499,37 +499,53 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
     }
 }
 
+/** Eased fade from clear to the page colour: no visible edge where the bar starts (same stops as iOS). */
+private val BarFade = floatArrayOf(0f, 0.18f, 0.36f, 0.52f, 0.68f, 1f) to floatArrayOf(0f, 0.35f, 0.7f, 0.9f, 0.97f, 1f)
+
 @Composable
-internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit) {
-    // .tabbar: bg 84 % + a 20 px backdrop blur, hairline, a soft fade above it, padding 12 22 10, tabs up to 76 dp wide.
-    // Compose can't blur what's behind a view, so the bar is near-opaque instead: text never shows through sharp.
+internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit) {
     val c = W.c
     val v = s.vehicle
     val needs = app.waylink.core.needsYou(v) > 0 || app.waylink.core.fuelStats(v).onReserve
     val alerts = s.alerts.missed.size + s.alerts.wa.size > 0 || needs
-    Column(modifier.fillMaxWidth()) {
-        // .tabbar::after: content fades out above the bar instead of running into the icons
-        Box(Modifier.fillMaxWidth().height(36.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.85f)))))
-        Column(Modifier.fillMaxWidth().background(c.bg.copy(alpha = 0.985f))) {
-            Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.inkA(0.09f)))
-            Row(
-                // Swipe along the bar to page between tabs, one step per swipe (web #tabbar touch handlers).
-                Modifier.fillMaxWidth().swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe)
-                    .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            ) {
-                Tab.entries.forEach { t ->
-                    val on = t == current
-                    val pip: androidx.compose.ui.graphics.Color? = when (t) {
-                        Tab.TODAY -> if (needs) c.red else null
-                        Tab.ROUTE -> if (live.nav != null) c.sageInk else null
-                        Tab.RIDES -> if (live.rec != null) c.accent else null
-                        Tab.ALERTS -> if (alerts) c.red else null
-                        else -> null
-                    }
-                    TabItem(t, on, pip, Modifier.weight(1f).widthIn(max = 76.dp)) { onTab(t) }
+    fun pipFor(t: Tab): androidx.compose.ui.graphics.Color? = when (t) {
+        Tab.TODAY -> if (needs) c.red else null
+        Tab.ROUTE -> if (live.nav != null) c.sageInk else null
+        Tab.RIDES -> if (live.rec != null) c.accent else null
+        Tab.ALERTS -> if (alerts) c.red else null
+        else -> null
+    }
+    if (classic) {
+        // Classic: labels under the icons, a short line over the current tab, a hairline on top.
+        Column(modifier.fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().height(36.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.985f)))))
+            Column(Modifier.fillMaxWidth().background(c.bg.copy(alpha = 0.985f))) {
+                Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.inkA(0.09f)))
+                Row(
+                    Modifier.fillMaxWidth().swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe)
+                        .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                ) {
+                    Tab.entries.forEach { t -> ClassicTabItem(t, t == current, pipFor(t), Modifier.weight(1f).widthIn(max = 76.dp)) { onTab(t) } }
                 }
             }
+        }
+        return
+    }
+    // Pill (default): icons only, the current tab in a rounded pill. The page headers already name
+    // each tab. One long eased gradient runs from clear to the page colour, so there is no band edge.
+    val (pos, alpha) = BarFade
+    val fade = androidx.compose.ui.graphics.Brush.verticalGradient(*Array(pos.size) { i -> pos[i] to c.bg.copy(alpha = alpha[i]) })
+    Column(modifier.fillMaxWidth().background(fade)) {
+        Spacer(Modifier.height(30.dp))
+        Row(
+            // Swipe along the bar to page between tabs, one step per swipe (web #tabbar touch handlers).
+            Modifier.fillMaxWidth().swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe)
+                .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Tab.entries.forEach { t -> TabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
         }
     }
 }
@@ -539,11 +555,38 @@ private fun TabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.Color
     val c = W.c
     val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    // .tab:active svg { scale(.88) } over .25s spring
     val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.88f else 1f, tween(250, easing = app.waylink.ui.theme.Spring), label = "tabk")
-    // .tab::before: 22 × 3 bar at the bar's top edge, fading in and widening from 30 %
+    // The pill fades in and grows from 70 % around the current tab.
+    val pill by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(300, easing = app.waylink.ui.theme.Spring), label = "tabpill")
+    val tint by androidx.compose.animation.animateColorAsState(if (on) c.ink else c.ink3, tween(200), label = "tabc")
+    Box(
+        modifier.height(52.dp).semantics { selected = on }
+            .clickable(src, indication = null, role = Role.Tab, onClickLabel = null, onClick = onClick)
+            .semantics { contentDescription = t.label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier.width(64.dp).height(44.dp)
+                .graphicsLayer { alpha = pill; scaleX = 0.7f + 0.3f * pill; scaleY = 0.7f + 0.3f * pill }
+                .clip(RoundedCornerShape(22.dp)).background(c.inkA(0.08f)),
+        )
+        Box {
+            Ic(t.icon, size = 27.dp, tint = tint, modifier = Modifier.graphicsLayer { scaleX = k; scaleY = k })
+            if (pip != null) Box(
+                Modifier.offset(x = 19.dp, y = (-2).dp).size(11.dp).clip(CircleShape).background(c.bg).padding(2.dp).clip(CircleShape).background(pip),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ClassicTabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.Color?, modifier: Modifier, onClick: () -> Unit) {
+    val c = W.c
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.88f else 1f, tween(250, easing = app.waylink.ui.theme.Spring), label = "ctabk")
     val bar by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(300, easing = app.waylink.ui.theme.Spring), label = "tabbar")
-    val tint by androidx.compose.animation.animateColorAsState(if (on) c.ink else c.ink4, tween(200), label = "tabc")
+    val tint by androidx.compose.animation.animateColorAsState(if (on) c.ink else c.ink4, tween(200), label = "ctabc")
     Box(
         modifier.semantics { selected = on }
             .clickable(src, indication = null, role = Role.Tab, onClickLabel = null, onClick = onClick)
@@ -558,7 +601,6 @@ private fun TabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.Color
         Column(Modifier.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box {
                 Ic(t.icon, size = 29.dp, tint = tint, modifier = Modifier.graphicsLayer { scaleX = k; scaleY = k })
-                // .pip: 7 dp dot with a 2 dp ring of the page colour, top 1, left 50 % + 8
                 if (pip != null) Box(
                     Modifier.offset(x = 22.5.dp, y = 1.dp).size(11.dp).clip(CircleShape).background(c.bg).padding(2.dp).clip(CircleShape).background(pip),
                 )
