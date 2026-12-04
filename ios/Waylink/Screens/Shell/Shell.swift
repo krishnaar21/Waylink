@@ -475,10 +475,10 @@ private struct TabBar: View {
         .background(alignment: .bottom) {
             LinearGradient(stops: [
                 .init(color: c.bg.opacity(0), location: 0),
-                .init(color: c.bg.opacity(0.35), location: 0.18),
-                .init(color: c.bg.opacity(0.7), location: 0.36),
-                .init(color: c.bg.opacity(0.9), location: 0.52),
-                .init(color: c.bg.opacity(0.97), location: 0.68),
+                .init(color: c.bg.opacity(0.4), location: 0.08),
+                .init(color: c.bg.opacity(0.75), location: 0.16),
+                .init(color: c.bg.opacity(0.93), location: 0.24),
+                .init(color: c.bg, location: 0.32),
                 .init(color: c.bg, location: 1),
             ], startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea(edges: .bottom)
