@@ -6,7 +6,7 @@ private let SLIDES: [(String, String, String)] = [
     ("Stay reachable", "Calls, without your phone", "Incoming and missed calls, on the bike."),
     ("Ride", "Everything at a glance", "Speed, time, fuel and the next turn."),
     ("Look after it", "Service and fuel, sorted", "A nudge before anything is due."),
-    ("Yours alone", "Private by design", "No account, no cloud. It stays on this phone."),
+    ("Yours alone", "Private by design", "No account needed. Your data is private and never sold."),
 ]
 
 /// Intro story, then Your bike, About you and Link your bike (Android onboarding/Onboarding.kt). Every step can be skipped.

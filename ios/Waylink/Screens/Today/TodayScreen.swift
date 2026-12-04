@@ -81,7 +81,7 @@ struct TodayScreen: View {
             // A second ad at the very bottom, after everything the rider came for.
             if DummyAds.top(s) { AdBanner(slot: 5) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 34) }
             Gap(24)
-            Txt("Everything stays on this phone. No account, no cloud.", T.note, c.ink3).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+            Txt("No account needed. Your data is private and never sold.", T.note, c.ink3).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
     }
 }

@@ -509,7 +509,7 @@ private let FAQ: [(String, String)] = [
     ("How is mileage worked out?", "Brim to brim: litres used ÷ km ridden."),
     ("Where does the petrol price come from?", "Built-in state rates. Tap the price in Fuel to change it."),
     ("Why does weather say offline?", "Add your city in Profile and check your internet."),
-    ("Is my data shared?", "No. It stays on this phone. Ads may use your ad ID if you allow tracking."),
+    ("Is my data shared?", "Never sold. It leaves this phone only in a backup or sync you start. Ads may use your ad ID if you allow it."),
 ]
 
 private struct Faq: View {
@@ -609,7 +609,7 @@ private struct AboutBody: View {
                 Hairline(start: 66)
                 ListRow("Source code", desc: "MIT licence, on GitHub", icon: "code") { openURL(URL(string: REPO_URL)!) }
                 Hairline(start: 66)
-                ListRow("Privacy", desc: "Your data stays on this phone. Ads are by Google.", icon: "lock", chevron: false)
+                ListRow("Privacy", desc: "Private and never sold. Ads are by Google.", icon: "lock", chevron: false)
             }
             Hint("Not affiliated with Bajaj Auto, OTC, Apple, Google or WhatsApp.")
         }
