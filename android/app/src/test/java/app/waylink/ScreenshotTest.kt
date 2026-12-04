@@ -25,7 +25,6 @@ import app.waylink.ui.shell.ProfileScreen
 import app.waylink.ui.shell.SettingsScreen
 import app.waylink.ui.shell.Tab
 import app.waylink.ui.shell.TabBar
-import dev.chrisbanes.haze.hazeSource
 import app.waylink.ui.theme.W
 import app.waylink.ui.theme.WaylinkTheme
 import app.waylink.ui.today.TodayScreen
@@ -64,25 +63,22 @@ class ScreenshotTest {
         }
 
     /** The two tab bar styles on a phone-sized screen, with content running under the bar. */
-    private fun navShot(name: String, theme: String, tab: Tab, blur: Boolean, content: @Composable () -> Unit) =
-        captureRoboImage("build/shots/navbar-${if (blur) "blur" else "tint"}-$name.png") {
+    private fun navShot(name: String, theme: String, tab: Tab, classic: Boolean, content: @Composable () -> Unit) =
+        captureRoboImage("build/shots/navbar-${if (classic) "classic" else "pill"}-$name.png") {
             WaylinkTheme(theme, sample.settings.accent) {
-                val haze = androidx.compose.runtime.remember { dev.chrisbanes.haze.HazeState() }
                 Box(Modifier.fillMaxWidth().height(844.dp).background(W.c.bg).grain()) {
-                    Box(if (blur) Modifier.fillMaxSize().hazeSource(haze) else Modifier.fillMaxSize()) { content() }
-                    TabBar(tab, sample, live, Modifier.align(Alignment.BottomCenter), haze = if (blur) haze else null) {}
+                    content()
+                    TabBar(tab, sample, live, Modifier.align(Alignment.BottomCenter), classic = classic) {}
                 }
             }
         }
 
-    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintToday() = navShot("today", "auto", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurToday() = navShot("today", "auto", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintRides() = navShot("rides", "auto", Tab.RIDES, false) { RidesScreen(sample, live, noop(), 80.dp) }
-    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurRides() = navShot("rides", "auto", Tab.RIDES, true) { RidesScreen(sample, live, noop(), 80.dp) }
-    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navTintSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
-    @Config(sdk = [32], qualifiers = "w390dp-h844dp-mdpi") @Test fun navBlurSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, true) { SettingsScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillToday() = navShot("today", "auto", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicToday() = navShot("today", "auto", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillRides() = navShot("rides", "auto", Tab.RIDES, false) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
 
     @Test fun today() = shot("today", tab = Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun todayDark() = shot("today-dark", "sketchdark", Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }

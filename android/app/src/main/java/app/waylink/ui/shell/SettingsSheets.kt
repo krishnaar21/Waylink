@@ -236,6 +236,8 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
                 ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { nav.open("pick-ridechart") })
                 Hairline(66.dp)
                 ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { nav.open("pick-progress") })
+                Hairline(66.dp)
+                ListRow("Classic tab bar", "Labels under the icons", icon = "grid", trailing = { Switch(st.classicTabBar, "Classic tab bar", { vm.toggleSetting("classicTabBar") }) })
             }
         }
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
