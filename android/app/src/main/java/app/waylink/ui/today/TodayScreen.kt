@@ -215,7 +215,7 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(5, Modifier.padding(top = 34.dp)) { act.open(app.waylink.ui.components.DummyAds.REMOVE) }
 
         Spacer(Modifier.height(24.dp))
-        Txt("Everything stays on this phone. No account, no cloud.", T.note.copy(textAlign = TextAlign.Center), c.ink3, Modifier.fillMaxWidth())
+        Txt("No account needed. Your data is private and never sold.", T.note.copy(textAlign = TextAlign.Center), c.ink3, Modifier.fillMaxWidth())
     }
     StickyBar(scroll, head)
     }

@@ -62,6 +62,24 @@ class ScreenshotTest {
             }
         }
 
+    /** The two tab bar styles on a phone-sized screen, with content running under the bar. */
+    private fun navShot(name: String, theme: String, tab: Tab, classic: Boolean, content: @Composable () -> Unit) =
+        captureRoboImage("build/shots/navbar-${if (classic) "classic" else "pill"}-$name.png") {
+            WaylinkTheme(theme, sample.settings.accent) {
+                Box(Modifier.fillMaxWidth().height(844.dp).background(W.c.bg).grain()) {
+                    content()
+                    TabBar(tab, sample, live, Modifier.align(Alignment.BottomCenter), classic = classic) {}
+                }
+            }
+        }
+
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillToday() = navShot("today", "auto", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicToday() = navShot("today", "auto", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillRides() = navShot("rides", "auto", Tab.RIDES, false) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
+
     @Test fun today() = shot("today", tab = Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun todayDark() = shot("today-dark", "sketchdark", Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun logbook() = shot("logbook", tab = Tab.TODAY) { LogbookScreen(sample, noop(), 80.dp) }

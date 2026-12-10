@@ -80,7 +80,7 @@ fun rideSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Sheet
                     Triple("Top", f.num(r.top), "km/h"),
                 )
                 Spacer(Modifier.height(14.dp))
-                Txt(if (short) "This ride is under 100 m, so it won’t be kept." else "Saving adds ${f.num(r.km, 1)} km to the odometer and both trips.", T.sheetLead, c.ink2)
+                Txt(if (short) "This ride is under 100 m, so it won’t be kept." else "Saving adds ${f.num(r.km, 1)} km to the odometer and both trips.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
                 Spacer(Modifier.height(20.dp))
                 Btn(if (short) "End ride" else "Save ride", { vm.stopRecording(true); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = "check")
                 Spacer(Modifier.height(8.dp))

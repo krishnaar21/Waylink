@@ -96,7 +96,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
     "protocol" -> SheetSpec("Protocol", "Developer") { ProtocolBody() }
     "pair-intro" -> SheetSpec("No bike linked", "Your bike") {
         Spacer(Modifier.height(8.dp))
-        Txt("Pair once and Waylink reconnects by itself whenever the ignition is on. Turns, callers and the time then show on your display.", T.sheetLead, W.c.ink2)
+        Txt("Pair once. Waylink reconnects by itself whenever the bike’s ignition is on.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(20.dp))
         Btn("Pair your bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
         Spacer(Modifier.height(8.dp))
@@ -107,7 +107,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
     "auto-ask" -> SheetSpec("Start rides by themselves?", "Linked") {
         val st = s.settings
         Spacer(Modifier.height(8.dp))
-        Txt("Waylink can record a ride as soon as the bike links, and open ride mode once you're moving. Both are off unless you turn them on.", T.sheetLead, W.c.ink2)
+        Txt("Waylink can record rides and open ride mode on its own. Both are off for now.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(16.dp))
         ListCard {
             ListRow("Record rides by themselves", "When the bike links", icon = "route", trailing = { Switch(st.autoRecord, "Record rides by themselves", { vm.toggleSetting("autoRecord") }) })
@@ -153,7 +153,7 @@ private fun BrandPicker(s: AppState, vm: AppViewModel) {
     Spacer(Modifier.height(24.dp))
     Txt("App icon", T.msT, c.ink)
     Spacer(Modifier.height(8.dp))
-    Txt("On your Home Screen. Android can take a moment to show the new one.", T.rowSub.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink3)
+    Txt("Your Home Screen updates in a moment.", T.rowSub.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink3)
     Spacer(Modifier.height(12.dp))
     // .appicons: two rows of four, 64 px tiles, the chosen one ringed in ink
     val cur = s.settings.iconStyle.takeIf { k -> AppIcon.STYLES.any { it.first == k } } ?: "classic"
@@ -269,7 +269,7 @@ private fun ProgressPicker(s: AppState, vm: AppViewModel) {
     val soon = ServiceStatus(null, null, now + 6 * 86_400_000L, 6, 0.0, 0, Due.SOON, 0.86, false)
     val cur = s.settings.progress
     Spacer(Modifier.height(8.dp))
-    Txt("How service jobs show what’s left.", T.sheetLead, c.ink2)
+    Txt("How service jobs show what’s left.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     // .progs: two-up tiles, each previewing an on-track and a due-soon job
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -319,7 +319,7 @@ private fun LogBody(live: Live) {
     val c = W.c
     if (live.linkLog.isEmpty()) {
         Spacer(Modifier.height(8.dp))
-        Txt("Nothing yet.", T.sheetLead, c.ink2)
+        Txt("Nothing yet.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
         return
     }
     val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.UK) }
@@ -341,7 +341,7 @@ private fun LogBody(live: Live) {
 private fun ProtocolBody() {
     val c = W.c
     Spacer(Modifier.height(8.dp))
-    Txt("A byte-for-byte port of PulsarNav’s packet builder. Writes go out one at a time.", T.sheetLead, c.ink2)
+    Txt("A byte-for-byte port of PulsarNav’s packet builder. Writes go out one at a time.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     val shape = RoundedCornerShape(20.dp)
     Column(Modifier.fillMaxWidth().clip(shape).background(c.raised).border(1.dp, c.line, shape).padding(horizontal = 18.dp, vertical = 2.dp)) {
@@ -386,10 +386,10 @@ private fun WeatherBody(w: Weather.State, d: Weather.Data?, vm: AppViewModel, ho
     if (d == null) {
         Spacer(Modifier.height(8.dp))
         Txt(when (w) {
-            is Weather.State.Need -> "Add your city in Profile, or share your location, to see rain, heat and wind for your ride."
+            is Weather.State.Need -> "Add your city or share your location to see the weather."
             is Weather.State.Error -> w.msg.ifBlank { "Couldn’t reach the weather service." }
             else -> "Checking the sky…"
-        }, T.sheetLead, c.ink2)
+        }, T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
         if (w is Weather.State.Error) { Spacer(Modifier.height(16.dp)); Btn("Try again", vm::refreshWeather, Modifier.fillMaxWidth(), icon = "refresh") }
         if (w is Weather.State.Need || w is Weather.State.Error) {
             // .btns: "Use my location" beside "Set city"

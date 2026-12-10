@@ -113,7 +113,7 @@ fun ProfileScreen(s: AppState, back: () -> Unit, sheet: (String) -> Unit, help: 
         ) {
             Ic("lock", size = 17.dp, tint = c.ink3)
             Spacer(Modifier.width(12.dp))
-            Txt("Your profile stays on this phone. It’s in your backup, and nowhere else.", T.row.copy(fontSize = 14.5.sp, lineHeight = 23.2.sp), c.ink2)
+            Txt("Stays on this phone and in your backup.", T.row.copy(fontSize = 14.5.sp, lineHeight = 23.2.sp), c.ink2)
         }
     }
 }
