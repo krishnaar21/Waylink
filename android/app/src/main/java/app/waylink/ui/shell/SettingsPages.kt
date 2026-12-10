@@ -1,0 +1,194 @@
+package app.waylink.ui.shell
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.waylink.core.AppState
+import app.waylink.core.Settings
+import app.waylink.data.Live
+import app.waylink.ui.components.CircleBtn
+import app.waylink.ui.components.Hairline
+import app.waylink.ui.components.ListCard
+import app.waylink.ui.components.ListRow
+import app.waylink.ui.components.LocalBigRowIcons
+import app.waylink.ui.components.Page
+import app.waylink.ui.components.PageHead
+import app.waylink.ui.components.SectionGap
+import app.waylink.ui.components.SectionHead
+import app.waylink.ui.components.Switch
+import app.waylink.ui.theme.Accent
+import app.waylink.ui.theme.THEMES
+import app.waylink.ui.theme.W
+
+/** How many riding helpers are on: ride mode (any of its three), speed alert, crash detection, low fuel nudge. */
+fun ridingOn(st: Settings) = listOf(st.autoRide || st.autoRecord || st.wakeLock, st.speedAlert > 0, st.crashDetect, st.fuelNudge).count { it }
+
+/** "Paper · Blue", or "Auto · Blue" when the theme follows the phone. */
+fun lookSummary(st: Settings): String {
+    val theme = THEMES.firstOrNull { it[0] == st.theme }?.get(1) ?: "Auto"
+    return "$theme · ${Accent.entries.firstOrNull { it.key == st.accent }?.label ?: "Rust"}"
+}
+
+/** The Settings sub-pages ("set:riding", "set:calls"…), each opened from a row on the Settings tab. */
+@Composable
+fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bottom: Dp, back: () -> Unit, onFocused: () -> Unit = {}, computers: Int = 0) {
+    val st = s.settings
+    Page(bottom) { CompositionLocalProvider(LocalBigRowIcons provides true) {
+        when (key) {
+            "set:riding" -> {
+                PageHead("Riding", "What happens on a ride", onBack = back, action = { CircleBtn("info", "About Riding", { act.help("riding") }) })
+                // The ride mode hint lands here (goto-riding), then a 1.6 s accent ring (secFlash).
+                val c = W.c
+                val flash = remember { Animatable(0f) }
+                LaunchedEffect(live.focus) {
+                    if (live.focus != "riding") return@LaunchedEffect
+                    kotlinx.coroutines.delay(450)
+                    flash.snapTo(1f)
+                    kotlinx.coroutines.delay(960)
+                    flash.animateTo(0f, tween(640))
+                    onFocused() // last: clearing the key earlier would cancel this effect
+                }
+                Column(Modifier.drawBehind {
+                    if (flash.value > 0f) {
+                        val r = 3.dp.toPx() / 2
+                        drawRoundRect(c.accent.copy(alpha = 0.45f * flash.value), Offset(-r, -r), Size(size.width + 2 * r, size.height + 2 * r),
+                            CornerRadius(20.dp.toPx() + r), style = Stroke(3.dp.toPx()))
+                    }
+                }) {
+                    ListCard {
+                        // The three ride-mode switches live together in one sheet.
+                        val autoOn = listOf(st.autoRide, st.autoRecord, st.wakeLock).count { it }
+                        ListRow("Ride mode", "What happens by itself", icon = "speed", end = if (autoOn == 0) "Off" else "$autoOn on", onClick = { act.sheet("ride-auto") })
+                        Hairline(66.dp)
+                        ListRow("Speed alert", "Buzz when you pass a speed", icon = "alert", end = if (st.speedAlert > 0) "${st.speedAlert} km/h" else "Off", onClick = { act.sheet("speed") })
+                        Hairline(66.dp)
+                        ListRow("Crash detection", "A hard fall starts SOS", icon = "siren", end = if (st.crashDetect) "On" else "Off", onClick = { act.sheet("crash") })
+                        Hairline(66.dp)
+                        ListRow("Low fuel nudge", "Pumps nearby when range is low", icon = "fuel", trailing = { Switch(st.fuelNudge, "Low fuel nudge", { act.toggle("fuelNudge") }) })
+                    }
+                }
+                // Only for a bike with the Bluetooth display; older bikes skip it.
+                if (s.vehicle.display) {
+                    SectionGap()
+                    SectionHead("On the bike")
+                    ListCard {
+                        ListRow("What the bike shows", "Sample display and street names", icon = "bike", onClick = { act.sheet("cluster:all") })
+                        // Reading another maps app's turns is Android-only. Opens the same picker as Route.
+                        if (app.waylink.core.Platform.caps.readNavApps) {
+                            Hairline(66.dp)
+                            ListRow("Live turns from", app.waylink.core.NavSource.of(st.navSource).name, icon = app.waylink.ui.route.navIcon(app.waylink.core.NavSource.of(st.navSource)), onClick = { act.sheet("nav-source") })
+                        }
+                    }
+                }
+            }
+            "set:calls" -> {
+                PageHead("Calls & messages", "Stay reachable while you ride", onBack = back)
+                val ctx = LocalContext.current
+                val tick = app.waylink.ui.route.rememberResumeTick()
+                ListCard {
+                    ListRow("Auto-reply", "Texts back while you ride", icon = "chat", end = if (st.autoReply) "On" else "Off", onClick = { act.sheet("autoreply") })
+                    // Only when both WhatsApp and WhatsApp Business are on the phone: which one the Open button starts.
+                    val bothWa = remember(tick) { app.waylink.data.WhatsApps.both(ctx) }
+                    if (bothWa) {
+                        Hairline(66.dp)
+                        ListRow("WhatsApp opens", "Regular or Business", icon = "chat", end = if (st.waApp == "business") "Business" else if (st.waApp == "personal") "WhatsApp" else "Ask", onClick = { act.sheet("wa-pick:set") })
+                    }
+                    // Only displays that Bajaj says control music (the NS400Z) send presses outside a call.
+                    if (s.model.connect?.music == true) {
+                        Hairline(66.dp)
+                        ListRow("Music from the handlebar", "Tap plays or pauses, hold skips", icon = "volume", trailing = { Switch(st.handlebarMedia, "Music from the handlebar", { act.toggle("handlebarMedia") }) })
+                    }
+                }
+            }
+            "set:alerts" -> {
+                PageHead("Alerts & permissions", "Reminders and access", onBack = back)
+                val ctx = LocalContext.current
+                val tick = app.waylink.ui.route.rememberResumeTick()
+                val need = remember(tick, st.navSource, st.reminders) { app.waylink.ui.route.Perms.needed(ctx, s) }
+                ListCard {
+                    ListRow("Phone reminders", "Fuel, service and papers due", icon = "bell", trailing = {
+                        Switch(st.reminders, "Phone reminders", {
+                            act.toggle("reminders")
+                            // Turning them on without Android's OK leads to the permissions list.
+                            if (!st.reminders && !app.waylink.data.Reminders.allowed(ctx)) act.sheet("perms")
+                        })
+                    })
+                    Hairline(66.dp)
+                    ListRow("Permissions", "What Waylink can use", icon = "shield", end = if (need == 0) "All set" else "$need needed", onClick = { act.sheet("perms") })
+                }
+            }
+            "set:look" -> {
+                PageHead("Look & sound", "Theme, accent, sound and icons", onBack = back)
+                LookCard(s, act)
+                LookMoreRows(st, flat = false, open = act::sheet, toggle = act::toggle)
+            }
+            "set:data" -> {
+                PageHead("Data & region", "Your data, your country", onBack = back, action = { CircleBtn("info", "About Data & region", { act.help("backup") }) })
+                ListCard {
+                    ListRow("Country", "Currency and SOS", icon = "globe", end = s.country.name, onClick = { act.sheet("country") })
+                    Hairline(66.dp)
+                    ListRow("Backup & restore", "Save, move or bring back your data", icon = "down", onClick = { act.sheet("backup") })
+                    Hairline(66.dp)
+                    ListRow("Linked computers", "See your garage on a bigger screen", icon = "grid", end = if (computers == 0) "None" else "$computers", onClick = { act.sheet("computers") })
+                }
+                // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
+                SectionGap()
+                ListCard {
+                    ListRow("Erase & reset", if (s.sample) "Clear the sample data, or start fresh" else "Clear your data, or start fresh", icon = "trash", danger = true, onClick = { act.sheet("wipe") })
+                }
+            }
+            else -> {
+                PageHead("Help & about", "Version $APP_VERSION", onBack = back)
+                ListCard {
+                    ListRow("Questions and answers", "Pairing, fuel, weather, privacy", icon = "info", onClick = { act.sheet("faq") })
+                    Hairline(66.dp)
+                    ListRow("Report a problem", "Copy your app details and tell us", icon = "flag", onClick = { act.sheet("report") })
+                    Hairline(66.dp)
+                    ListRow("About Waylink", "Version, credits and licences", icon = "heart", onClick = { act.sheet("about") })
+                    Hairline(66.dp)
+                    ListRow("Refresh the app", "Latest version, data kept", icon = "refresh", onClick = { act.dev("refresh") })
+                }
+            }
+        }
+    } }
+}
+
+/** Sound, icons, fonts and styles: the "look-more" sheet's body, and the lower half of the Look & sound page (flat = false). */
+@Composable
+fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (String) -> Unit) {
+    Spacer(Modifier.height(if (flat) 16.dp else 12.dp))
+    ListCard(flat = flat) {
+        ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { toggle("sounds") }) })
+    }
+    Spacer(Modifier.height(12.dp))
+    ListCard(flat = flat) {
+        val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
+        val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
+        ListRow("Icons", "$appIcon · $look", icon = "sparkles", onClick = { open("pick-brand") })
+        Hairline(66.dp)
+        val title = app.waylink.ui.theme.Fonts.TITLE_NAMES[st.font] ?: "System"
+        val body = app.waylink.ui.theme.Fonts.BODIES.firstOrNull { it.first == st.bodyFont }?.second ?: "System"
+        ListRow("Fonts", "$title · $body", icon = "font", onClick = { open("pick-font") })
+        Hairline(66.dp)
+        ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { open("pick-ridechart") })
+        Hairline(66.dp)
+        ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { open("pick-progress") })
+        Hairline(66.dp)
+        ListRow("Classic tab bar", "Labels under the icons", icon = "grid", trailing = { Switch(st.classicTabBar, "Classic tab bar", { toggle("classicTabBar") }) })
+    }
+}

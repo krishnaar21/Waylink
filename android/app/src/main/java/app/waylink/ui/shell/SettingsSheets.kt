@@ -218,27 +218,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             }
         }
         "look-more" -> SheetSpec("Sound, icons & fonts", "Look & sound") {
-            val st = s.settings
-            Spacer(Modifier.height(16.dp))
-            ListCard(flat = true) {
-                ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { vm.toggleSetting("sounds") }) })
-            }
-            Spacer(Modifier.height(12.dp))
-            ListCard(flat = true) {
-                val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
-                val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
-                ListRow("Icons", "$appIcon · $look", icon = "sparkles", onClick = { nav.open("pick-brand") })
-                Hairline(66.dp)
-                val title = app.waylink.ui.theme.Fonts.TITLE_NAMES[st.font] ?: "System"
-                val body = app.waylink.ui.theme.Fonts.BODIES.firstOrNull { it.first == st.bodyFont }?.second ?: "System"
-                ListRow("Fonts", "$title · $body", icon = "font", onClick = { nav.open("pick-font") })
-                Hairline(66.dp)
-                ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { nav.open("pick-ridechart") })
-                Hairline(66.dp)
-                ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { nav.open("pick-progress") })
-                Hairline(66.dp)
-                ListRow("Classic tab bar", "Labels under the icons", icon = "grid", trailing = { Switch(st.classicTabBar, "Classic tab bar", { vm.toggleSetting("classicTabBar") }) })
-            }
+            LookMoreRows(s.settings, flat = true, open = { nav.open(it) }, toggle = { vm.toggleSetting(it) })
         }
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
             val c = W.c

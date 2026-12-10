@@ -248,14 +248,43 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
     val view = LocalView.current
     val awake = live.rec != null || (live.rideMode && s.settings.wakeLock)
     DisposableEffect(awake) { view.keepScreenOn = awake; onDispose { view.keepScreenOn = false } }
+    // Settings and its sub-pages ("set:riding"…) share one set of actions.
+    val computers = vm.computers.collectAsStateWithLifecycle().value.size
+    val settingsAct = object : SettingsActions {
+        override fun sheet(key: String) = openSheet(key)
+        override fun page(key: String) { page = key }
+        override fun help(key: String) = openSheet("help:$key")
+        override fun toggle(key: String) = vm.toggleSetting(key)
+        override fun theme(key: String) = vm.setTheme(key)
+        override fun accent(key: String) = vm.setAccent(key)
+        override fun sim(on: Boolean) = if (on) vm.simOn() else vm.simOff()
+        override fun soon(what: String) = vm.toast("$what comes in the next Android build.")
+        override fun dev(key: String) = when (key) {
+            "onboarding" -> vm.showOnboarding(true)
+            "splash" -> vm.showSplash()
+            "loading" -> vm.showLoading()
+            "pair-all" -> openSheet("pick-all")
+            // Android has no cached web build to fetch; reloading the screen keeps every bit of data.
+            "refresh" -> { vm.showLoading("Refreshing"); hostActivity?.recreate(); Unit }
+            else -> Unit
+        }
+        override fun scenario(key: String?) = vm.setScenario(key)
+        override fun click(on: Boolean) = vm.uiClick(on)
+        override fun tab(key: String) { Tab.values().firstOrNull { it.key == key }?.let { tab = it } }
+        override fun unlockDev() {
+            val on = !s.settings.devUnlocked
+            vm.toggleSetting("devUnlocked")
+            vm.toast(if (on) "Developer tools are on, at the end of Settings." else "Developer tools are hidden.")
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
         AnimatedContent(
             page ?: tab.key,
             transitionSpec = {
-                val push = targetState in PAGES && initialState !in PAGES
-                val pop = initialState in PAGES && targetState !in PAGES
+                val push = isPage(targetState) && !isPage(initialState)
+                val pop = isPage(initialState) && !isPage(targetState)
                 when {
                     // .view.push-in: pushIn .45s spring, from 26 % right and 20 % opacity
                     push -> (slideInHorizontally(tween(450, easing = app.waylink.ui.theme.Spring)) { (it * 0.26f).toInt() } +
@@ -303,33 +332,9 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                     override fun open(key: String) = openKey(key)
                 }, tabBarHeight)
                 "profile" -> ProfileScreen(s, back = { page = null }, sheet = openSheet, help = { openSheet("help:$it") }, bottom = tabBarHeight)
-                Tab.SETTINGS.key -> SettingsScreen(s, live, object : SettingsActions {
-                    override fun sheet(key: String) = openSheet(key)
-                    override fun page(key: String) { page = key }
-                    override fun help(key: String) = openSheet("help:$key")
-                    override fun toggle(key: String) = vm.toggleSetting(key)
-                    override fun theme(key: String) = vm.setTheme(key)
-                    override fun accent(key: String) = vm.setAccent(key)
-                    override fun sim(on: Boolean) = if (on) vm.simOn() else vm.simOff()
-                    override fun soon(what: String) = vm.toast("$what comes in the next Android build.")
-                    override fun dev(key: String) = when (key) {
-                        "onboarding" -> vm.showOnboarding(true)
-                        "splash" -> vm.showSplash()
-                        "loading" -> vm.showLoading()
-                        "pair-all" -> openSheet("pick-all")
-                        // Android has no cached web build to fetch; reloading the screen keeps every bit of data.
-                        "refresh" -> { vm.showLoading("Refreshing"); hostActivity?.recreate(); Unit }
-                        else -> Unit
-                    }
-                    override fun scenario(key: String?) = vm.setScenario(key)
-                    override fun click(on: Boolean) = vm.uiClick(on)
-                    override fun tab(key: String) { Tab.values().firstOrNull { it.key == key }?.let { tab = it } }
-                    override fun unlockDev() {
-                        val on = !s.settings.devUnlocked
-                        vm.toggleSetting("devUnlocked")
-                        vm.toast(if (on) "Developer tools are on, at the end of Settings." else "Developer tools are hidden.")
-                    }
-                }, tabBarHeight, onFocused = vm::clearFocus, computers = vm.computers.collectAsStateWithLifecycle().value.size)
+                Tab.SETTINGS.key -> SettingsScreen(s, live, settingsAct, tabBarHeight, onFocused = vm::clearFocus, computers = computers)
+                "set:riding", "set:calls", "set:alerts", "set:look", "set:data", "set:help" ->
+                    SettingsPage(key, s, live, settingsAct, tabBarHeight, back = { page = null }, onFocused = vm::clearFocus, computers = computers)
                 Tab.ROUTE.key -> app.waylink.ui.route.RouteScreen(s, live, vm, openSheet, tabBarHeight, way)
                 Tab.RIDES.key -> RidesScreen(s, live, object : RidesActions {
                     override fun record() = beginRec()
@@ -358,7 +363,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
             }
         }
         }
-        val shownTab = if (page == "logbook" || page == "fuel") Tab.TODAY else if (page == "profile") Tab.SETTINGS else tab
+        val shownTab = if (page == "logbook" || page == "fuel") Tab.TODAY else if (page == "profile" || page?.startsWith("set:") == true) Tab.SETTINGS else tab
         var skipTap by remember { mutableStateOf(0L) }
         // The tapped tab lights up on the very next frame; the screen swaps one frame later, so a heavy
         // screen never holds back the feedback under the finger.
@@ -442,7 +447,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         }
 
         androidx.compose.animation.AnimatedVisibility(live.rideMode, enter = fadeIn(tween(220)), exit = fadeOut(tween(200))) {
-            RideMode(s, live, way = way, onSettings = { vm.gotoRiding(); page = null; tab = Tab.SETTINGS }) { vm.openRideMode(false) }
+            RideMode(s, live, way = way, onSettings = { vm.gotoRiding(); tab = Tab.SETTINGS; page = "set:riding" }) { vm.openRideMode(false) }
         }
         androidx.compose.animation.AnimatedVisibility(live.call != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
             CallOverlay(live, vm::answerCall, vm::declineCall, vm::endCall)
@@ -453,6 +458,8 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
 }
 
 private val PAGES = setOf("logbook", "fuel", "profile")
+/** Inner pages slide in from the side: Logbook, Fuel, Profile and the Settings groups. */
+private fun isPage(k: String) = k in PAGES || k.startsWith("set:")
 
 /** Every sheet the app can show, by key ("svc:<id>", "help:reminders", "garage"). */
 internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetNav, host: ExtraHost): SheetSpec? {

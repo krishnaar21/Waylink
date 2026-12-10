@@ -89,6 +89,10 @@ class ScreenshotTest {
     @Test fun alerts() = shot("alerts", tab = Tab.ALERTS) { AlertsScreen(sample, live, noop(), 80.dp) }
     @Test fun alertsRecent() = shot("alerts-recent", tab = Tab.ALERTS) { AlertsScreen(sample, live, noop(), 80.dp, startTab = "recent") }
     @Test fun settings() = shot("settings", tab = Tab.SETTINGS) { SettingsScreen(sample, live, noop(), 80.dp) }
+    /** The Settings groups, each on its own page. */
+    @Test fun settingsPages() = listOf("riding", "calls", "alerts", "look", "data", "help").forEach { k ->
+        shot("settings-$k", tab = Tab.SETTINGS) { app.waylink.ui.shell.SettingsPage("set:$k", sample, live, noop(), 80.dp, back = {}) }
+    }
     @Test fun settingsDark() = shot("settings-dark", "sketchdark", Tab.SETTINGS) { SettingsScreen(sample, live, noop(), 80.dp) }
     // A phone-sized box: the shared 1900 dp canvas would push the slide text and buttons off the bottom.
     @Test fun onboarding() = shot("onboarding") { Box(Modifier.height(844.dp)) { app.waylink.ui.onboarding.Onboarding(freshState(), noop()) } }

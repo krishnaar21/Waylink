@@ -451,7 +451,7 @@ class ScenarioTest {
         fun has(t: String) = compose.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         assertTrue(has("Quick Actions")); assertTrue(!has("Shortcuts"))
         which = "settings"; compose.waitForIdle()
-        assertTrue(has("On the bike")); assertTrue(!has("Records & safety"))
+        assertTrue(has("Riding")); assertTrue(has("Look & sound")); assertTrue(!has("Records & safety"))
     }
 
     /** Every sheet opens without a crash, on the sample data and on the edge-case data. */
