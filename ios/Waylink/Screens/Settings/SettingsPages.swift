@@ -132,7 +132,7 @@ private struct AlertsPage: View {
         let need = Perms.needed(s, m)
         SubHead(title: "Alerts & permissions", sub: "Reminders and access")
         ListCard {
-            ListRow("Phone reminders", desc: "Reserve fuel, service due, papers expiring", icon: "bell") {
+            ListRow("Phone reminders", desc: "Fuel, service and papers due", icon: "bell") {
                 WSwitch(on: st.reminders, label: "Phone reminders") {
                     m.toggleSetting("reminders")
                     // Turning them on without iOS's OK asks, or leads to the permissions list.

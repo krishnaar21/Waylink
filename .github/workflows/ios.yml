@@ -83,6 +83,7 @@ jobs:
           xcodebuild test -project Waylink.xcodeproj -scheme Waylink -destination "platform=iOS Simulator,name=$NAME" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || { sed -n '/UITREE-BEGIN/,/UITREE-END/p' test.log | head -n 150; grep -E "error:|failed|XCTAssert|Test Case" test.log | tail -n 40; exit 1; }
           grep -E "Test Case|Executed" test.log | tail -n 20
+          grep -oE "IMG [a-z-]+\.png [A-Za-z0-9+/=]+" test.log || true
       - name: Contact sheet in the log
         if: success()
         run: |

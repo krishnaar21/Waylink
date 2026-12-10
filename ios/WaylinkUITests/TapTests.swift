@@ -1,4 +1,5 @@
 import XCTest
+import UIKit
 
 /// Taps the things riders tap most, on a real simulator, so a layout change that leaves them dead fails CI.
 final class TapTests: XCTestCase {
@@ -41,6 +42,13 @@ final class TapTests: XCTestCase {
         need(el(app, "ride-leave").waitForExistence(timeout: 5), "Ride mode didn't open", app)
     }
 
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        let img = app.screenshot().image
+        let w: CGFloat = 480, h = img.size.height * w / img.size.width
+        let small = UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { _ in img.draw(in: CGRect(x: 0, y: 0, width: w, height: h)) }
+        if let d = small.jpegData(compressionQuality: 0.7) { print("IMG \(name).png \(d.base64EncodedString())") }
+    }
+
     /// Settings groups open their own page, and the back button returns to Settings.
     func testSettingsGroups() {
         let app = launch()
@@ -49,6 +57,11 @@ final class TapTests: XCTestCase {
         tab.tap()
         let riding = app.staticTexts["Riding"].firstMatch
         need(riding.waitForExistence(timeout: 5), "Riding row missing", app)
+        // The whole Settings page for review: the top, then scrolled to the end, as small JPEGs in the CI log.
+        shot(app, "settings-top")
+        app.swipeUp(); app.swipeUp()
+        shot(app, "settings-end")
+        app.swipeDown(); app.swipeDown()
         riding.tap()
         need(app.staticTexts["Crash detection"].firstMatch.waitForExistence(timeout: 5), "Riding page didn't open", app)
         app.buttons["Back"].firstMatch.tap()
