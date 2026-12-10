@@ -215,9 +215,12 @@ private struct RideAutoBody: View {
     }
 }
 
-private struct LookMoreBody: View {
+/// Sound, icons, fonts and styles: a sheet's body, and the lower half of the Look & sound page (flat: false).
+struct LookMoreBody: View {
+    var flat = true
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
+    private func pick(_ k: String) { if flat { nav.open(k) } else { nav.openSheet(k) } }
     var body: some View {
         let st = m.s.settings
         let appIcon = AppIcon.STYLES.first { $0.0 == st.iconStyle }?.1 ?? "Classic"
@@ -226,20 +229,20 @@ private struct LookMoreBody: View {
         let bodyF = Fonts.BODIES.first { $0.0 == st.bodyFont }?.1 ?? "System"
         VStack(alignment: .leading, spacing: 0) {
             Gap(16)
-            ListCard(flat: true) {
+            ListCard(flat: flat) {
                 ListRow("Sound effects", desc: st.sounds ? "Engine start, clicks, revs" : "Off. The app stays silent", icon: "volume") {
                     WSwitch(on: st.sounds, label: "Sound effects") { m.toggleSetting("sounds") }
                 }
             }
             Gap(12)
-            ListCard(flat: true) {
-                ListRow("Icons", desc: "\(appIcon) · \(look)", icon: "sparkles") { nav.open("pick-brand") }
+            ListCard(flat: flat) {
+                ListRow("Icons", desc: "\(appIcon) · \(look)", icon: "sparkles") { pick("pick-brand") }
                 Hairline(start: 66)
-                ListRow("Fonts", desc: "\(title) · \(bodyF)", icon: "font") { nav.open("pick-font") }
+                ListRow("Fonts", desc: "\(title) · \(bodyF)", icon: "font") { pick("pick-font") }
                 Hairline(start: 66)
-                ListRow("Ride chart", desc: RIDE_CHARTS[st.rideChart.clamped(0, 2)], icon: "trips") { nav.open("pick-ridechart") }
+                ListRow("Ride chart", desc: RIDE_CHARTS[st.rideChart.clamped(0, 2)], icon: "trips") { pick("pick-ridechart") }
                 Hairline(start: 66)
-                ListRow("Progress style", desc: Looks.PROGRESS.first { $0.0 == st.progress }?.1 ?? "Fuel gauge", icon: "progress") { nav.open("pick-progress") }
+                ListRow("Progress style", desc: Looks.PROGRESS.first { $0.0 == st.progress }?.1 ?? "Fuel gauge", icon: "progress") { pick("pick-progress") }
                 Hairline(start: 66)
                 ListRow("Classic tab bar", desc: "Labels under the icons", icon: "settings", chevron: false) {
                     WSwitch(on: st.tabBar == "classic", label: "Classic tab bar") { m.setTabBar(st.tabBar == "classic" ? "pill" : "classic") }

@@ -371,14 +371,6 @@ struct LookCard: View {
                 }
             }
             .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 20)
-            Hairline()
-            // Sound, icons, fonts and chart styles open in one sheet, so this card stays short.
-            HStack {
-                Txt("Sound, icons & fonts", T.body.with(size: 15, weight: 600, lineHeight: 22.5), c.ink, maxLines: 1).frame(maxWidth: .infinity, alignment: .leading)
-                Ic("chev", size: 15, tint: c.ink3)
-            }
-            .padding(.horizontal, 18).padding(.vertical, 14)
-            .rowPress(label: "Sound, icons & fonts") { nav.openSheet("look-more") }
         }
         .card(20)
     }

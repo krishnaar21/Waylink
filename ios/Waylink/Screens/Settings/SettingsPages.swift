@@ -152,8 +152,9 @@ private struct AlertsPage: View {
 
 private struct LookPage: View {
     var body: some View {
-        SubHead(title: "Look & sound", sub: "Theme, accent and more")
+        SubHead(title: "Look & sound", sub: "Theme, accent, sound and icons")
         LookCard()
+        LookMoreBody(flat: false)
     }
 }
 
