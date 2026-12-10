@@ -76,9 +76,7 @@ struct SettingsScreen: View {
             ListCard {
                 ListRow("Riding", desc: "Ride mode, speed, crash, fuel", icon: "speed", end: ridingOn(st) == 0 ? "Off" : "\(ridingOn(st)) on") { nav.goPage("set:riding") }
                 Hairline(start: 66)
-                ListRow("Calls & messages", desc: Platform.caps.readMessages ? "Auto-reply and the handlebar" : "Driving Focus and the handlebar", icon: "phone") { nav.goPage("set:calls") }
-                Hairline(start: 66)
-                ListRow("Alerts & permissions", desc: "Reminders and access", icon: "bell", end: need == 0 ? "All set" : "\(need) needed") { nav.goPage("set:alerts") }
+                ListRow("Phone & alerts", desc: "Calls, messages and reminders", icon: "phone", end: need == 0 ? "All set" : "\(need) needed") { nav.goPage("set:phone") }
                 Hairline(start: 66)
                 ListRow("Look & sound", desc: "Theme, sound and icons", icon: "palette", end: lookSummary(st)) { nav.goPage("set:look") }
                 Hairline(start: 66)

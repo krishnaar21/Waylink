@@ -44,7 +44,7 @@ fun lookSummary(st: Settings): String {
     return "$theme · ${Accent.entries.firstOrNull { it.key == st.accent }?.label ?: "Rust"}"
 }
 
-/** The Settings sub-pages ("set:riding", "set:calls"…), each opened from a row on the Settings tab. */
+/** The Settings sub-pages ("set:riding", "set:phone"…), each opened from a row on the Settings tab. */
 @Composable
 fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bottom: Dp, back: () -> Unit, onFocused: () -> Unit = {}, computers: Int = 0) {
     val st = s.settings
@@ -96,8 +96,9 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                     }
                 }
             }
-            "set:calls" -> {
-                PageHead("Calls & messages", "Stay reachable while you ride", onBack = back)
+            "set:phone" -> {
+                PageHead("Phone & alerts", "Calls, messages and reminders", onBack = back)
+                SectionHead("Calls & messages")
                 val ctx = LocalContext.current
                 val tick = app.waylink.ui.route.rememberResumeTick()
                 ListCard {
@@ -114,11 +115,8 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                         ListRow("Music from the handlebar", "Tap plays or pauses, hold skips", icon = "volume", trailing = { Switch(st.handlebarMedia, "Music from the handlebar", { act.toggle("handlebarMedia") }) })
                     }
                 }
-            }
-            "set:alerts" -> {
-                PageHead("Alerts & permissions", "Reminders and access", onBack = back)
-                val ctx = LocalContext.current
-                val tick = app.waylink.ui.route.rememberResumeTick()
+                SectionGap()
+                SectionHead("Alerts & permissions")
                 val need = remember(tick, st.navSource, st.reminders) { app.waylink.ui.route.Perms.needed(ctx, s) }
                 ListCard {
                     ListRow("Phone reminders", "Fuel, service and papers due", icon = "bell", trailing = {

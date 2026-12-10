@@ -333,7 +333,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                 }, tabBarHeight)
                 "profile" -> ProfileScreen(s, back = { page = null }, sheet = openSheet, help = { openSheet("help:$it") }, bottom = tabBarHeight)
                 Tab.SETTINGS.key -> SettingsScreen(s, live, settingsAct, tabBarHeight, onFocused = vm::clearFocus, computers = computers)
-                "set:riding", "set:calls", "set:alerts", "set:look", "set:data", "set:help" ->
+                "set:riding", "set:phone", "set:look", "set:data", "set:help" ->
                     SettingsPage(key, s, live, settingsAct, tabBarHeight, back = { page = null }, onFocused = vm::clearFocus, computers = computers)
                 Tab.ROUTE.key -> app.waylink.ui.route.RouteScreen(s, live, vm, openSheet, tabBarHeight, way)
                 Tab.RIDES.key -> RidesScreen(s, live, object : RidesActions {

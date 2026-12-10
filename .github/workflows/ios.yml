@@ -57,7 +57,7 @@ jobs:
           for t in sheet:wipe sheet:svc sheet:rec:new sheet:odo; do
             shoot "$(echo "$t" | tr ':' '-')-light" sketch 0 "$t"
           done
-          for t in today route trips alerts settings page:set:riding page:set:calls page:set:alerts page:set:look page:set:data page:set:help page:logbook page:fuel page:profile sheet:garage sheet:sos sheet:quick; do
+          for t in today route trips alerts settings page:set:riding page:set:phone page:set:look page:set:data page:set:help page:logbook page:fuel page:profile sheet:garage sheet:sos sheet:quick; do
             n=$(echo "$t" | tr ':' '-')
             shoot "$n-light" sketch 0 "$t"
             shoot "$n-dark" sketchdark 1 "$t"

@@ -11,8 +11,7 @@ struct SettingsPage: View {
         Page(bottom: TABBAR_H) {
             switch key {
             case "set:riding": RidingPage()
-            case "set:calls": CallsPage()
-            case "set:alerts": AlertsPage()
+            case "set:phone": PhonePage()
             case "set:look": LookPage()
             case "set:data": DataPage()
             default: HelpPage()
@@ -84,13 +83,24 @@ private struct RidingPage: View {
     }
 }
 
+/// Calls, messages, reminders and permissions on one page.
+private struct PhonePage: View {
+    var body: some View {
+        SubHead(title: "Phone & alerts", sub: "Calls, messages and reminders")
+        SectionHead("Calls & messages")
+        CallsPage()
+        SectionGap()
+        SectionHead("Alerts & permissions")
+        AlertsPage()
+    }
+}
+
 private struct CallsPage: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
 
     var body: some View {
         let s = m.s, st = s.settings
-        SubHead(title: "Calls & messages", sub: "Stay reachable while you ride")
         ListCard {
             if Platform.caps.readMessages {
                 ListRow("Auto-reply", desc: "Texts back while you ride", icon: "chat", end: st.autoReply ? "On" : "Off") { nav.openSheet("autoreply") }
@@ -130,7 +140,6 @@ private struct AlertsPage: View {
         let _ = tick
         let s = m.s, st = s.settings
         let need = Perms.needed(s, m)
-        SubHead(title: "Alerts & permissions", sub: "Reminders and access")
         ListCard {
             ListRow("Phone reminders", desc: "Fuel, service and papers due", icon: "bell") {
                 WSwitch(on: st.reminders, label: "Phone reminders") {
