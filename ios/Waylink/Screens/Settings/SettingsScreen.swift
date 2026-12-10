@@ -20,8 +20,9 @@ struct SettingsScreen: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
-    @State private var flash = 0.0
     @State private var taps = 0
+    @State private var tick = 0
+    @Environment(\.scenePhase) private var phase
 
     private func unlockDev() {
         let on = !m.s.settings.devUnlocked
@@ -32,6 +33,8 @@ struct SettingsScreen: View {
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle, st = s.settings
         let conn = connText(s, live)
+        let _ = tick
+        let need = Perms.needed(s, m)
         Page(bottom: TABBAR_H) {
             PageHead("Settings", sub: "Profile, bikes and look")
             if let sc = live.scenario { PreviewBar(kind: sc) { m.setScenario(nil) }; Gap(12) }
@@ -68,8 +71,22 @@ struct SettingsScreen: View {
             }
             .card(20)
 
+            // Everything else opens its own page, so the top level fits about one screen. Each row shows its state.
+            SectionGap()
+            ListCard {
+                ListRow("Riding", desc: "Ride mode, speed, crash, fuel", icon: "speed", end: ridingOn(st) == 0 ? "Off" : "\(ridingOn(st)) on") { nav.goPage("set:riding") }
+                Hairline(start: 66)
+                ListRow("Calls & messages", desc: Platform.caps.readMessages ? "Auto-reply and the handlebar" : "Driving Focus and the handlebar", icon: "phone") { nav.goPage("set:calls") }
+                Hairline(start: 66)
+                ListRow("Alerts & permissions", desc: "Reminders and what Waylink can use", icon: "bell", end: need == 0 ? "All set" : "\(need) needed") { nav.goPage("set:alerts") }
+                Hairline(start: 66)
+                ListRow("Look & sound", desc: "Theme, accent, icons and fonts", icon: "palette", end: lookSummary(st)) { nav.goPage("set:look") }
+                Hairline(start: 66)
+                ListRow("Data & region", desc: "Country, backup and computers", icon: "folder", end: s.country.name) { nav.goPage("set:data") }
+            }
+
             // .support-card: card, 44 heart tile in ink 7 %, bold title, ink-2 line.
-            Gap(30)
+            Gap(12)
             HStack(spacing: 14) {
                 Ic("love", size: 22, tint: c.ink)
                     .frame(width: 44, height: 44)
@@ -84,89 +101,9 @@ struct SettingsScreen: View {
             .padding(.leading, 14).padding(.trailing, 16).padding(.vertical, 16)
             .card(20)
             .pressable(label: "Support Waylink") { nav.openSheet("support") }
-
-            SectionGap()
-            // #sec-riding: the ride mode hint lands here (goto-riding), then a 1.6 s accent ring (secFlash).
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHead("Riding", help: { nav.help("riding") })
-                ListCard {
-                    // The three ride-mode switches live together in one sheet.
-                    let autoOn = [st.autoRide, st.autoRecord, st.wakeLock].filter { $0 }.count
-                    ListRow("Ride mode", desc: "What happens by itself", icon: "speed", end: autoOn == 0 ? "Off" : "\(autoOn) on") { nav.openSheet("ride-auto") }
-                    Hairline(start: 66)
-                    ListRow("Speed alert", desc: "Buzz when you pass a speed", icon: "alert", end: st.speedAlert > 0 ? "\(st.speedAlert) km/h" : "Off") { nav.openSheet("speed") }
-                    if Platform.caps.readMessages {
-                        Hairline(start: 66)
-                        ListRow("Auto-reply", desc: "Texts back while you ride", icon: "chat", end: st.autoReply ? "On" : "Off") { nav.openSheet("autoreply") }
-                    } else {
-                        // iPhone: Driving Focus does the replying; the guide shows how to set it up.
-                        Hairline(start: 66)
-                        ListRow("Auto-reply", desc: "Set up Driving Focus to text back", icon: "chat", end: "Guide") { nav.openSheet("ios-focus") }
-                    }
-                    Hairline(start: 66)
-                    ListRow("Crash detection", desc: "A hard fall starts SOS", icon: "siren", end: st.crashDetect ? "On" : "Off") { nav.openSheet("crash") }
-                    Hairline(start: 66)
-                    ListRow("Low fuel nudge", desc: "Pumps nearby when range is low", icon: "fuel") {
-                        WSwitch(on: st.fuelNudge, label: "Low fuel nudge") { m.toggleSetting("fuelNudge") }
-                    }
-                }
-                .overlay(
-                    RoundedRectangle(cornerRadius: 21.5, style: .continuous)
-                        .strokeBorder(c.accent.opacity(0.45 * flash), lineWidth: 3)
-                        .padding(-1.5)
-                        .allowsHitTesting(false)
-                )
-            }
-            .task(id: live.focus) {
-                guard live.focus == "riding" else { return }
-                try? await Task.sleep(nanoseconds: 450_000_000)
-                flash = 1
-                try? await Task.sleep(nanoseconds: 960_000_000)
-                withAnimation(.easeOut(duration: 0.64)) { flash = 0 }
-                m.clearFocus()
-            }
-
-            // Only for a bike with the Bluetooth display; older bikes skip the section.
-            if v.display {
-                SectionGap()
-                SectionHead("On the bike")
-                ListCard { ListRow("What the bike shows", desc: "Sample display and street names", icon: "bike") { nav.openSheet("cluster:all") } }
-            }
-
-            SectionGap()
-            SectionHead("Phone")
-            PhoneCard()
-
-            SectionGap()
-            SectionHead("Look & sound")
-            LookCard()
-
-            SectionGap()
-            SectionHead("Data & region", help: { nav.help("backup") })
+            Gap(12)
             ListCard {
-                ListRow("Country", desc: "Currency and SOS", icon: "globe", end: s.country.name) { nav.openSheet("country") }
-                Hairline(start: 66)
-                ListRow("Backup & restore", desc: "Save, move or bring back your data", icon: "down") { nav.openSheet("backup") }
-                Hairline(start: 66)
-                ListRow("Linked computers", desc: "See your garage on a bigger screen", icon: "grid", end: m.computers.isEmpty ? "None" : "\(m.computers.count)") { nav.openSheet("computers") }
-                Hairline(start: 66)
-                // One row; the sheet offers the two strengths (data only, or a fresh install).
-                ListRow("Erase & reset", desc: s.sample ? "Clear the sample data, or start fresh" : "Clear your data, or start fresh", icon: "trash", danger: true) { nav.openSheet("wipe") }
-            }
-
-            SectionGap()
-            SectionHead("Help & about")
-            ListCard {
-                ListRow("Questions and answers", desc: "Pairing, fuel, weather, privacy", icon: "info") { nav.openSheet("faq") }
-                Hairline(start: 66)
-                ListRow("Report a problem", desc: "Copy your app details and tell us", icon: "flag") { nav.openSheet("report") }
-                Hairline(start: 66)
-                ListRow("About Waylink", desc: "Version \(APP_VERSION), credits and licences", icon: "heart") { nav.openSheet("about") }
-                Hairline(start: 66)
-                ListRow("Refresh the app", desc: "Latest version, data kept", icon: "refresh") {
-                    // iPhone has no cached web build to fetch; reloading keeps every bit of data.
-                    m.showLoading("Refreshing"); m.refreshWeather()
-                }
+                ListRow("Help & about", desc: "Questions, report a problem, version", icon: "info") { nav.goPage("set:help") }
             }
 
             if st.devUnlocked || live.scenario != nil { DevCard(unlock: unlockDev) }
@@ -188,53 +125,20 @@ struct SettingsScreen: View {
             .frame(maxWidth: .infinity)
         }
         .environment(\.bigRowIcons, true)
-    }
-}
-
-private struct PhoneCard: View {
-    @EnvironmentObject var m: AppModel
-    @EnvironmentObject var nav: Shell
-    @Environment(\.scenePhase) private var phase
-    @State private var tick = 0
-    var body: some View {
-        let _ = tick
-        let s = m.s, st = s.settings
-        let need = Perms.needed(s, m)
-        ListCard {
-            ListRow("Permissions", desc: "What Waylink can use", icon: "shield", end: need == 0 ? "All set" : "\(need) needed") { nav.openSheet("perms") }
-            Hairline(start: 66)
-            ListRow("Phone reminders", desc: "Reserve fuel, service due, papers expiring", icon: "bell") {
-                WSwitch(on: st.reminders, label: "Phone reminders") {
-                    m.toggleSetting("reminders")
-                    // Turning them on without iOS's OK asks, or leads to the permissions list.
-                    if !st.reminders {
-                        if Perms.notify == .notDetermined { Reminders.ask { _ in Perms.refresh { tick += 1 } } }
-                        else if Perms.notify == .denied { nav.openSheet("perms") }
-                    }
-                }
-            }
-            // iPhone keeps callers and answering to itself; these say so and show the iPhone's own way.
-            if !Platform.caps.readMessages {
-                Hairline(start: 66)
-                ListRow("Answer from the handlebar", desc: "Auto-Answer and a helmet headset", icon: "phone") { nav.openSheet("ios-answer") }
-                if WhatsAppApp.both {
-                    Hairline(start: 66)
-                    ListRow("WhatsApp opens", desc: "Regular or Business", icon: "chat", end: WhatsAppApp.choice == "business" ? "Business" : "WhatsApp") { nav.openSheet("wa-pick:set") }
-                }
-                Hairline(start: 66)
-                ListRow("Caller names", desc: "iPhone shows “Phone call” on the bike", icon: "info") { nav.openSheet("ios-callers") }
-            }
-            // Only displays that Bajaj says control music (the NS400Z) send presses outside a call.
-            if s.model.connect?.music == true {
-                Hairline(start: 66)
-                ListRow("Music from the handlebar", desc: "Tap plays or pauses, hold skips", icon: "volume") {
-                    WSwitch(on: st.handlebarMedia, label: "Music from the handlebar") { m.toggleSetting("handlebarMedia") }
-                }
-            }
-        }
         .onAppear { Perms.refresh { tick += 1 } }
         .onChange(of: phase) { _, p in if p == .active { Perms.refresh { tick += 1 } } }
     }
+}
+
+/// How many riding helpers are on: ride mode (any of its three), speed alert, crash detection, low fuel nudge.
+func ridingOn(_ st: Settings) -> Int {
+    [st.autoRide || st.autoRecord || st.wakeLock, st.speedAlert > 0, st.crashDetect, st.fuelNudge].filter { $0 }.count
+}
+
+/// "Paper · Blue", or "Auto · Blue" when the theme follows the phone.
+func lookSummary(_ st: Settings) -> String {
+    let theme = THEMES.first { $0[0] == st.theme }?[1] ?? "Auto"
+    return "\(theme) · \(Accent(rawValue: st.accent)?.label ?? "Rust")"
 }
 
 private struct DevCard: View {
@@ -415,7 +319,7 @@ private func hexColor(_ h: String) -> Color {
 }
 
 /// Themes, accents, and the "Sound, icons & fonts" row (.themecard).
-private struct LookCard: View {
+struct LookCard: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c

@@ -57,7 +57,7 @@ jobs:
           for t in sheet:wipe sheet:svc sheet:rec:new sheet:odo; do
             shoot "$(echo "$t" | tr ':' '-')-light" sketch 0 "$t"
           done
-          for t in today route trips alerts settings page:logbook page:fuel page:profile sheet:garage sheet:sos sheet:quick; do
+          for t in today route trips alerts settings page:set:riding page:set:calls page:set:alerts page:set:look page:set:data page:set:help page:logbook page:fuel page:profile sheet:garage sheet:sos sheet:quick; do
             n=$(echo "$t" | tr ':' '-')
             shoot "$n-light" sketch 0 "$t"
             shoot "$n-dark" sketchdark 1 "$t"
@@ -108,6 +108,11 @@ jobs:
               im = im.crop((0, int(H * 0.78), W, H)).resize((600, int(H * 0.22 * 600 / W)))
               b = io.BytesIO(); im.save(b, "JPEG", quality=75)
               print("IMG bar-" + n + ".png " + base64.b64encode(b.getvalue()).decode())
+          # Settings and its sub-pages, readable size.
+          for f in sorted(glob.glob("shots/settings-*.png") + glob.glob("shots/page-set-*.png")):
+              im = Image.open(f).convert("RGB"); im = im.resize((480, int(im.height * 480 / im.width)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=70)
+              print("IMG " + f.split("/")[-1] + " " + base64.b64encode(b.getvalue()).decode())
           for f in sorted(glob.glob("textshots/*.png")):
               im = Image.open(f).convert("RGB"); im = im.resize((480, int(im.height * 480 / im.width)))
               b = io.BytesIO(); im.save(b, "JPEG", quality=70)

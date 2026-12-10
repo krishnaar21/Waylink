@@ -169,7 +169,7 @@ private struct MainView: View {
     var body: some View {
         let s = m.s, live = m.live
         let key = nav.page ?? nav.tab.rawValue
-        let shownTab: Tab = nav.page == "logbook" || nav.page == "fuel" ? .today : nav.page == "profile" ? .settings : nav.tab
+        let shownTab: Tab = nav.page == "logbook" || nav.page == "fuel" ? .today : nav.page == "profile" || nav.page?.hasPrefix("set:") == true ? .settings : nav.tab
         ZStack {
             PullToRefresh(enabled: nav.stack.isEmpty && !live.rideMode, onRefresh: { if nav.page == nil { m.pullRefresh(tab: nav.tab.rawValue) } }) {
                 ZStack {
@@ -196,7 +196,7 @@ private struct MainView: View {
             }
             SheetHost().zIndex(3)
             if live.rideMode {
-                RideMode(s: s, live: live, onSettings: { m.gotoRiding(); nav.goTab(.settings) }) { m.openRideMode(false) }
+                RideMode(s: s, live: live, onSettings: { m.gotoRiding(); nav.goTab(.settings); nav.goPage("set:riding") }) { m.openRideMode(false) }
                     .transition(.opacity.animation(.easeInOut(duration: 0.2))).zIndex(4)
             }
             if let call = live.call {
@@ -262,6 +262,7 @@ private struct MainView: View {
         case "logbook": LogbookScreen()
         case "fuel": FuelScreen()
         case "profile": ProfileScreen()
+        case let k where k.hasPrefix("set:"): SettingsPage(key: k)
         case "today": TodayScreen()
         case "route": RouteScreen()
         case "trips": RidesScreen()

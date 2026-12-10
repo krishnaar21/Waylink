@@ -40,4 +40,18 @@ final class TapTests: XCTestCase {
         ride.tap()
         need(el(app, "ride-leave").waitForExistence(timeout: 5), "Ride mode didn't open", app)
     }
+
+    /// Settings groups open their own page, and the back button returns to Settings.
+    func testSettingsGroups() {
+        let app = launch()
+        let tab = el(app, "tab-settings")
+        need(tab.waitForExistence(timeout: 20), "settings tab missing", app)
+        tab.tap()
+        let riding = app.staticTexts["Riding"].firstMatch
+        need(riding.waitForExistence(timeout: 5), "Riding row missing", app)
+        riding.tap()
+        need(app.staticTexts["Crash detection"].firstMatch.waitForExistence(timeout: 5), "Riding page didn't open", app)
+        app.buttons["Back"].firstMatch.tap()
+        need(app.staticTexts["Look & sound"].firstMatch.waitForExistence(timeout: 5), "Back didn't return to Settings", app)
+    }
 }
