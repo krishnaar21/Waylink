@@ -144,7 +144,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                     Hairline(66.dp)
                     ListRow("Backup & restore", "Save, move or bring back your data", icon = "down", onClick = { act.sheet("backup") })
                     Hairline(66.dp)
-                    ListRow("Linked computers", "See your garage on a bigger screen", icon = "grid", end = if (computers == 0) "None" else "$computers", onClick = { act.sheet("computers") })
+                    ListRow("Linked computers", "Your garage on a big screen", icon = "grid", end = if (computers == 0) "None" else "$computers", onClick = { act.sheet("computers") })
                 }
                 // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
                 SectionGap()

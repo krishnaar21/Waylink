@@ -168,9 +168,9 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
             Hairline(66.dp)
             ListRow("Calls & messages", "Auto-reply and the handlebar", icon = "phone", end = if (st.autoReply) "On" else "Off", onClick = { act.page("set:calls") })
             Hairline(66.dp)
-            ListRow("Alerts & permissions", "Reminders and what Waylink can use", icon = "bell", end = if (need == 0) "All set" else "$need needed", onClick = { act.page("set:alerts") })
+            ListRow("Alerts & permissions", "Reminders and access", icon = "bell", end = if (need == 0) "All set" else "$need needed", onClick = { act.page("set:alerts") })
             Hairline(66.dp)
-            ListRow("Look & sound", "Theme, accent, icons and fonts", icon = "palette", end = lookSummary(st), onClick = { act.page("set:look") })
+            ListRow("Look & sound", "Theme, sound and icons", icon = "palette", end = lookSummary(st), onClick = { act.page("set:look") })
             Hairline(66.dp)
             ListRow("Data & region", "Country, backup and computers", icon = "folder", end = s.country.name, onClick = { act.page("set:data") })
         }

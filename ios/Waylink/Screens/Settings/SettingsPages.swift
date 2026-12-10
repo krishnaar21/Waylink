@@ -170,7 +170,7 @@ private struct DataPage: View {
             Hairline(start: 66)
             ListRow("Backup & restore", desc: "Save, move or bring back your data", icon: "down") { nav.openSheet("backup") }
             Hairline(start: 66)
-            ListRow("Linked computers", desc: "See your garage on a bigger screen", icon: "grid", end: m.computers.isEmpty ? "None" : "\(m.computers.count)") { nav.openSheet("computers") }
+            ListRow("Linked computers", desc: "Your garage on a big screen", icon: "grid", end: m.computers.isEmpty ? "None" : "\(m.computers.count)") { nav.openSheet("computers") }
         }
         // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
         SectionGap()
