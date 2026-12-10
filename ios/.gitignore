@@ -1,0 +1,8 @@
+build/
+shots/
+build.log
+*.xcuserstate
+xcuserdata/
+.build/
+Core/.build/
+DerivedData/

@@ -1,0 +1,105 @@
+# Builds the iPhone app on a Mac, runs the shared-core tests, and takes simulator screenshots of each screen.
+# Installing on a phone is done from Xcode with free signing (see ios/README.md); nothing here is signed.
+name: iOS
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Test the shared core
+        working-directory: ios/Core
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tail -n 80
+      - name: Build for the simulator
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          xcodebuild -project Waylink.xcodeproj -scheme Waylink -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES build > build.log 2>&1 || true
+          grep -E "^/.*error:" build.log | sort -u | sed 's|.*/ios/||' | head -n 150 || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Screenshots
+        timeout-minutes: 15
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
+          echo "device $DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          APP=$(find build/Build/Products -name "Waylink.app" -maxdepth 3 | head -n 1)
+          xcrun simctl install "$DEV" "$APP"
+          mkdir -p shots
+          shoot() { # name, theme, dark, shot, [extra launch args]
+            xcrun simctl terminate "$DEV" app.waylink.ios >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEV" app.waylink.ios -shot "$4" -theme "$2" -dark "$3" -sample 1 $5 >/dev/null
+            sleep 5
+            xcrun simctl io "$DEV" screenshot "shots/$1.png" >/dev/null
+            echo "shot $1"
+          }
+          shoot onboarding-light sketch 0 onb "-fresh 1"
+          for t in sheet:wipe sheet:svc sheet:rec:new sheet:odo; do
+            shoot "$(echo "$t" | tr ':' '-')-light" sketch 0 "$t"
+          done
+          for t in today route trips alerts settings page:logbook page:fuel page:profile sheet:garage sheet:sos sheet:quick; do
+            n=$(echo "$t" | tr ':' '-')
+            shoot "$n-light" sketch 0 "$t"
+            shoot "$n-dark" sketchdark 1 "$t"
+          done
+          shoot today-cool paper 0 today
+          shoot today-night obsidian 1 today
+          ls shots
+      - name: Tap test
+        if: success() || failure()
+        timeout-minutes: 20
+        run: |
+          # Taps the tab bar, the + button and Ride mode on the simulator, so a layout change can't leave them dead.
+          NAME=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
+          set -o pipefail
+          xcodebuild test -project Waylink.xcodeproj -scheme Waylink -destination "platform=iOS Simulator,name=$NAME" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || { sed -n '/UITREE-BEGIN/,/UITREE-END/p' test.log | head -n 150; grep -E "error:|failed|XCTAssert|Test Case" test.log | tail -n 40; exit 1; }
+          grep -E "Test Case|Executed" test.log | tail -n 20
+      - name: Contact sheet in the log
+        if: success()
+        run: |
+          # One small JPEG of every screen, as base64 on the last log line, for reviewers without artifact access.
+          python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob("shots/*.png"))
+          w, cols = 180, 6
+          ims = [Image.open(f).convert("RGB") for f in files]
+          h = int(ims[0].height * w / ims[0].width)
+          rows = (len(ims) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * w, rows * h), "white")
+          for i, im in enumerate(ims):
+              sheet.paste(im.resize((w, h)), ((i % cols) * w, (i // cols) * h))
+          b = io.BytesIO(); sheet.save(b, "JPEG", quality=45)
+          print("ORDER " + " ".join(f.split("/")[-1] for f in files))
+          print("SHEET " + base64.b64encode(b.getvalue()).decode())
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: |
+            ios/shots
+            ios/build.log
+          if-no-files-found: ignore
