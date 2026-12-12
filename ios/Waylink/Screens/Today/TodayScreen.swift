@@ -158,33 +158,44 @@ private struct HeroCard: View {
         let colors = v.tone == .OVERDUE ? c.heroBad : (v.tone == .SOON || reserve) ? c.heroSoon : c.heroOk
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                BikeArt(radius: 12, colour: veh.colour, photo: veh.photo).frame(width: 52, height: 52)
+                BikeArt(radius: 11, colour: veh.colour, photo: veh.photo).frame(width: 44, height: 44)
                 VStack(alignment: .leading, spacing: 0) {
                     Txt(vehicleTitle(s), T.rowTitle.with(size: 16), c.ink, maxLines: 1)
                     Txt("\(veh.nickname.isBlank ? s.model.series : modelName(s, s.model)) · \(f.short(veh.odo)) km", T.rowSub, c.ink2, maxLines: 1)
-                    Txt(veh.plate.ifBlank("No number plate").uppercased(), T.plate, c.ink3, maxLines: 1).padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Circle().fill(c.inkA(0.06)).frame(width: 30, height: 30).overlay(Ic("updown", size: 16, tint: c.ink2)).frame(maxHeight: .infinity, alignment: .top)
+                Circle().fill(c.inkA(0.06)).frame(width: 30, height: 30).overlay(Ic("updown", size: 16, tint: c.ink2))
             }
             .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
             .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
             VStack(alignment: .leading, spacing: 0) {
-                Gap(18)
-                Txt(v.word, T.verdict.with(size: 32), c.ink).accessibilityAddTraits(.isHeader)
-                Gap(4)
-                Txt(line, T.lead, c.ink2)
+                // Lean (Krishna, 2026-12-12): the verdict word, and only what needs doing as small chips. No extra lines.
                 Gap(16)
-                if v.over + v.soon > 0 { Segs(tones: v.bar.map { $0 == .OVERDUE ? Tone.bad : $0 == .SOON ? Tone.soon : Tone.ok }, height: 7, gap: 4) }
-                else { Txt("All \(v.ok) jobs on track", T.eyebrow, c.ink3) }
+                Txt(v.word, T.verdict.with(size: 24, lineHeight: 28), c.ink).accessibilityAddTraits(.isHeader)
+                let chips: [(Color, String)] = (v.over > 0 ? [(c.red, v.over == 1 ? "1 overdue" : "\(v.over) overdue")] : [])
+                    + (v.soon > 0 ? [(c.amber, "\(v.soon) due soon")] : [])
+                    + (reserve ? [(c.amber, "Fuel on reserve")] : [])
+                if !chips.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(Array(chips.enumerated()), id: \.offset) { _, ch in
+                            HStack(spacing: 6) {
+                                Circle().fill(ch.0).frame(width: 6, height: 6)
+                                Txt(ch.1, T.rowSub.with(size: 12.5, weight: 500), c.ink, maxLines: 1)
+                            }
+                            .padding(.leading, 9).padding(.trailing, 11).padding(.vertical, 5)
+                            .background(ch.0.opacity(0.12), in: Capsule())
+                        }
+                    }
+                    .padding(.top, 10)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .pressable(label: "\(v.word). \(line)") { nav.goPage("logbook") }
             // No Bluetooth display on this bike: nothing to link, so the link line goes.
             if veh.display {
-                Gap(16)
+                Gap(14)
                 Hairline()
                 HeroLink()
             }
@@ -249,7 +260,7 @@ private struct Shortcuts: View {
         let rec = m.live.rec != nil
         let items: [(String, String, String)] = [
             ("fuel", "Log fuel", "fuel:new"),
-            rec ? ("stop", "End ride", "rec-end") : ("play", "Record", "record"),
+            rec ? ("stop", "End ride", "rec-end") : ("play", "Record", "rec-start"),
             ("parking", "Parking", "parking"),
             ("speed", "Ride mode", "ride"),
             ("grid", "All", "quick"),

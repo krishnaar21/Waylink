@@ -248,29 +248,44 @@ private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdic
     }
     Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(listOf(androidx.compose.ui.graphics.lerp(c.card, colors.first(), 0.4f), c.card))).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
-            BikeArt(Modifier.size(52.dp), 12.dp, veh.colour, veh.photo)
+            BikeArt(Modifier.size(44.dp), 11.dp, veh.colour, veh.photo)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 16.sp), c.ink, maxLines = 1)
                 Txt("${if (veh.nickname.isNotBlank()) modelName(s, s.model) else s.model.series} · ${f.short(veh.odo)} km", T.rowSub, c.ink2, maxLines = 1)
-                Txt(veh.plate.ifBlank { "No number plate" }.uppercase(), T.plate, c.ink3, Modifier.padding(top = 2.dp), maxLines = 1)
             }
-            Box(Modifier.align(Alignment.Top).size(30.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(30.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
                 Ic("updown", size = 16.dp, tint = c.ink2)
             }
         }
+        // Lean (Krishna, 2026-12-12): the verdict word, and only what needs doing as small chips. No extra lines.
         Column(Modifier.fillMaxWidth().pressable(label = "${v.word}. $line", onClick = act::logbook)) {
-            Spacer(Modifier.height(18.dp))
-            Txt(v.word, T.verdict.copy(fontSize = 32.sp, lineHeight = 34.sp), c.ink, Modifier.semantics { heading() })
-            Spacer(Modifier.height(4.dp))
-            Txt(line, T.lead, c.ink2)
             Spacer(Modifier.height(16.dp))
-            if (v.over + v.soon > 0) Segs(v.bar.map { when (it) { Due.OVERDUE -> Tone.BAD; Due.SOON -> Tone.SOON; Due.OK -> Tone.OK } }, height = 7.dp, gap = 4.dp)
-            else Txt("All ${v.ok} jobs on track", T.eyebrow, c.ink3)
+            Txt(v.word, T.verdict.copy(fontSize = 24.sp, lineHeight = 28.sp), c.ink, Modifier.semantics { heading() })
+            val chips = buildList {
+                if (v.over > 0) add(c.red to (if (v.over == 1) "1 overdue" else "${v.over} overdue"))
+                if (v.soon > 0) add(c.amber to "${v.soon} due soon")
+                if (reserve) add(c.amber to "Fuel on reserve")
+            }
+            if (chips.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    chips.forEach { (tone, text) ->
+                        Row(
+                            Modifier.clip(CircleShape).background(tone.copy(alpha = 0.12f)).padding(start = 9.dp, end = 11.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(6.dp).clip(CircleShape).background(tone))
+                            Spacer(Modifier.width(6.dp))
+                            Txt(text, T.rowSub.copy(fontSize = 12.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), c.ink, maxLines = 1)
+                        }
+                    }
+                }
+            }
         }
         // No Bluetooth display on this bike: nothing to link, so the link line goes.
         if (veh.display) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
             Hairline()
             HeroLink(s, live, act)
         }
@@ -317,7 +332,7 @@ private fun Shortcuts(live: Live, act: TodayActions) {
     val rec = live.rec
     val items = listOf(
         Triple("fuel", "Log fuel", "fuel:new"),
-        if (rec != null) Triple("stop", "End ride", "rec-end") else Triple("play", "Record", "record"),
+        if (rec != null) Triple("stop", "End ride", "rec-end") else Triple("play", "Record", "rec-start"),
         Triple("parking", "Parking", "parking"),
         Triple("speed", "Ride mode", "ride"),
     )
