@@ -218,9 +218,11 @@ fun ListRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            val big = LocalBigRowIcons.current
+            // With a second line, the tile is as tall as the two lines of text, so the row looks balanced (Krishna, 2026-12-12).
+            val big = LocalBigRowIcons.current || desc != null
+            val tall = if (desc == null) 44.dp else if (compact) 42.dp else 46.dp
             IconTile(
-                icon, size = if (big) 44.dp else 36.dp, radius = if (big) 13.dp else 10.dp, iconSize = if (big) 24.dp else 19.dp,
+                icon, size = if (big) tall else 36.dp, radius = if (big) 13.dp else 10.dp, iconSize = if (big) 22.dp else 19.dp,
                 bg = if (danger) c.tintRed else c.bg, tint = if (danger) c.red else c.ink2,
             )
             Spacer(Modifier.width(14.dp))

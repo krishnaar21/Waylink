@@ -182,7 +182,10 @@ struct ListRow<Trailing: View>: View {
     var body: some View {
         let row = HStack(spacing: 0) {
             if let icon {
-                IconTile(icon, size: big ? 44 : 36, radius: big ? 13 : 10, iconSize: big ? 24 : 19,
+                // With a second line, the tile is as tall as the two lines of text, so the row looks balanced (Krishna, 2026-12-12).
+                let tall: CGFloat = desc == nil ? 44 : compact ? 42 : 46
+                let large = big || desc != nil
+                IconTile(icon, size: large ? tall : 36, radius: large ? 13 : 10, iconSize: large ? 22 : 19,
                          bg: danger ? c.tintRed : c.bg, tint: danger ? c.red : c.ink2)
                 Spacer().frame(width: 14)
             }
