@@ -203,10 +203,14 @@ fun CircleBtn(icon: String, label: String, onClick: () -> Unit, modifier: Modifi
     ) { Ic(icon, size = iconSize ?: if (flat) 18.dp else 20.dp, tint = tint) }
 }
 
-/** Section header: "Readings" on the left, an optional link or tag on the right. */
+/**
+ * Section header: "Readings" on the left, an optional link or tag on the right.
+ * Inset 16 on both sides so the title starts where the card's rounded corner ends, and 10 extra on top
+ * so sections breathe on every page (Krishna, 2026-12-12).
+ */
 @Composable
 fun SectionHead(title: String, modifier: Modifier = Modifier, help: (() -> Unit)? = null, right: @Composable RowScope.() -> Unit = {}) {
-    Row(modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Txt(title, T.section, W.c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
             if (help != null) {

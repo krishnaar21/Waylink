@@ -74,6 +74,8 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    // Progressive blur behind the floating tab bar (Chris Banes, Apache 2.0); falls back to a fade before Android 12.
+    implementation(libs.haze)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.androidx.test.junit)

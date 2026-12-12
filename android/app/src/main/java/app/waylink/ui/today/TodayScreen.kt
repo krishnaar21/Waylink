@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -165,12 +166,8 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         Spacer(Modifier.height(if (live.scenario != null) 14.dp else 22.dp))
         SearchLauncher { act.open("search") }
         Spacer(Modifier.height(14.dp))
-        BikeCard(s, live, f, good, verdict.ok, act)
-
-        if (!good) {
-            Spacer(Modifier.height(12.dp))
-            Hero(verdict, line, fs.onReserve, act::logbook)
-        }
+        // One hero holds the bike, the verdict and the link: the three things that used to be three boxes.
+        HeroCard(s, live, f, verdict, line, fs.onReserve, act)
 
         // Low fuel nudge: range under 50 km or on reserve, with pumps nearby or straight navigation to the nearest.
         val range = fs.range
@@ -179,33 +176,24 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
             FuelNudge(range, f, { act.open("nearby:fuel") }, { act.open("fuel-go") })
         }
 
-        // Do these first / Coming up (.section after the hero: 22; after the bike card alone: 34)
-        Spacer(Modifier.height(if (good) 34.dp else 22.dp))
-        SectionHead(if (urgent.isNotEmpty()) "Do these first" else "Coming up") { LinkText("See all", act::logbook) }
-        Row(
-            Modifier.bleed(20).fitScrollX().padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val shown = (urgent.ifEmpty { list }).take(4)
-            // cards in the row share a height: 160 when any shows its gauge, 140 when all are on track (web flex stretch)
-            val tall = shown.any { it.st.status != Due.OK }
-            shown.forEach { UpCard(it, f, tall) { act.service(it.item.id) } }
-        }
-        // Sample ad under Coming up, seen without scrolling (Developer, Sample ads, At the top).
-        if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(0, Modifier.padding(top = 6.dp)) { act.open(app.waylink.ui.components.DummyAds.REMOVE) }
+        // The four most used actions in one quiet row; All opens the Quick actions sheet with the rest.
+        Spacer(Modifier.height(18.dp))
+        Shortcuts(live, act)
 
-        if (missed.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            MissedBanner(missed.size, missed.last().name, act::alerts)
-        }
+        // To do: what's due, then missed calls, in one list (.section after the shortcuts: 22).
+        Spacer(Modifier.height(22.dp))
+        SectionHead(if (urgent.isNotEmpty()) "To do" else "Coming up") { LinkText("See all", act::logbook) }
+        TodoList((urgent.ifEmpty { list }).take(if (urgent.isNotEmpty()) 3 else 2), missed, f, act)
+        // Sample ad under To do, seen without scrolling (Developer, Sample ads, At the top).
+        if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(0, Modifier.padding(top = 12.dp)) { act.open(app.waylink.ui.components.DummyAds.REMOVE) }
 
-        // Quick Actions sit high: the places riders go most, right after what's due.
+        // This week: distance, mileage, fuel cost and weather at a glance.
         Spacer(Modifier.height(26.dp))
-        SectionHead("Quick Actions")
-        QuickLinksGrid(s, live, f, act::open)
+        SectionHead("This week") { LinkText("Rides", act::rides) }
+        WeekStats(s, live, f, fs, act)
 
         // Readings
-        Spacer(Modifier.height(34.dp))
+        Spacer(Modifier.height(30.dp))
         SectionHead("Readings", help = act::readingsHelp) {
             Txt(s.model.series, T.eyebrow, c.ink3)
         }
@@ -240,78 +228,76 @@ private fun DemoPill() {
     }
 }
 
+
 @Composable
-private fun BikeCard(s: AppState, live: Live, f: Fmt, good: Boolean, okCount: Int, act: TodayActions) {
+private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(W.c.line))
+
+/**
+ * The hero: bike (tap to switch), the verdict with its segment bar, and the bike link with its one button.
+ * Tinted by how the bike is doing, like the old verdict card.
+ */
+@Composable
+private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdict, line: String, reserve: Boolean, act: TodayActions) {
     val c = W.c
-    val v = s.vehicle
-    Column(Modifier.fillMaxWidth().card(24.dp)) {
-        Row(
-            Modifier.fillMaxWidth().pressable(label = "Switch vehicle", onClick = act::garage).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BikeArt(Modifier.size(96.dp), 16.dp, s.vehicle.colour, s.vehicle.photo)
-            Spacer(Modifier.width(14.dp))
+    val veh = s.vehicle
+    val colors = when {
+        v.tone == Due.OVERDUE -> c.heroBad
+        v.tone == Due.SOON || reserve -> c.heroSoon
+        else -> c.heroOk
+    }
+    Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(colors)).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
+        Row(Modifier.fillMaxWidth().pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
+            BikeArt(Modifier.size(52.dp), 12.dp, veh.colour, veh.photo)
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Txt(vehicleTitle(s), T.cardTitle, c.ink, Modifier.padding(end = 36.dp), maxLines = 1)
-                Spacer(Modifier.height(2.dp))
-                Txt("${if (v.nickname.isNotBlank()) modelName(s, s.model) else s.model.series} · ${f.short(v.odo)} km", T.row, c.ink2, maxLines = 1)
-                Spacer(Modifier.height(6.dp))
-                Txt(v.plate.ifBlank { "No number plate" }.uppercase(), T.plate, c.ink3, maxLines = 1)
+                Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 16.sp), c.ink, maxLines = 1)
+                Txt("${if (veh.nickname.isNotBlank()) modelName(s, s.model) else s.model.series} · ${f.short(veh.odo)} km", T.rowSub, c.ink2, maxLines = 1)
+                Txt(veh.plate.ifBlank { "No number plate" }.uppercase(), T.plate, c.ink3, Modifier.padding(top = 2.dp), maxLines = 1)
             }
             Box(Modifier.align(Alignment.Top).size(30.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
                 Ic("updown", size = 16.dp, tint = c.ink2)
             }
         }
-        // No Bluetooth display on this bike: nothing to link, so the link row goes.
-        if (v.display) {
+        Column(Modifier.fillMaxWidth().pressable(label = "${v.word}. $line", onClick = act::logbook)) {
+            Spacer(Modifier.height(18.dp))
+            Txt(v.word, T.verdict.copy(fontSize = 32.sp, lineHeight = 34.sp), c.ink, Modifier.semantics { heading() })
+            Spacer(Modifier.height(4.dp))
+            Txt(line, T.lead, c.ink2)
+            Spacer(Modifier.height(16.dp))
+            if (v.over + v.soon > 0) Segs(v.bar.map { when (it) { Due.OVERDUE -> Tone.BAD; Due.SOON -> Tone.SOON; Due.OK -> Tone.OK } }, height = 7.dp, gap = 4.dp)
+            else Txt("All ${v.ok} jobs on track", T.eyebrow, c.ink3)
+        }
+        // No Bluetooth display on this bike: nothing to link, so the link line goes.
+        if (veh.display) {
+            Spacer(Modifier.height(16.dp))
             Hairline()
-            ConnRow(s, live, good, okCount, act)
+            HeroLink(s, live, act)
         }
     }
 }
 
+/** The bike link inside the hero (connCard in the web app): a dot, the state, and Ride, Pair, Connect or Cancel. */
 @Composable
-private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(W.c.line))
-
-/** The compact link row inside the bike card (connCard in the web app). */
-@Composable
-private fun ConnRow(s: AppState, live: Live, good: Boolean, okCount: Int, act: TodayActions) {
-    // web connCard, compact: title and line by link state; the button is Ride, Pair, Connect, or Cancel/Stop.
+private fun HeroLink(s: AppState, live: Live, act: TodayActions) {
     val c = W.c
     val st = live.link
     val connected = st == LinkState.CONNECTED
     val known = s.vehicle.bike.id != null
-    val name = vehicleTitle(s)
-    val (title, sub) = when (st) {
-        LinkState.CONNECTED -> "Connected" to (if (live.simulated) "$name · simulated" else "$name · ${live.linkName ?: s.vehicle.bike.name ?: "Bike cluster"}")
-        LinkState.CONNECTING -> "Connecting" to "Linking with $name"
-        LinkState.SCANNING -> "Pick your bike" to "Choose it in the Bluetooth list"
-        LinkState.RECONNECTING -> "Searching" to "Switch on the ignition. It links by itself."
-        LinkState.IDLE -> if (known) "Not connected" to "$name · paired" else "No bike linked" to "Pair once, then it’s automatic"
+    val title = when (st) {
+        LinkState.CONNECTED -> if (live.simulated) "Connected · simulated" else "Connected · ${live.linkName ?: s.vehicle.bike.name ?: "Bike cluster"}"
+        LinkState.CONNECTING -> "Connecting…"
+        LinkState.SCANNING -> "Pick your bike in the list"
+        LinkState.RECONNECTING -> "Searching. Switch on the ignition."
+        LinkState.IDLE -> if (known) "Not connected" else "No bike linked"
     }
     val busy = st == LinkState.CONNECTING || st == LinkState.SCANNING || st == LinkState.RECONNECTING
-    val t = if (good) "Road ready" else title
-    val sb = if (good) (if (st == LinkState.IDLE) title else "$title · $sub") else sub
-    // .dot.a.pulse while linking or searching
-    val pulse = if (busy && !app.waylink.ui.theme.Motion.still) androidx.compose.animation.core.rememberInfiniteTransition(label = "cc")
-        .animateFloat(1f, 0.35f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(800), androidx.compose.animation.core.RepeatMode.Reverse), label = "cc").value else 1f
-    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    val pulse = if (busy && !app.waylink.ui.theme.Motion.still) rememberInfiniteTransition(label = "hl")
+        .animateFloat(1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "hl").value else 1f
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).pressable(label = "Bike link details", onClick = act::pair), verticalAlignment = Alignment.CenterVertically) {
-            // One clear symbol: a check when the bike is road ready, else the link. The link state sits as a
-            // small dot beside the line under the title, not stacked on the icon.
-            IconTile(
-                if (good) "ok" else "bt", size = 36.dp, radius = 10.dp, iconSize = 19.dp,
-                bg = if (good) c.tintSage else c.inkA(0.06f), tint = if (good) c.sageInk else c.ink2,
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt(t, T.rowTitle, c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
-                    Spacer(Modifier.width(6.dp))
-                    Dot(if (connected) c.sage else if (busy) c.amber.copy(alpha = pulse) else c.ink4, Modifier.semantics { contentDescription = title }, size = 6.dp)
-                }
-                Txt(sb, T.rowSub, c.ink3, maxLines = 1)
-            }
+            Dot(if (connected) c.sage else if (busy) c.amber.copy(alpha = pulse) else c.ink4, size = 7.dp)
+            Spacer(Modifier.width(10.dp))
+            Txt(title, T.row.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), c.ink2, maxLines = 1)
         }
         Spacer(Modifier.width(10.dp))
         when {
@@ -320,6 +306,158 @@ private fun ConnRow(s: AppState, live: Live, good: Boolean, okCount: Int, act: T
             known -> Btn("Connect", act::reconnect, kind = BtnKind.INK, icon = "bt", small = true, compact = true)
             else -> Btn("Pair", act::pairNew, kind = BtnKind.INK, icon = "bt", small = true, compact = true)
         }
+    }
+}
+
+/** Four quiet shortcuts and All: 46 dp circles, small grey names, the last circle in ink. */
+@Composable
+private fun Shortcuts(live: Live, act: TodayActions) {
+    val c = W.c
+    val rec = live.rec
+    val items = listOf(
+        Triple("fuel", "Log fuel", "fuel:new"),
+        if (rec != null) Triple("stop", "End ride", "rec-end") else Triple("play", "Record", "record"),
+        Triple("parking", "Parking", "parking"),
+        Triple("speed", "Ride mode", "ride"),
+    )
+    Row(Modifier.fillMaxWidth()) {
+        items.forEach { (icon, name, go) -> Shortcut(icon, name, Modifier.weight(1f), live = go == "rec-end") { act.open(go) } }
+        Shortcut("grid", "All", Modifier.weight(1f), ink = true, label = "All quick actions") { act.open("quick") }
+    }
+}
+
+@Composable
+private fun Shortcut(icon: String, name: String, modifier: Modifier, ink: Boolean = false, live: Boolean = false, label: String = name, onClick: () -> Unit) {
+    val c = W.c
+    Column(modifier.pressable(label = label, scale = 0.94f, onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.size(46.dp).clip(CircleShape).background(if (ink) c.ink else if (live) c.accent else c.inkA(0.07f)),
+            contentAlignment = Alignment.Center,
+        ) { Ic(icon, size = 21.dp, tint = if (ink) c.bg else if (live) c.onAccent else c.ink) }
+        Spacer(Modifier.height(5.dp))
+        Txt(name, T.rowSub.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = TextAlign.Center), c.ink3, maxLines = 1)
+    }
+}
+
+/** "106 km late", "16 days left": the number big, the rest small (web upCard). */
+private fun dueValue(st: app.waylink.core.ServiceStatus, f: Fmt): Pair<String, String> {
+    val over = st.status == Due.OVERDUE
+    return when {
+        over && st.overdueKm > 0 -> f.short(st.overdueKm) to "km late"
+        over -> f.short(st.overdueDays.toDouble()) to (if (st.overdueDays == 1) "day late" else "days late")
+        st.byTime || st.remKm == null -> f.short(st.remDays?.toDouble()) to (if (st.remDays == 1) "day" else "days")
+        else -> f.short(st.remKm) to "km"
+    }
+}
+
+/** What's due and missed calls in one card of rows. */
+@Composable
+private fun TodoList(rows: List<ServiceRow>, missed: List<app.waylink.core.NamedEvent>, f: Fmt, act: TodayActions) {
+    val c = W.c
+    Column(Modifier.fillMaxWidth().card(20.dp)) {
+        rows.forEachIndexed { i, r ->
+            if (i > 0) Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(1.dp).background(c.line))
+            val (value, unit) = dueValue(r.st, f)
+            val (tag, tone) = when (r.st.status) {
+                Due.OVERDUE -> "Overdue" to c.red
+                Due.SOON -> "Due soon" to c.amber
+                Due.OK -> "On track" to c.ink3
+            }
+            TodoRow(r.item.icon.ifEmpty { "wrench" }, r.item.name, tag, tone, red = false, label = "${r.item.name}, $tag, $value $unit", onClick = { act.service(r.item.id) }) {
+                BigValue(value, unit, 20f)
+            }
+        }
+        if (missed.isNotEmpty()) {
+            if (rows.isNotEmpty()) Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(1.dp).background(c.line))
+            val n = missed.size
+            val who = missed.last().name
+            TodoRow("missed", if (n == 1) "1 missed call" else "${if (n > 99) "99+" else n} missed calls", who, c.ink3, red = true, label = "$n missed calls, last from $who", onClick = act::alerts) {}
+        }
+    }
+}
+
+@Composable
+private fun TodoRow(icon: String, title: String, sub: String, subColor: Color, red: Boolean, label: String, onClick: () -> Unit, value: @Composable () -> Unit) {
+    val c = W.c
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).pressable(label = label, scale = 0.99f, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(icon, size = 36.dp, radius = 11.dp, iconSize = 19.dp, bg = if (red) c.tintRed else c.inkA(0.06f), tint = if (red) c.red else c.ink2)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, T.rowTitle, c.ink, maxLines = 1)
+            Txt(sub, T.rowSub.copy(fontWeight = if (subColor == c.ink3) null else androidx.compose.ui.text.font.FontWeight.Medium), subColor, maxLines = 1)
+        }
+        Spacer(Modifier.width(10.dp))
+        value()
+        Spacer(Modifier.width(6.dp))
+        Ic("chev", size = 16.dp, tint = c.ink4)
+    }
+}
+
+/** "3 h 40 m", "25 m". */
+private fun dur(sec: Double): String {
+    val m = (sec / 60).roundToInt()
+    return if (m >= 60) "${m / 60} h ${m % 60} m" else "$m m"
+}
+
+/** This week at a glance: km ridden, mileage, fuel cost and weather, a 2 × 2 grid in one card. */
+@Composable
+private fun WeekStats(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelStats, act: TodayActions) {
+    val c = W.c
+    val v = s.vehicle
+    val cur = s.country.cur
+    val wk = remember(v.trips) { periodStats(v.trips, weekStart()) }
+    val w = live.weather
+    val d = when (w) { is Weather.State.Ready -> w.data; is Weather.State.Loading -> w.last; else -> null }
+    Column(Modifier.fillMaxWidth().card(24.dp)) {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Stat("trips", "Ridden", Modifier.weight(1f), act::rides,
+                if (wk.rides > 0) "${if (wk.rides == 1) "1 ride" else "${wk.rides} rides"} · ${dur(wk.sec)}" else "No rides yet") {
+                BigValue(f.num(wk.km), "km", 24f)
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+            Stat("fuel", "Mileage", Modifier.weight(1f), act::fuel, if (fs.avg != null) "Last 3 tanks" else "Log 2 full tanks") {
+                BigValue(fs.avg?.let { f.num(it, 1) } ?: "—", "km/L", 24f)
+            }
+        }
+        Hairline()
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+            Stat("rupee", "Fuel cost", Modifier.weight(1f), act::fuel,
+                if (fs.last30.cost > 0) "$cur${f.num(fs.last30.cost)} in 30 days" else "No fill-ups yet") {
+                BigValue(fs.costPerKm?.let { "$cur${f.num(it, 1)}" } ?: "—", "/km", 24f)
+            }
+            Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+            val (wLabel, wIcon) = if (d != null) Weather.wmo(d.code, d.day) else ("" to "wxPart")
+            val wSub = if (d != null) {
+                val rain = d.hours.maxOfOrNull { it.rain } ?: 0
+                "${d.place} · " + if (rain >= 20) "$rain% rain" else "no rain"
+            } else when (w) {
+                Weather.State.Need -> "Add your city"
+                is Weather.State.Error -> "Offline"
+                else -> "Checking…"
+            }
+            Stat(wIcon, "Weather", Modifier.weight(1f), act::weather, wSub) {
+                BigValue(if (d != null) "${d.temp.roundToInt()}°" else "—", wLabel.ifEmpty { null }, 24f)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Stat(icon: String, label: String, modifier: Modifier, onClick: () -> Unit, sub: String, value: @Composable () -> Unit) {
+    val c = W.c
+    Column(modifier.pressable(label = "$label, $sub", scale = 0.98f, onClick = onClick).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ic(icon, size = 15.dp, tint = c.ink3)
+            Spacer(Modifier.width(6.dp))
+            Txt(label, T.rowSub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), c.ink3, maxLines = 1)
+        }
+        Spacer(Modifier.height(10.dp))
+        value()
+        Spacer(Modifier.height(4.dp))
+        Txt(sub, T.rowSub, c.ink3, maxLines = 1)
     }
 }
 
@@ -377,72 +515,17 @@ private fun WeatherRow(w: Weather.State, onClick: () -> Unit) {
 }
 
 @Composable
-private fun UpCard(r: ServiceRow, f: Fmt, tall: Boolean, onClick: () -> Unit) {
-    val c = W.c
-    val st = r.st
-    val over = st.status == Due.OVERDUE
-    val (value, unit) = when {
-        over && st.overdueKm > 0 -> f.short(st.overdueKm) to "km"
-        over -> f.short(st.overdueDays.toDouble()) to (if (st.overdueDays == 1) "day" else "days")
-        st.byTime || st.remKm == null -> f.short(st.remDays?.toDouble()) to (if (st.remDays == 1) "day" else "days")
-        else -> f.short(st.remKm) to "km"
-    }
-    val (tag, tagFg, tagBg) = when (st.status) {
-        Due.OVERDUE -> Triple("Overdue", c.red, c.tintRed)
-        Due.SOON -> Triple("Due soon", c.ink2, c.inkA(0.06f))
-        Due.OK -> Triple("On track", c.ink3, c.raised)
-    }
-    Column(
-        Modifier.width(248.dp).height(if (tall) 160.dp else 140.dp).card(20.dp).pressable(label = r.item.name, onClick = onClick)
-            .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(r.item.icon)
-            Spacer(Modifier.weight(1f))
-            Txt(tag, T.chip, tagFg, Modifier.clip(RoundedCornerShape(999.dp)).background(tagBg).padding(horizontal = 9.dp, vertical = 3.dp))
-        }
-        Spacer(Modifier.weight(1f))
-        BigValue(value, unit + if (over) " late" else " left", 30f)
-        Spacer(Modifier.height(6.dp))
-        Txt(r.item.name, T.row.copy(fontSize = 14.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), c.ink2, maxLines = 1)
-        if (st.status != Due.OK) {
-            Spacer(Modifier.height(10.dp))
-            if (app.waylink.ui.theme.Looks.progress != "gauge") app.waylink.ui.components.ProgressAlt(st, app.waylink.ui.theme.Looks.progress, showEnds = false, labelSize = 9.5f)
-            else ServiceGauge(if (over) 0 else max(1, ((1 - st.frac) * 8).roundToInt()))
-        }
-    }
-}
-
-@Composable
-private fun MissedBanner(count: Int, last: String, onClick: () -> Unit) {
-    val c = W.c
-    val text = buildAnnotatedString {
-        withStyle(SpanStyle(fontFamily = T.big(20f).fontFamily, fontSize = 20.sp, fontWeight = T.big(20f).fontWeight, letterSpacing = T.big(20f).letterSpacing)) {
-            append(if (count > 99) "99+" else count.toString())
-        }
-        append(" missed · $last")
-    }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.tintRed).pressable(label = "$count missed calls", onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Ic("missed", size = 19.dp, tint = c.red)
-        Txt(text, T.lead.copy(lineHeight = 21.7.sp), c.ink, Modifier.weight(1f), maxLines = 1)
-        Ic("chev", size = 17.dp, tint = c.ink4)
-    }
-}
-
-@Composable
 private fun Readings(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelStats, act: TodayActions) {
     val c = W.c
     val v = s.vehicle
     val ctx = LocalContext.current
     val battery = remember { batteryPercent(ctx) }
     Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 6.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("Odometer", T.eyebrow, c.ink3, Modifier.weight(1f))
-            BigValue(f.big(kotlin.math.floor(v.odo)), "km", 48f)
+        // The label sits over the number, like every other reading in the card.
+        Column(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) {
+            Txt("Odometer", T.eyebrow, c.ink3)
+            Spacer(Modifier.height(8.dp))
+            BigValue(f.big(kotlin.math.floor(v.odo)), "km", 38f)
         }
         Hairline()
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
@@ -476,23 +559,6 @@ private fun Cell(label: String, modifier: Modifier, onClick: (() -> Unit)? = nul
         Txt(label, T.eyebrow, W.c.ink3)
         Spacer(Modifier.height(8.dp))
         value()
-    }
-}
-
-@Composable
-private fun Tile(icon: String, name: String, dot: Tone?, status: String, bar: List<Tone?>, onClick: () -> Unit) {
-    val c = W.c
-    Column(Modifier.width(152.dp).height(160.dp).card(20.dp).pressable(label = name, onClick = onClick).padding(16.dp)) {
-        IconTile(icon, size = 32.dp, radius = 12.dp, iconSize = 17.dp, bg = c.inkA(0.07f))
-        Spacer(Modifier.height(10.dp))
-        Txt(name, T.tileTitle, c.ink)
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Dot(when (dot) { Tone.BAD -> c.red; Tone.SOON -> c.amber; Tone.OK -> c.sage; else -> c.ink4 })
-            Txt(status, T.rowSub.copy(fontSize = 13.5.sp, lineHeight = 18.9.sp), c.ink2, maxLines = 1)
-        }
-        Spacer(Modifier.weight(1f))
-        Segs(bar, height = 4.dp, gap = 3.dp)
     }
 }
 

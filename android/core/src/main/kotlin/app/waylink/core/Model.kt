@@ -80,6 +80,8 @@ data class Settings(
     val streetNames: Boolean = false,
     /** Labels under the tab icons and a line over the current tab, instead of the icon pill. */
     val classicTabBar: Boolean = false,
+    /** A floating pill bar at card width, icons only, the current tab in ink, over a progressive blur. */
+    val floatTabBar: Boolean = false,
     /** Handlebar tap plays or pauses the phone's music, a long press skips (when no call is showing). */
     val handlebarMedia: Boolean = true,
     /** Phone notifications for reserve fuel, service due and papers expiring. */

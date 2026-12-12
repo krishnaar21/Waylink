@@ -80,6 +80,26 @@ class ScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillRides() = navShot("rides", "auto", Tab.RIDES, false) { RidesScreen(sample, live, noop(), 80.dp) }
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
 
+
+    /** The floating tab bar (icons only, the current tab in ink) over Today, light and dark, phone height. */
+    private fun floatShot(name: String, theme: String) = captureRoboImage("build/shots/navbar-float-$name.png") {
+        WaylinkTheme(theme, sample.settings.accent) {
+            Box(Modifier.fillMaxWidth().height(844.dp).background(W.c.bg).grain()) {
+                TodayScreen(sample, live, noop(), 80.dp)
+                TabBar(Tab.TODAY, sample, live, Modifier.align(Alignment.BottomCenter), floating = true) {}
+            }
+        }
+    }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatToday() = floatShot("today", "auto")
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatTodayDark() = floatShot("today-dark", "sketchdark")
+
+    /** The Quick actions sheet body on the sheet colour. */
+    @Test fun quickSheet() = shot("quick-sheet") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().background(W.c.sheet).padding(horizontal = 20.dp, vertical = 16.dp)) {
+            app.waylink.ui.shell.QuickBody(sample, live, noop(), noop())
+        }
+    }
+
     @Test fun today() = shot("today", tab = Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun todayDark() = shot("today-dark", "sketchdark", Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun logbook() = shot("logbook", tab = Tab.TODAY) { LogbookScreen(sample, noop(), 80.dp) }

@@ -81,6 +81,8 @@ interface ExtraHost {
     fun rideMode()
     /** Opens an inner page ("profile"). */
     fun page(key: String) {}
+    /** Any Today target: "tab:<key>", "page:<key>", "weather", or a sheet key (closes this sheet first). */
+    fun open(key: String) {}
 }
 
 private val DOC_NAMES = mapOf("rc" to "Registration (RC)", "insurance" to "Insurance", "puc" to "Pollution (PUC)", "licence" to "Driving licence", "other" to "Other")
@@ -147,7 +149,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
             }
         }
         "doc" -> SheetSpec(DOC_NAMES[arg.substringAfter(':')] ?: "Document", "Papers") { DocBody(s, arg, vm, nav) }
-        "quick" -> SheetSpec("What now?", "${clip(vehicleTitle(s))} · ${Fmt(s.country.locale).short(v.odo)} km") { QuickBody(s, live, vm, nav, host) }
+        "quick" -> SheetSpec("Quick actions", "${clip(vehicleTitle(s))} · ${Fmt(s.country.locale).short(v.odo)} km") { QuickBody(s, live, nav, host) }
         else -> null
     }
 }
@@ -211,69 +213,73 @@ private fun DocBody(s: AppState, slot: String, vm: AppViewModel, nav: SheetNav) 
     }
 }
 
+/** The Quick actions sheet's body; internal so the screen pictures can draw it. */
 @Composable
-private fun QuickBody(s: AppState, live: Live, vm: AppViewModel, nav: SheetNav, host: ExtraHost) {
+internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) {
     val c = W.c
     val f = Fmt(s.country.locale)
     val v = s.vehicle
     val lastFill = v.fuel.maxByOrNull { it.ts }
-    val due = sortedService(v).filter { it.st.status != Due.OK }.take(2)
     val rec = live.rec
-    val park = v.parking
-    // Web .qtile .qi: colour is kept only for things that need you; fuel, record and parking icons sit on neutral ink 7 %.
-    val quiet = c.inkA(0.07f) to c.ink2
+    val due = sortedService(v).count { it.st.status != Due.OK }
+    // The two jobs riders do most sit on top, big and in ink; everything else is a plain icon under them.
+    // "Due on this bike" was dropped: Today's To do list shows the same jobs (Krishna, 2026-12-12).
     Spacer(Modifier.height(20.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QTile("fuel", quiet, "Log fuel", lastFill?.let { "Last: ${dShort(it.ts)}" } ?: "At the pump", Modifier.weight(1f)) { nav.open("fuel:new") }
-        if (rec != null) QTile("stop", c.bg.copy(alpha = 0.16f) to c.bg, "End ride", "${f.num(rec.km, 1)} km so far", Modifier.weight(1f), live = true) { nav.open("rec-end") }
-        else QTile("play", quiet, "Record a ride", "Uses phone GPS", Modifier.weight(1f)) { nav.open("rec-start") }
+        BigAction("fuel", "Log fuel", lastFill?.let { "Last: ${dShort(it.ts)}" } ?: "At the pump", Modifier.weight(1f)) { nav.open("fuel:new") }
+        if (rec != null) BigAction("stop", "End ride", "${f.num(rec.km, 1)} km so far", Modifier.weight(1f), live = true) { nav.open("rec-end") }
+        else BigAction("play", "Record a ride", "Uses phone GPS", Modifier.weight(1f)) { nav.open("rec-start") }
     }
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QTile("speed", c.inkA(0.08f) to c.ink, "Ride mode", "Big speed, next turn", Modifier.weight(1f)) { nav.close(); host.rideMode() }
-        QTile("pin", quiet, "Save parking", park?.let { "Saved ${f.ago(it.ts)}" } ?: "Find it later", Modifier.weight(1f)) { nav.open("parking:new") }
-    }
-    if (due.isNotEmpty()) {
-        Txt("Due on this bike", T.eyebrow, c.ink3, Modifier.padding(top = 24.dp, bottom = 10.dp))
-        due.forEachIndexed { i, r ->
-            val rv = rowValue(r.st, f)
-            val red = r.st.status == Due.OVERDUE
-            if (i > 0) Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().card(16.dp, c.raised).padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(if (red) c.tintRed else c.inkA(0.07f)), contentAlignment = Alignment.Center) {
-                    Ic(r.item.icon.ifEmpty { "wrench" }, size = 17.dp, tint = if (red) c.red else c.ink2)
+    Spacer(Modifier.height(22.dp))
+    val rest: List<Triple<String, String, () -> Unit>> = listOf(
+        Triple("speed", "Ride mode") { nav.close(); host.rideMode() },
+        Triple("parking", "Parking") { nav.open("parking") },
+        Triple("wrench", "Service") { host.page("logbook") },
+        Triple("fuel", "Pumps") { nav.open("nearby:fuel") },
+        Triple("wxPart", "Weather") { host.open("weather") },
+        Triple("alert", "Speed alert") { nav.open("speed") },
+        Triple("folder", "Papers") { nav.open("glovebox") },
+        Triple("doc", "Workshop") { nav.open("rec:new") },
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        rest.chunked(4).forEach { row ->
+            Row {
+                row.forEach { (icon, name, go) ->
+                    Column(Modifier.weight(1f).pressable(label = name, scale = 0.94f, onClick = go), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box {
+                            Box(Modifier.size(52.dp).clip(CircleShape).background(c.inkA(0.07f)), contentAlignment = Alignment.Center) { Ic(icon, size = 22.dp, tint = c.ink) }
+                            if (icon == "wrench" && due > 0) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(8.dp).clip(CircleShape).background(c.red))
+                        }
+                        Spacer(Modifier.height(7.dp))
+                        Txt(name, T.rowSub.copy(fontSize = 12.sp, lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), c.ink2, maxLines = 1)
+                    }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt(r.item.name, T.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), c.ink, maxLines = 1)
-                    Spacer(Modifier.height(2.dp))
-                    Txt("${rv.v} ${rv.u}", T.row.copy(fontSize = 12.5.sp), if (rv.red) c.red else c.ink3, maxLines = 1)
-                }
-                Spacer(Modifier.width(12.dp))
-                Chip("Done", { vm.serviceDone(r.item.id) }, icon = "check")
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
     // SOS isn't repeated here: the red button in Today's header is always one tap away.
-    // An ad sits last, well clear of the tiles above, so it can't be hit when reaching for an action.
+    // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
     if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 28.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
 }
 
-/** Web .qtile: 140 tall, 16 padding, icon square top, title and line at the bottom; .live inverts to ink. */
+/** A big ink tile for the most used actions; while a ride records, the accent colour shows it's live. */
 @Composable
-private fun QTile(icon: String, qi: Pair<Color, Color>, title: String, desc: String, modifier: Modifier, live: Boolean = false, onClick: () -> Unit) {
+private fun BigAction(icon: String, title: String, desc: String, modifier: Modifier, live: Boolean = false, onClick: () -> Unit) {
     val c = W.c
+    val bg = if (live) c.accent else c.ink
+    val fg = if (live) c.onAccent else c.bg
     Column(
-        modifier.height(140.dp).card(20.dp, if (live) c.ink else c.raised).pressable(label = title, scale = 0.97f, onClick = onClick).padding(16.dp),
+        modifier.height(116.dp).clip(RoundedCornerShape(22.dp)).background(bg).pressable(label = "$title, $desc", scale = 0.97f, onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(qi.first), contentAlignment = Alignment.Center) {
-            Ic(icon, size = 19.dp, tint = qi.second)
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(fg.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Ic(icon, size = 21.dp, tint = fg)
         }
         Column {
-            Txt(title, T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.155).sp), if (live) c.bg else c.ink, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Txt(desc, T.row.copy(fontSize = 13.5.sp, lineHeight = 19.6.sp), if (live) c.bg.copy(alpha = 0.7f) else c.ink3, maxLines = 2)
+            Txt(title, T.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.16).sp), fg, maxLines = 1)
+            Spacer(Modifier.height(2.dp))
+            Txt(desc, T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), fg.copy(alpha = 0.72f), maxLines = 1)
         }
     }
 }

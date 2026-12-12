@@ -1475,6 +1475,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (key in app.waylink.ui.theme.PREMIUM_THEMES && !_state.value.settings.supporter) { toast(PAPER_LOCKED); return }
         commit { it.copy(settings = it.settings.copy(theme = key)) }
     }
+    /** Tab bar style: "pill" (default), "float" or "classic". */
+    fun setTabBar(k: String) { sound.click(true); commit { it.copy(settings = it.settings.copy(classicTabBar = k == "classic", floatTabBar = k == "float")) } }
     fun setRideChart(i: Int) { sound.click(true); commit { it.copy(settings = it.settings.copy(rideChart = i.coerceIn(0, 2))) } }
     fun setProgress(k: String) { sound.click(true); commit { it.copy(settings = it.settings.copy(progress = if (k in listOf("gauge", "road", "tread", "dipstick")) k else "gauge")) } }
     fun setIconLook(k: String) { sound.click(true); commit { it.copy(settings = it.settings.copy(icons = if (k == "duo" || k == "fill") k else "line")) } }

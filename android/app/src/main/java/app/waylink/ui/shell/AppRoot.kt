@@ -14,6 +14,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.AnimatedContent
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
@@ -216,6 +221,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         override fun startRec() = beginRec()
         override fun rideMode() = vm.openRideMode(true)
         override fun page(key: String) { stack = ""; page = key }
+        override fun open(key: String) { stack = ""; openKey(key) }
     }
     // Ride mode opens by itself when you pass 15 km/h, if that's switched on.
     var wasSlow by remember { mutableStateOf(true) }
@@ -277,7 +283,10 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
             vm.toast(if (on) "Developer tools are on, at the end of Settings." else "Developer tools are hidden.")
         }
     }
+    val haze = remember { HazeState() }
     Box(Modifier.fillMaxSize()) {
+        // The screens are the haze source: the floating tab bar blurs whatever scrolls under it.
+        Box(Modifier.fillMaxSize().hazeSource(haze)) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
         AnimatedContent(
@@ -363,13 +372,14 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
             }
         }
         }
+        }
         val shownTab = if (page == "logbook" || page == "fuel") Tab.TODAY else if (page == "profile" || page?.startsWith("set:") == true) Tab.SETTINGS else tab
         var skipTap by remember { mutableStateOf(0L) }
         // The tapped tab lights up on the very next frame; the screen swaps one frame later, so a heavy
         // screen never holds back the feedback under the finger.
         var tapTab by remember { mutableStateOf<Tab?>(null) }
         LaunchedEffect(tapTab) { tapTab?.let { androidx.compose.runtime.withFrameNanos { }; page = null; tab = it; tapTab = null } }
-        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), onSwipe = { dir ->
+        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
             Tab.entries.getOrNull(shownTab.ordinal + dir)?.let { vm.uiSwipe(dir); tapTab = it }
         }) {
@@ -391,28 +401,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                 page = null; tab = if (pNav != null) Tab.ROUTE else Tab.RIDES
             }
         }
-        // Quick actions on Today, like the web's + button.
-        androidx.compose.animation.AnimatedVisibility(
-            page == null && tab == Tab.TODAY, Modifier.align(Alignment.BottomEnd),
-            // fabIn: from scale .6 and transparent; #fab.away: down 24 and to .82 over .32s spring
-            enter = fadeIn(tween(220)) + androidx.compose.animation.scaleIn(tween(320, easing = app.waylink.ui.theme.Spring), initialScale = 0.6f),
-            exit = fadeOut(tween(220)) + androidx.compose.animation.scaleOut(tween(320, easing = app.waylink.ui.theme.Spring), targetScale = 0.82f) +
-                slideOutVertically(tween(320, easing = app.waylink.ui.theme.Spring)) { (it * 0.42f).toInt() },
-        ) {
-            // .fab: 57 dp ink disc, 20 in and 26 above the tab bar, a soft ring of the page colour and a faint inner line
-            Box(
-                Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(end = 16.dp, bottom = tabBarHeight + 22.dp)
-                    .size(57.dp + 8.dp).border(1.dp, c.inkA(0.07f), CircleShape).padding(1.dp).clip(CircleShape).background(c.bg.copy(alpha = 0.5f)).padding(3.dp)
-                    .shadow(8.dp, CircleShape, ambientColor = c.ink.copy(alpha = 0.3f), spotColor = c.ink.copy(alpha = 0.3f)).clip(CircleShape).background(c.ink)
-                    // While the button animates away (leaving Today), it slides down over the tab bar; a tap there,
-                    // meant for Settings, must not open it, so it only acts while Today is really showing.
-                    .pressable(label = "Quick actions", scale = 0.9f) { if (page == null && tab == Tab.TODAY && tapTab == null) openSheet("quick") },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.matchParentSize().padding(2.dp).border(1.dp, c.bg.copy(alpha = 0.18f), CircleShape))
-                Ic("plus", size = 25.5.dp, tint = c.bg)
-            }
-        }
+        // Quick actions open from the All shortcut on Today (the old + button is gone, Krishna 2026-12-12).
 
         // Search: a page of its own over everything, opened from the bar on Today.
         androidx.compose.animation.AnimatedVisibility(
@@ -510,7 +499,10 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
 private val BarFade = floatArrayOf(0f, 0.18f, 0.36f, 0.52f, 0.68f, 1f) to floatArrayOf(0f, 0.35f, 0.7f, 0.9f, 0.97f, 1f)
 
 @Composable
-internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit) {
+internal fun TabBar(
+    current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar,
+    floating: Boolean = !classic && s.settings.floatTabBar, haze: HazeState? = null, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit,
+) {
     val c = W.c
     val v = s.vehicle
     val needs = app.waylink.core.needsYou(v) > 0 || app.waylink.core.fuelStats(v).onReserve
@@ -521,6 +513,36 @@ internal fun TabBar(current: Tab, s: AppState, live: Live, modifier: Modifier, c
         Tab.RIDES -> if (live.rec != null) c.accent else null
         Tab.ALERTS -> if (alerts) c.red else null
         else -> null
+    }
+    if (floating) {
+        // Floating: a pill bar at card width (20 in from each side), icons only, the current tab in a solid ink
+        // pill. Behind it a short progressive blur, so content scrolling under it doesn't distract (Krishna, 2026-12-12).
+        Box(modifier.fillMaxWidth()) {
+            Box(
+                Modifier.matchParentSize()
+                    .then(if (haze != null) Modifier.hazeEffect(haze) {
+                        backgroundColor = c.bg
+                        blurRadius = 14.dp
+                        noiseFactor = 0f
+                        tints = listOf(HazeTint(c.bg.copy(alpha = 0.2f)))
+                        progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+                    } else Modifier)
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.5f), c.bg.copy(alpha = 0.85f)))),
+            )
+            val shape = RoundedCornerShape(32.dp)
+            Row(
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 14.dp).fillMaxWidth().height(64.dp)
+                    .shadow(if (c.dark) 0.dp else 14.dp, shape, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f))
+                    .clip(shape).background(c.card).border(1.dp, c.line, shape)
+                    .swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe).padding(horizontal = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Tab.entries.forEach { t -> FloatTabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
+            }
+        }
+        return
     }
     if (classic) {
         // Classic: labels under the icons, a short line over the current tab, a hairline on top.
@@ -581,6 +603,35 @@ private fun TabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.Color
             Ic(t.icon, size = 27.dp, tint = tint, modifier = Modifier.graphicsLayer { scaleX = k; scaleY = k })
             if (pip != null) Box(
                 Modifier.offset(x = 19.dp, y = (-2).dp).size(11.dp).clip(CircleShape).background(c.bg).padding(2.dp).clip(CircleShape).background(pip),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FloatTabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.Color?, modifier: Modifier, onClick: () -> Unit) {
+    val c = W.c
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.88f else 1f, tween(250, easing = app.waylink.ui.theme.Spring), label = "ftabk")
+    val pill by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(300, easing = app.waylink.ui.theme.Spring), label = "ftabpill")
+    val tint by androidx.compose.animation.animateColorAsState(if (on) c.bg else c.ink3, tween(200), label = "ftabc")
+    Box(
+        modifier.height(50.dp).semantics { selected = on }
+            .clickable(src, indication = null, role = Role.Tab, onClickLabel = null, onClick = onClick)
+            .semantics { contentDescription = t.label },
+        contentAlignment = Alignment.Center,
+    ) {
+        // The current tab sits in a solid ink pill with the icon in the page colour: easy to spot at a glance.
+        Box(
+            Modifier.widthIn(max = 62.dp).fillMaxWidth().height(48.dp)
+                .graphicsLayer { alpha = pill; scaleX = 0.75f + 0.25f * pill; scaleY = 0.75f + 0.25f * pill }
+                .clip(RoundedCornerShape(24.dp)).background(c.ink),
+        )
+        Box {
+            Ic(t.icon, size = 24.dp, tint = tint, modifier = Modifier.graphicsLayer { scaleX = k; scaleY = k })
+            if (pip != null) Box(
+                Modifier.offset(x = 17.dp, y = (-2).dp).size(10.dp).clip(CircleShape).background(if (on) c.ink else c.card).padding(2.dp).clip(CircleShape).background(pip),
             )
         }
     }

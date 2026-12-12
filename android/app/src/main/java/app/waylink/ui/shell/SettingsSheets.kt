@@ -162,6 +162,19 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
                 }
             }
         }
+        "pick-tabbar" -> SheetSpec("Tab bar", "Appearance") {
+            val c = W.c
+            Spacer(Modifier.height(8.dp))
+            Txt("How the tabs look at the bottom of the screen.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(16.dp))
+            val cur = tabBarStyle(s.settings)
+            ListCard(flat = true) {
+                TAB_BARS.forEachIndexed { i, (k, name, sub) ->
+                    if (i > 0) Hairline(16.dp)
+                    ListRow(name, sub, chevron = false, onClick = { vm.setTabBar(k) }, trailing = { Check(k == cur) })
+                }
+            }
+        }
         "pick-ridechart" -> SheetSpec("Ride chart", "Appearance") {
             val c = W.c
             Spacer(Modifier.height(8.dp))
