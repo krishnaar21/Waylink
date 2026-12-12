@@ -65,6 +65,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
+import dev.chrisbanes.haze.HazeProgressive
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.input.pointer.pointerInput
@@ -335,8 +339,10 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         }
     }
     LaunchedEffect(tab, page) { barMin = false }
+    val haze = remember { HazeState() }
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().then(if (s.settings.floatTabBar && !s.settings.classicTabBar) Modifier.nestedScroll(minScroll) else Modifier)) {
+        // The screens are the blur source: the tab bar blurs whatever scrolls under it.
+        Box(Modifier.fillMaxSize().hazeSource(haze).then(if (s.settings.floatTabBar && !s.settings.classicTabBar) Modifier.nestedScroll(minScroll) else Modifier)) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
         androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBarBack provides (s.settings.floatTabBar && !s.settings.classicTabBar && page != null)) {
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
@@ -441,7 +447,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // Alerts has no tab of its own: the bar shows Today, where its bell lives.
         val barTab = if (shownTab == Tab.ALERTS) Tab.TODAY else shownTab
         var lastTap by remember { mutableStateOf(0L) }
-        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), minimized = barMin || (floatBar && page != null), sub = page != null,
+        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin || (floatBar && page != null), sub = page != null,
             // On an inner page the bar stays folded, and its circle goes back to the tab's main page (Krishna, 2026-12-12).
             onExpand = { if (page != null) page = null else barMin = false }, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
@@ -576,10 +582,23 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
 // showed through) while the edge stays soft.
 private val BarFade = floatArrayOf(0f, 0.08f, 0.16f, 0.24f, 0.32f, 1f) to floatArrayOf(0f, 0.4f, 0.75f, 0.93f, 1f, 1f)
 
+/**
+ * What sits behind every tab bar (Krishna, 2026-12-12): blur only, no colour or tint, so the page still shows through,
+ * growing stronger towards the bottom edge. Without a blur source (screenshots) the old page-colour fade stands in.
+ */
+private fun Modifier.barGround(haze: HazeState?, bg: androidx.compose.ui.graphics.Color): Modifier =
+    if (haze != null) hazeEffect(haze) {
+        backgroundColor = bg
+        blurRadius = 16.dp
+        noiseFactor = 0f
+        tints = emptyList()
+        progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+    } else background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(BarFade.first.size) { i -> BarFade.first[i] to bg.copy(alpha = BarFade.second[i]) }))
+
 @Composable
 internal fun TabBar(
     current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar,
-    floating: Boolean = !classic && s.settings.floatTabBar,
+    floating: Boolean = !classic && s.settings.floatTabBar, haze: HazeState? = null,
     minimized: Boolean = false, sub: Boolean = false, onExpand: () -> Unit = {}, onSwipe: (Int) -> Unit = {},
     onCircle: () -> Unit = {}, onCircleLong: () -> Unit = {}, onTab: (Tab) -> Unit,
 ) {
@@ -605,8 +624,7 @@ internal fun TabBar(
             )
             // The page-colour ground behind the bar and the circles.
             Box(
-                Modifier.matchParentSize().graphicsLayer { alpha = 1f } // stays when folded, so the page never clashes with the circles (Krishna, 2026-12-12)
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(BarFade.first.size) { i -> BarFade.first[i] to c.bg.copy(alpha = BarFade.second[i]) })),
+                Modifier.matchParentSize().barGround(haze, c.bg),
             )
             val shape = RoundedCornerShape(32.dp)
             val tabs = BAR_TABS
@@ -656,12 +674,10 @@ internal fun TabBar(
         return
     }
     if (classic) {
-        // Classic: labels under the icons, a short line over the current tab. Behind it only a long eased fade in the
-        // exact page colour, under the paper grain: no blur or tint, so no grey band that reads as a screen leak (Krishna, 2026-12-12).
-        val (cpos, calpha) = BarFade
+        // Classic: labels under the icons, a short line over the current tab. Behind it a progressive blur with no tint or
+        // colour fill, so only the page content shows through, softened (Krishna, 2026-12-12).
         Column(
-            modifier.fillMaxWidth()
-                .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(cpos.size) { i -> cpos[i] to c.bg.copy(alpha = calpha[i]) })),
+            modifier.fillMaxWidth().barGround(haze, c.bg),
         ) {
             Spacer(Modifier.height(30.dp))
             Row(
@@ -676,9 +692,7 @@ internal fun TabBar(
     }
     // Pill (default): icons only, the current tab in a rounded pill. The page headers already name
     // each tab. One long eased gradient runs from clear to the page colour, so there is no band edge.
-    val (pos, alpha) = BarFade
-    val fade = androidx.compose.ui.graphics.Brush.verticalGradient(*Array(pos.size) { i -> pos[i] to c.bg.copy(alpha = alpha[i]) })
-    Column(modifier.fillMaxWidth().background(fade)) {
+    Column(modifier.fillMaxWidth().barGround(haze, c.bg)) {
         Spacer(Modifier.height(30.dp))
         Row(
             // Swipe along the bar to page between tabs, one step per swipe (web #tabbar touch handlers).

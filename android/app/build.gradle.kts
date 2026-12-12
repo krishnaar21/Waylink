@@ -55,6 +55,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.haze)
     implementation(libs.play.billing)
     implementation(libs.play.ads)
     implementation(libs.play.code.scanner)

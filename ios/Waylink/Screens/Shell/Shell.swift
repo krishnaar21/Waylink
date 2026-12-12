@@ -815,17 +815,49 @@ struct Lead: View {
 /// Behind every tab bar: the page colour and its grain, faded in from clear along a long ease. Nothing else, so the
 /// bar's ground is the page itself and no band shows over an empty page (Krishna, 2026-12-12).
 private struct BarBackdrop: View {
-    @Environment(\.w) private var c
     var body: some View {
-        ZStack { c.bg; Grain() }
+        // Krishna (2026-12-12): no fill at all behind the bar, only blur, so the page still shows through.
+        // A plain blur (tint layers removed), stronger towards the bottom edge.
+        ClearBlur(radius: 14)
             .mask(LinearGradient(stops: [
-                // Faded in over the top third only, so nothing shows through behind the icons (Krishna, 2026-12-12).
                 .init(color: .black.opacity(0), location: 0),
-                .init(color: .black.opacity(0.4), location: 0.08),
-                .init(color: .black.opacity(0.75), location: 0.16),
-                .init(color: .black.opacity(0.93), location: 0.24),
-                .init(color: .black, location: 0.32),
+                .init(color: .black.opacity(0.5), location: 0.2),
+                .init(color: .black.opacity(0.85), location: 0.45),
+                .init(color: .black, location: 0.7),
                 .init(color: .black, location: 1),
             ], startPoint: .top, endPoint: .bottom))
+    }
+}
+
+/// A blur with no tint or colour: UIKit's blur view with its tint and saturation layers taken out.
+private struct ClearBlur: UIViewRepresentable {
+    var radius: CGFloat
+    func makeUIView(context: Context) -> ClearBlurView { ClearBlurView(radius: radius) }
+    func updateUIView(_ v: ClearBlurView, context: Context) { v.radius = radius; v.setNeedsLayout() }
+}
+
+final class ClearBlurView: UIVisualEffectView {
+    var radius: CGFloat
+    init(radius: CGFloat) {
+        self.radius = radius
+        super.init(effect: UIBlurEffect(style: .systemUltraThinMaterial))
+        isUserInteractionEnabled = false
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        // The first subview draws the backdrop; keep only its blur and set the radius. The rest are tint overlays.
+        for (i, v) in subviews.enumerated() {
+            if i == 0 {
+                if let filters = v.layer.filters as? [NSObject] {
+                    let kept = filters.filter { "\($0)".contains("gaussianBlur") }
+                    kept.forEach { $0.setValue(radius, forKey: "inputRadius") }
+                    v.layer.filters = kept
+                }
+                v.backgroundColor = .clear
+            } else {
+                v.isHidden = true
+            }
+        }
     }
 }
