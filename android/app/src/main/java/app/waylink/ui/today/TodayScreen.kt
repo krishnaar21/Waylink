@@ -249,7 +249,7 @@ private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdic
         v.tone == Due.SOON || reserve -> c.heroSoon
         else -> c.heroOk
     }
-    Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(listOf(androidx.compose.ui.graphics.lerp(c.card, colors.first(), 0.4f), c.card))).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(listOf(androidx.compose.ui.graphics.lerp(c.bg, colors.first(), 0.4f), c.bg))).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
             BikeArt(Modifier.size(44.dp), 11.dp, veh.colour, veh.photo)
             Spacer(Modifier.width(12.dp))

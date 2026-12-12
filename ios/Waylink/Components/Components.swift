@@ -105,11 +105,12 @@ struct CardMod: ViewModifier {
     func body(content: Content) -> some View {
         // Every card's corners are 20 % tighter than the number asked for (Krishna, 2026-12-12: too rounded).
         let shape = RoundedRectangle(cornerRadius: radius * CORNER, style: .continuous)
+        // Outline cards (Krishna, 2026-12-12, r15 B): a plain card has no fill and no shadow, just one faint hairline,
+        // so the page colour shows through. A card given its own colour (a tinted hero) keeps that fill.
         content
-            .background(color ?? c.card, in: shape)
+            .background(color ?? .clear, in: shape)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(c.line, lineWidth: 1))
-            .shadow(color: c.dark ? .clear : Color(argb: 0x183C2D14), radius: 3, x: 0, y: 1.5)
+            .overlay(shape.strokeBorder(c.line.opacity(0.8), lineWidth: 1))
     }
 }
 

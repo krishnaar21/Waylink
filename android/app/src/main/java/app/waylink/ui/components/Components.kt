@@ -122,7 +122,15 @@ fun Modifier.paperCard(radius: Dp = 20.dp, color: Color, line: Color, dark: Bool
 }
 
 @Composable
-fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card): Modifier = paperCard(radius, color, W.c.line, W.c.dark)
+fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card): Modifier {
+    // Outline cards (Krishna, 2026-12-12, r15 B): a plain card has no fill and no shadow, just one faint hairline, so the
+    // page colour shows through. A card given its own colour (a tinted hero) keeps that fill.
+    val c = W.c
+    val line = c.line.copy(alpha = (c.line.alpha * 0.8f).coerceIn(0.07f, 0.10f))
+    if (color != c.card) return paperCard(radius, color, line, true)
+    val shape = RoundedCornerShape(radius * CORNER)
+    return this.clip(shape).border(1.dp, line, shape)
+}
 
 /** .li:active: list rows don't shrink, they tint (background: ink 3 %). */
 @Composable

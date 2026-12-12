@@ -245,7 +245,7 @@ private struct HeroCard: View {
         }
         .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Color.lerp(c.card, colors.first ?? c.card, 0.4), c.card], startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [Color.lerp(c.bg, colors.first ?? c.bg, 0.4), c.bg], startPoint: .top, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: 24 * CORNER, style: .continuous))
         .card(24, color: .clear)
     }
