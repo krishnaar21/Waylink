@@ -552,10 +552,10 @@ internal fun TabBar(
                         backgroundColor = c.bg
                         blurRadius = 14.dp
                         noiseFactor = 0f
-                        tints = listOf(HazeTint(c.bg.copy(alpha = 0.2f)))
+                        tints = listOf(HazeTint(c.bg.copy(alpha = 0.6f)))
                         progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
                     } else Modifier)
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.5f), c.bg.copy(alpha = 0.85f)))),
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.78f), c.bg.copy(alpha = 0.96f)))),
             )
             val shape = RoundedCornerShape(32.dp)
             // 0 = full bar, 1 = one circle. A soft spring, so the bar folds into the current tab like iOS.

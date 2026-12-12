@@ -477,7 +477,8 @@ private struct TabBar: View {
             .background(alignment: .bottom) {
                 Rectangle().fill(.ultraThinMaterial)
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.6), location: 0.35), .init(color: .black, location: 0.7)], startPoint: .top, endPoint: .bottom))
-                    .overlay(LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.5), c.bg.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+                    // The page colour does most of the work, so the blur blends into the page instead of reading as a grey band.
+                    .overlay(LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.78), c.bg.opacity(0.96)], startPoint: .top, endPoint: .bottom))
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }

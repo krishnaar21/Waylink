@@ -80,7 +80,9 @@ struct SheetFrame<Content: View>: View {
         }
         .contentShape(Rectangle())
         .gesture(
-            DragGesture(minimumDistance: 4)
+            // Measured on the screen, not on the header: the header moves with the finger, and reading the drag in its
+            // own space fed the movement back in, so a slow drag jumped up and down (Krishna, 2026-12-12).
+            DragGesture(minimumDistance: 4, coordinateSpace: .global)
                 .onChanged { v in drag = max(0, v.translation.height) }
                 .onEnded { _ in
                     if drag > 120 { onClose() }
