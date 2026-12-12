@@ -223,7 +223,7 @@ fun ListRow(
             val tall = if (desc == null) 44.dp else if (compact) 42.dp else 46.dp
             IconTile(
                 icon, size = if (big) tall else 36.dp, radius = if (big) 13.dp else 10.dp, iconSize = if (big) 22.dp else 19.dp,
-                bg = if (danger) c.tintRed else c.bg, tint = if (danger) c.red else c.ink2,
+                bg = if (danger) c.tintRed else c.inkA(0.07f), tint = if (danger) c.red else c.ink,
             )
             Spacer(Modifier.width(14.dp))
         }

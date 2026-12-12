@@ -186,7 +186,7 @@ struct ListRow<Trailing: View>: View {
                 let tall: CGFloat = desc == nil ? 44 : compact ? 42 : 46
                 let large = big || desc != nil
                 IconTile(icon, size: large ? tall : 36, radius: large ? 13 : 10, iconSize: large ? 22 : 19,
-                         bg: danger ? c.tintRed : c.bg, tint: danger ? c.red : c.ink2)
+                         bg: danger ? c.tintRed : c.inkA(0.07), tint: danger ? c.red : c.ink)
                 Spacer().frame(width: 14)
             }
             VStack(alignment: .leading, spacing: 0) {
