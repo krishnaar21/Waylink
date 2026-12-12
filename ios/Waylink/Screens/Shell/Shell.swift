@@ -736,11 +736,12 @@ private struct BarBackdrop: View {
     var body: some View {
         ZStack { c.bg; Grain() }
             .mask(LinearGradient(stops: [
+                // Faded in over the top third only, so nothing shows through behind the icons (Krishna, 2026-12-12).
                 .init(color: .black.opacity(0), location: 0),
-                .init(color: .black.opacity(0.35), location: 0.18),
-                .init(color: .black.opacity(0.7), location: 0.36),
-                .init(color: .black.opacity(0.9), location: 0.52),
-                .init(color: .black.opacity(0.97), location: 0.68),
+                .init(color: .black.opacity(0.4), location: 0.08),
+                .init(color: .black.opacity(0.75), location: 0.16),
+                .init(color: .black.opacity(0.93), location: 0.24),
+                .init(color: .black, location: 0.32),
                 .init(color: .black, location: 1),
             ], startPoint: .top, endPoint: .bottom))
     }

@@ -173,12 +173,7 @@ private struct TabBarBody: View {
             Gap(8)
             Lead("How the tabs look at the bottom of the screen.")
             Gap(16)
-            ListCard(flat: true) {
-                ForEach(Array(TAB_BARS.enumerated()), id: \.offset) { i, t in
-                    if i > 0 { Hairline(start: 16) }
-                    ListRow(t.1, desc: t.2, chevron: false, onClick: { m.setTabBar(t.0) }) { CheckDot(on: m.s.settings.tabBar == t.0 || (t.0 == "pill" && !["float", "classic"].contains(m.s.settings.tabBar))) }
-                }
-            }
+            TabBarPicker()
         }
     }
 }
@@ -245,6 +240,7 @@ struct LookMoreBody: View {
     var flat = true
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
     private func pick(_ k: String) { if flat { nav.open(k) } else { nav.openSheet(k) } }
     var body: some View {
         let st = m.s.settings
@@ -268,9 +264,11 @@ struct LookMoreBody: View {
                 ListRow("Ride chart", desc: RIDE_CHARTS[st.rideChart.clamped(0, 2)], icon: "trips") { pick("pick-ridechart") }
                 Hairline(start: 66)
                 ListRow("Progress style", desc: Looks.PROGRESS.first { $0.0 == st.progress }?.1 ?? "Fuel gauge", icon: "progress") { pick("pick-progress") }
-                Hairline(start: 66)
-                ListRow("Tab bar", desc: TAB_BARS.first { $0.0 == st.tabBar }?.1 ?? "Pill", icon: "settings") { pick("pick-tabbar") }
             }
+            // Tab bar: the three styles drawn small, side by side, instead of a row of words (Krishna, 2026-12-12).
+            Gap(18)
+            Txt("Tab bar", T.eyebrow, c.ink3).padding(.leading, 16).padding(.bottom, 8)
+            TabBarPicker()
         }
     }
 }
@@ -1005,6 +1003,74 @@ private struct ProfMedical: View {
             loaded = true
             let p = m.s.profile
             blood = p.blood; medical = p.medical; iceName = p.iceName; icePhone = p.icePhone
+        }
+    }
+}
+
+/// Pill, Floating and Classic as small drawn previews; the current one is ringed in ink.
+struct TabBarPicker: View {
+    @EnvironmentObject var m: AppModel
+    @Environment(\.w) private var c
+    var body: some View {
+        let raw = m.s.settings.tabBar
+        let cur = raw == "float" || raw == "classic" ? raw : "pill"
+        HStack(spacing: 10) {
+            ForEach(TAB_BARS, id: \.0) { t in
+                let on = t.0 == cur
+                VStack(spacing: 7) {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(c.bg)
+                        .frame(height: 76)
+                        .overlay(alignment: .bottom) { BarSketch(kind: t.0) }
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? c.ink : c.line, lineWidth: on ? 2 : 1))
+                    Txt(t.1, T.rowSub.with(weight: on ? 600 : 400), on ? c.ink : c.ink3, maxLines: 1)
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .pressable(label: "\(t.1) tab bar", scale: 0.96) { m.setTabBar(t.0) }
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+    }
+}
+
+private struct BarSketch: View {
+    let kind: String
+    @Environment(\.w) private var c
+    private let icons = ["today", "route", "trips", "alerts"]
+    var body: some View {
+        switch kind {
+        case "float":
+            HStack(spacing: 0) {
+                ForEach(Array(icons.enumerated()), id: \.offset) { i, ic in
+                    Ic(ic, size: 12, tint: i == 0 ? (c.dark ? c.ink : c.bg) : c.ink3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Capsule().fill(i == 0 ? (c.dark ? c.inkA(0.16) : c.ink) : .clear))
+                }
+            }
+            .padding(3).frame(height: 30)
+            .background(c.card, in: Capsule()).overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
+            .padding(.horizontal, 8).padding(.bottom, 10)
+        case "classic":
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(Array(icons.enumerated()), id: \.offset) { i, ic in
+                    VStack(spacing: 0) {
+                        Capsule().fill(i == 0 ? c.ink : .clear).frame(width: 10, height: 2)
+                        Ic(ic, size: 12, tint: i == 0 ? c.ink : c.ink3).padding(.top, 4)
+                        Capsule().fill(i == 0 ? c.ink2 : c.inkA(0.18)).frame(width: 14, height: 3).padding(.top, 3)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, 6).padding(.bottom, 10)
+        default:
+            HStack(spacing: 0) {
+                ForEach(Array(icons.enumerated()), id: \.offset) { i, ic in
+                    Ic(ic, size: 12, tint: i == 0 ? c.ink : c.ink3)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Capsule().fill(i == 0 ? c.inkA(0.08) : .clear).padding(.horizontal, 2))
+                }
+            }
+            .frame(height: 24).padding(.horizontal, 6).padding(.bottom, 12)
         }
     }
 }

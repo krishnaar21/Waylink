@@ -100,6 +100,8 @@ interface SettingsActions {
     fun tab(key: String) {}
     /** Seven taps on the version line show (or hide) the Developer section. */
     fun unlockDev() {}
+    /** Tab bar style: "pill", "float" or "classic". */
+    fun setTabBar(key: String) {}
 }
 
 val RIDE_CHARTS = listOf("Calendar", "Km per week", "Km by weekday")

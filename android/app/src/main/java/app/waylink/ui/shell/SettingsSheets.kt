@@ -167,13 +167,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             Spacer(Modifier.height(8.dp))
             Txt("How the tabs look at the bottom of the screen.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
-            val cur = tabBarStyle(s.settings)
-            ListCard(flat = true) {
-                TAB_BARS.forEachIndexed { i, (k, name, sub) ->
-                    if (i > 0) Hairline(16.dp)
-                    ListRow(name, sub, chevron = false, onClick = { vm.setTabBar(k) }, trailing = { Check(k == cur) })
-                }
-            }
+            TabBarPicker(tabBarStyle(s.settings)) { vm.setTabBar(it) }
         }
         "pick-ridechart" -> SheetSpec("Ride chart", "Appearance") {
             val c = W.c
@@ -231,7 +225,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             }
         }
         "look-more" -> SheetSpec("Sound, icons & fonts", "Look & sound") {
-            LookMoreRows(s.settings, flat = true, open = { nav.open(it) }, toggle = { vm.toggleSetting(it) })
+            LookMoreRows(s.settings, flat = true, open = { nav.open(it) }, toggle = { vm.toggleSetting(it) }, setBar = { vm.setTabBar(it) })
         }
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
             val c = W.c

@@ -1,5 +1,27 @@
 package app.waylink.ui.shell
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import app.waylink.ui.components.Ic
+import app.waylink.ui.components.Txt
+import app.waylink.ui.components.pressable
+import app.waylink.ui.theme.T
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
@@ -133,7 +155,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
             "set:look" -> {
                 PageHead("Look & sound", "Theme, accent, sound and icons", onBack = back)
                 LookCard(s, act)
-                LookMoreRows(st, flat = false, open = act::sheet, toggle = act::toggle)
+                LookMoreRows(st, flat = false, open = act::sheet, toggle = act::toggle, setBar = act::setTabBar)
             }
             "set:data" -> {
                 PageHead("Data & region", "Your data, your country", onBack = back, action = { CircleBtn("info", "About Data & region", { act.help("backup") }) })
@@ -168,7 +190,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
 
 /** Sound, icons, fonts and styles: the "look-more" sheet's body, and the lower half of the Look & sound page (flat = false). */
 @Composable
-fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (String) -> Unit) {
+fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (String) -> Unit, setBar: (String) -> Unit = {}) {
     Spacer(Modifier.height(if (flat) 16.dp else 12.dp))
     ListCard(flat = flat) {
         ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { toggle("sounds") }) })
@@ -186,7 +208,70 @@ fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (S
         ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { open("pick-ridechart") })
         Hairline(66.dp)
         ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { open("pick-progress") })
-        Hairline(66.dp)
-        ListRow("Tab bar", TAB_BARS.first { it.first == tabBarStyle(st) }.second, icon = "grid", onClick = { open("pick-tabbar") })
+    }
+    // Tab bar: the three styles drawn small, side by side, instead of a row of words (Krishna, 2026-12-12).
+    Spacer(Modifier.height(18.dp))
+    Txt("Tab bar", T.eyebrow, W.c.ink3, Modifier.padding(start = 16.dp, bottom = 8.dp))
+    TabBarPicker(tabBarStyle(st), setBar)
+}
+
+/** Pill, Floating and Classic as small drawn previews; the current one is ringed in ink. */
+@Composable
+internal fun TabBarPicker(cur: String, onPick: (String) -> Unit) {
+    val c = W.c
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TAB_BARS.forEach { (k, name, _) ->
+            val on = k == cur
+            Column(
+                Modifier.weight(1f).semantics { selected = on }.pressable(label = "$name tab bar", scale = 0.96f) { onPick(k) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                val shape = RoundedCornerShape(16.dp)
+                Box(
+                    Modifier.fillMaxWidth().height(76.dp).clip(shape).background(c.bg)
+                        .border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, shape),
+                    contentAlignment = Alignment.BottomCenter,
+                ) { BarSketch(k) }
+                Spacer(Modifier.height(7.dp))
+                Txt(name, T.rowSub.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), if (on) c.ink else c.ink3, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BarSketch(k: String) {
+    val c = W.c
+    val icons = listOf("today", "route", "trips", "alerts")
+    when (k) {
+        "float" -> Row(
+            Modifier.padding(horizontal = 8.dp, vertical = 10.dp).fillMaxWidth().height(30.dp).clip(CircleShape).background(c.card)
+                .border(1.dp, c.line, CircleShape).padding(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icons.forEachIndexed { i, ic ->
+                Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(if (i == 0) (if (c.dark) c.inkA(0.16f) else c.ink) else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Ic(ic, size = 12.dp, tint = if (i == 0) (if (c.dark) c.ink else c.bg) else c.ink3)
+                }
+            }
+        }
+        "classic" -> Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            icons.forEachIndexed { i, ic ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.width(10.dp).height(2.dp).clip(CircleShape).background(if (i == 0) c.ink else Color.Transparent))
+                    Spacer(Modifier.height(4.dp))
+                    Ic(ic, size = 12.dp, tint = if (i == 0) c.ink else c.ink3)
+                    Spacer(Modifier.height(3.dp))
+                    Box(Modifier.width(14.dp).height(3.dp).clip(CircleShape).background(if (i == 0) c.ink2 else c.inkA(0.18f)))
+                }
+            }
+        }
+        else -> Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp).fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
+            icons.forEachIndexed { i, ic ->
+                Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.dp).clip(CircleShape).background(if (i == 0) c.inkA(0.08f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Ic(ic, size = 12.dp, tint = if (i == 0) c.ink else c.ink3)
+                }
+            }
+        }
     }
 }

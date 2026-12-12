@@ -260,6 +260,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         override fun page(key: String) { page = key }
         override fun help(key: String) = openSheet("help:$key")
         override fun toggle(key: String) = vm.toggleSetting(key)
+        override fun setTabBar(key: String) = vm.setTabBar(key)
         override fun theme(key: String) = vm.setTheme(key)
         override fun accent(key: String) = vm.setAccent(key)
         override fun sim(on: Boolean) = if (on) vm.simOn() else vm.simOff()
@@ -516,7 +517,9 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
 }
 
 /** Eased fade from clear to the page colour: no visible edge where the bar starts (same stops as iOS). */
-private val BarFade = floatArrayOf(0f, 0.18f, 0.36f, 0.52f, 0.68f, 1f) to floatArrayOf(0f, 0.35f, 0.7f, 0.9f, 0.97f, 1f)
+// The fade is done in the top third, so the page is fully covered behind the icons (Krishna, 2026-12-12: content
+// showed through) while the edge stays soft.
+private val BarFade = floatArrayOf(0f, 0.08f, 0.16f, 0.24f, 0.32f, 1f) to floatArrayOf(0f, 0.4f, 0.75f, 0.93f, 1f, 1f)
 
 @Composable
 internal fun TabBar(
