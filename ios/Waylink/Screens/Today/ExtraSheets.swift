@@ -302,50 +302,54 @@ private struct QuickBody: View {
         let lastFill = v.fuel.max { $0.ts < $1.ts }
         let rec = m.live.rec
         let due = sortedService(v).contains { $0.st.status != .OK }
-        // The two jobs riders do most sit on top, big and in ink; everything else is a plain icon under them.
-        // "Due on this bike" was dropped: Today's To do list shows the same jobs (Krishna, 2026-12-12).
-        let rest: [(String, String, () -> Void)] = [
-            ("speed", "Ride mode", { nav.close(); m.openRideMode(true) }),
-            ("parking", "Parking", { nav.open("parking") }),
-            ("wrench", "Service", { nav.close(); nav.goPage("logbook") }),
-            ("fuel", "Pumps", { nav.open("nearby:fuel") }),
-            ("wxPart", "Weather", { nav.close(); nav.openKey("weather") }),
-            ("alert", "Speed alert", { nav.open("speed") }),
-            ("folder", "Papers", { nav.open("glovebox") }),
-            ("doc", "Workshop", { nav.open("rec:new") }),
+        // Krishna's mix (2026-12-12): Log fuel and Record as rows with a live line on top (option B), then every other
+        // action as a tinted icon tile with its name under it (option A).
+        let left = fuelStats(v).litresLeft
+        let since = lastFill.map { max(0, v.odo - $0.odo) }
+        let fuelLine = since.map { "\(f.num($0)) km since the last fill" + (left.map { " · \(f.num($0, 1)) L left" } ?? "") } ?? "At the pump"
+        let blue = c.dark ? Color(argb: 0xFF9DB6DC) : Color(argb: 0xFF3B5B8C)
+        let rest: [(String, Color, String, () -> Void)] = [
+            ("speed", c.accent, "Ride mode", { nav.close(); m.openRideMode(true) }),
+            ("parking", blue, "Parking", { nav.open("parking") }),
+            ("wrench", c.amber, "Service", { nav.close(); nav.goPage("logbook") }),
+            ("fuel", c.red, "Pumps", { nav.open("nearby:fuel") }),
+            ("wxPart", blue, "Weather", { nav.close(); nav.openKey("weather") }),
+            ("alert", c.red, "Speed alert", { nav.open("speed") }),
+            ("folder", c.sageInk, "Papers", { nav.open("glovebox") }),
+            ("doc", c.accent, "Workshop", { nav.open("rec:new") }),
         ]
         VStack(alignment: .leading, spacing: 0) {
             Gap(20)
-            HStack(spacing: 10) {
-                BigAction(icon: "fuel", title: "Log fuel", desc: lastFill.map { "Last: \(dShort($0.ts))" } ?? "At the pump") { nav.open("fuel:new") }
+            VStack(spacing: 0) {
+                TopAction(icon: "fuel", title: "Log fuel", desc: fuelLine, tone: c.amber) { nav.open("fuel:new") }
                 if let rec {
-                    BigAction(icon: "stop", title: "End ride", desc: "\(f.num(rec.km, 1)) km so far", live: true) { nav.open("rec-end") }
+                    TopAction(icon: "stop", title: "End ride", desc: "\(f.num(rec.km, 1)) km so far", tone: c.accent) { nav.open("rec-end") }
                 } else {
-                    BigAction(icon: "play", title: "Record a ride", desc: "Asks first, uses GPS") { nav.open("rec-start") }
+                    TopAction(icon: "play", title: "Record a ride", desc: "Asks first, uses GPS", tone: c.sageInk) { nav.open("rec-start") }
                 }
             }
-            Gap(12)
-            // Sheet A (Krishna's pick, 2026-12-12): everything else in one card, as a 2-column list of icon and name.
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
+            .padding(.vertical, 4)
+            .card(20)
+            Gap(22)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 18) {
                 ForEach(Array(rest.enumerated()), id: \.offset) { _, it in
-                    HStack(spacing: 12) {
-                        IconTile(it.0, size: 36, radius: 10, iconSize: 19, bg: c.inkA(0.07), tint: c.ink)
+                    VStack(spacing: 8) {
+                        Ic(it.0, size: 22, tint: it.1)
+                            .frame(width: 56, height: 56)
+                            .background(it.1.opacity(c.dark ? 0.16 : 0.13), in: RoundedRectangle(cornerRadius: 18 * CORNER, style: .continuous))
                             .overlay(alignment: .topTrailing) {
                                 if it.0 == "wrench" && due {
-                                    Circle().fill(c.red).frame(width: 6, height: 6).padding(1.5).background(Circle().fill(c.card)).offset(x: 2, y: -2)
+                                    Circle().fill(c.red).frame(width: 8, height: 8).padding(2).background(Circle().fill(c.sheet)).offset(x: 3, y: -3)
                                 }
                             }
-                        Txt(it.1, T.body.with(size: 15, weight: 500, lineHeight: 20), c.ink, maxLines: 1)
-                        Spacer(minLength: 0)
+                        Txt(it.2, T.row.with(size: 12.5, weight: 500, lineHeight: 16), c.ink2, maxLines: 1)
                     }
-                    .padding(.horizontal, 16).padding(.vertical, 11)
+                    .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
-                    .pressable(label: it.1, scale: 0.97, action: it.2)
+                    .pressable(label: it.2, scale: 0.94, action: it.3)
                     .accessibilityIdentifier(it.0 == "speed" ? "quick-ride" : "quick-\(it.0)")
                 }
             }
-            .padding(.vertical, 6)
-            .card(20)
             // SOS isn't repeated here: the red button in Today's header is always one tap away.
             // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
             if DummyAds.top(s) { AdBanner(slot: 4) { nav.open(DummyAds.REMOVE) }.padding(.top, 24) }
@@ -353,33 +357,29 @@ private struct QuickBody: View {
     }
 }
 
-/// A big ink tile for the most used actions; while a ride records, the accent colour shows it's live.
-private struct BigAction: View {
+/// A main action as a row: a tinted icon, its name and a live line (Log fuel, Record a ride).
+private struct TopAction: View {
     let icon: String
     let title: String
     let desc: String
-    var live = false
+    let tone: Color
     let action: () -> Void
     @Environment(\.w) private var c
     var body: some View {
-        // Sheet A: soft cards on the sheet, not ink slabs; a running ride stays in the accent colour.
-        let fg = live ? c.onAccent : c.ink
-        VStack(alignment: .leading, spacing: 0) {
-            Ic(icon, size: 20, tint: fg)
-                .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(live ? fg.opacity(0.16) : c.inkA(0.07)))
-            Gap(12)
-            Txt(title, T.body.with(size: 15.5, weight: 600, lineHeight: 20), fg, maxLines: 1)
-            Gap(2)
-            Txt(desc, T.row.with(size: 13, lineHeight: 18), live ? fg.opacity(0.75) : c.ink3, maxLines: 1)
+        HStack(spacing: 12) {
+            Ic(icon, size: 21, tint: tone)
+                .frame(width: 44, height: 44)
+                .background(tone.opacity(c.dark ? 0.16 : 0.13), in: RoundedRectangle(cornerRadius: 13 * CORNER, style: .continuous))
+            VStack(alignment: .leading, spacing: 0) {
+                Txt(title, T.body.with(size: 15.5, weight: 600, lineHeight: 21), c.ink, maxLines: 1)
+                Txt(desc, T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Ic("chev", size: 15, tint: c.ink4)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            if live { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(c.accent) }
-        }
-        .modifier(SoftCard(on: !live))
-        .pressable(label: "\(title), \(desc)", scale: 0.97, action: action)
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .pressable(label: "\(title), \(desc)", scale: 0.98, action: action)
     }
 }
 

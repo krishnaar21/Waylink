@@ -226,43 +226,48 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
     val lastFill = v.fuel.maxByOrNull { it.ts }
     val rec = live.rec
     val due = sortedService(v).count { it.st.status != Due.OK }
-    // The two jobs riders do most sit on top, big and in ink; everything else is a plain icon under them.
-    // "Due on this bike" was dropped: Today's To do list shows the same jobs (Krishna, 2026-12-12).
-    Spacer(Modifier.height(20.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BigAction("fuel", "Log fuel", lastFill?.let { "Last: ${dShort(it.ts)}" } ?: "At the pump", Modifier.weight(1f)) { nav.open("fuel:new") }
-        if (rec != null) BigAction("stop", "End ride", "${f.num(rec.km, 1)} km so far", Modifier.weight(1f), live = true) { nav.open("rec-end") }
-        else BigAction("play", "Record a ride", "Asks first, uses GPS", Modifier.weight(1f)) { nav.open("rec-start") }
+    // Krishna's mix (2026-12-12): Log fuel and Record as rows with a live line on top (option B), then every other
+    // action as a tinted icon tile with its name under it (option A).
+    val left = app.waylink.core.fuelStats(v).litresLeft
+    val fuelLine = when {
+        lastFill != null && left != null -> "${f.num((v.odo - lastFill.odo).coerceAtLeast(0.0))} km since the last fill · ${f.num(left, 1)} L left"
+        lastFill != null -> "${f.num((v.odo - lastFill.odo).coerceAtLeast(0.0))} km since the last fill"
+        else -> "At the pump"
     }
-    Spacer(Modifier.height(12.dp))
-    val rest: List<Triple<String, String, () -> Unit>> = listOf(
-        Triple("speed", "Ride mode") { nav.close(); host.rideMode() },
-        Triple("parking", "Parking") { nav.open("parking") },
-        Triple("wrench", "Service") { host.page("logbook") },
-        Triple("fuel", "Pumps") { nav.open("nearby:fuel") },
-        Triple("wxPart", "Weather") { host.open("weather") },
-        Triple("alert", "Speed alert") { nav.open("speed") },
-        Triple("folder", "Papers") { nav.open("glovebox") },
-        Triple("doc", "Workshop") { nav.open("rec:new") },
+    Spacer(Modifier.height(20.dp))
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(vertical = 4.dp)) {
+        TopAction("fuel", "Log fuel", fuelLine, c.amber) { nav.open("fuel:new") }
+        if (rec != null) TopAction("stop", "End ride", "${f.num(rec.km, 1)} km so far", c.accent) { nav.open("rec-end") }
+        else TopAction("play", "Record a ride", "Asks first, uses GPS", c.sageInk) { nav.open("rec-start") }
+    }
+    val blue = if (c.dark) androidx.compose.ui.graphics.Color(0xFF9DB6DC) else androidx.compose.ui.graphics.Color(0xFF3B5B8C)
+    val rest: List<Triple<Pair<String, androidx.compose.ui.graphics.Color>, String, () -> Unit>> = listOf(
+        Triple("speed" to c.accent, "Ride mode") { nav.close(); host.rideMode() },
+        Triple("parking" to blue, "Parking") { nav.open("parking") },
+        Triple("wrench" to c.amber, "Service") { host.page("logbook") },
+        Triple("fuel" to c.red, "Pumps") { nav.open("nearby:fuel") },
+        Triple("wxPart" to blue, "Weather") { host.open("weather") },
+        Triple("alert" to c.red, "Speed alert") { nav.open("speed") },
+        Triple("folder" to c.sageInk, "Papers") { nav.open("glovebox") },
+        Triple("doc" to c.accent, "Workshop") { nav.open("rec:new") },
     )
-    // Sheet A (Krishna's pick, 2026-12-12): everything else in one card, as a 2-column list of icon and name.
-    Column(Modifier.fillMaxWidth().card(20.dp).padding(vertical = 6.dp)) {
-        rest.chunked(2).forEach { row ->
-            Row(Modifier.fillMaxWidth()) {
-                row.forEach { (icon, name, go) ->
-                    Row(
-                        Modifier.weight(1f).rowPress(label = name, onClick = go).padding(horizontal = 16.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box {
-                            IconTile(icon, size = 36.dp, radius = 10.dp, iconSize = 19.dp, bg = c.inkA(0.07f), tint = c.ink)
-                            if (icon == "wrench" && due > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(9.dp).clip(CircleShape).background(c.card).padding(1.5.dp).clip(CircleShape).background(c.red))
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Txt(name, T.body.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), c.ink, maxLines = 1)
+    Spacer(Modifier.height(22.dp))
+    rest.chunked(4).forEachIndexed { r, row ->
+        if (r > 0) Spacer(Modifier.height(18.dp))
+        Row(Modifier.fillMaxWidth()) {
+            row.forEach { (look, name, go) ->
+                val (icon, tone) = look
+                Column(Modifier.weight(1f).pressable(label = name, scale = 0.94f, onClick = go), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box {
+                        Box(
+                            Modifier.size(56.dp).clip(RoundedCornerShape(18.dp * app.waylink.ui.components.CORNER)).background(tone.copy(alpha = if (c.dark) 0.16f else 0.13f)),
+                            contentAlignment = Alignment.Center,
+                        ) { Ic(icon, size = 22.dp, tint = tone) }
+                        if (icon == "wrench" && due > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(12.dp).clip(CircleShape).background(c.sheet).padding(2.dp).clip(CircleShape).background(c.red))
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Txt(name, T.row.copy(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium), c.ink2, maxLines = 1)
                 }
-                if (row.size < 2) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -271,23 +276,24 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
     if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 24.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
 }
 
-/** A big ink tile for the most used actions; while a ride records, the accent colour shows it's live. */
+/** A main action as a row: a tinted icon, its name and a live line (Log fuel, Record a ride). */
 @Composable
-private fun BigAction(icon: String, title: String, desc: String, modifier: Modifier, live: Boolean = false, onClick: () -> Unit) {
+private fun TopAction(icon: String, title: String, desc: String, tone: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     val c = W.c
-    // Sheet A: soft cards on the sheet, not ink slabs; a running ride stays in the accent colour.
-    val fg = if (live) c.onAccent else c.ink
-    Column(
-        modifier.then(if (live) Modifier.clip(RoundedCornerShape(16.dp)).background(c.accent) else Modifier.card(20.dp))
-            .pressable(label = "$title, $desc", scale = 0.97f, onClick = onClick).padding(14.dp),
+    Row(
+        Modifier.fillMaxWidth().rowPress(label = "$title, $desc", onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(if (live) fg.copy(alpha = 0.16f) else c.inkA(0.07f)), contentAlignment = Alignment.Center) {
-            Ic(icon, size = 20.dp, tint = fg)
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp * app.waylink.ui.components.CORNER)).background(tone.copy(alpha = if (c.dark) 0.16f else 0.13f)), contentAlignment = Alignment.Center) {
+            Ic(icon, size = 21.dp, tint = tone)
         }
-        Spacer(Modifier.height(12.dp))
-        Txt(title, T.body.copy(fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), fg, maxLines = 1)
-        Spacer(Modifier.height(2.dp))
-        Txt(desc, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), if (live) fg.copy(alpha = 0.75f) else c.ink3, maxLines = 1)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, T.body.copy(fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold), c.ink, maxLines = 1)
+            Txt(desc, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, maxLines = 1)
+        }
+        Spacer(Modifier.width(8.dp))
+        Ic("chev", size = 15.dp, tint = c.ink4)
     }
 }
 
