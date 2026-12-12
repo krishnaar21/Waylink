@@ -178,7 +178,7 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         }
 
         // The four most used actions in one quiet row; All opens the Quick actions sheet with the rest.
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
         Shortcuts(live, act)
 
         // To do: what's due, then missed calls, in one list (.section after the shortcuts: 22).
@@ -260,14 +260,15 @@ private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdic
         }
         // Lean (Krishna, 2026-12-12): the verdict word, and only what needs doing as small chips. No extra lines.
         Column(Modifier.fillMaxWidth().pressable(label = "${v.word}. $line", onClick = act::logbook)) {
-            Spacer(Modifier.height(16.dp))
-            Txt(v.word, T.verdict.copy(fontSize = 24.sp, lineHeight = 28.sp), c.ink, Modifier.semantics { heading() })
             val chips = buildList {
                 if (v.over > 0) add(c.red to (if (v.over == 1) "1 overdue" else "${v.over} overdue"))
                 if (v.soon > 0) add(c.amber to "${v.soon} due soon")
                 if (reserve) add(c.amber to "Fuel on reserve")
             }
+            // All good: no verdict and no chips, just the bike (Krishna, 2026-12-12). Only a problem earns a line.
             if (chips.isNotEmpty()) {
+                Spacer(Modifier.height(16.dp))
+                Txt(v.word, T.verdict.copy(fontSize = 24.sp, lineHeight = 28.sp), c.ink, Modifier.semantics { heading() })
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     chips.forEach { (tone, text) ->
@@ -325,37 +326,41 @@ private fun HeroLink(s: AppState, live: Live, act: TodayActions) {
     }
 }
 
-/** Four quiet shortcuts and All: 46 dp circles, small grey names, the last circle in ink. */
+/**
+ * One soft toolbar under the hero (Krishna's pick, 2026-12-12): four icons split by hairlines, then All in a
+ * filled square that opens Quick actions. Each icon is named for screen readers.
+ */
 @Composable
 private fun Shortcuts(live: Live, act: TodayActions) {
     val c = W.c
     val rec = live.rec
     val items = listOf(
         Triple("fuel", "Log fuel", "fuel:new"),
-        if (rec != null) Triple("stop", "End ride", "rec-end") else Triple("play", "Record", "rec-start"),
+        if (rec != null) Triple("stop", "End ride", "rec-end") else Triple("play", "Record a ride", "rec-start"),
         Triple("parking", "Parking", "parking"),
         Triple("speed", "Ride mode", "ride"),
     )
-    // The first and last circles line up with the card edges above (Krishna, 2026-12-12).
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        items.forEach { (icon, name, go) -> Shortcut(icon, name, Modifier, live = go == "rec-end") { act.open(go) } }
-        Shortcut("grid", "All", Modifier, ink = true, label = "All quick actions") { act.open("quick") }
-    }
-}
-
-@Composable
-private fun Shortcut(icon: String, name: String, modifier: Modifier, ink: Boolean = false, live: Boolean = false, label: String = name, onClick: () -> Unit) {
-    val c = W.c
-    // Dark themes: All gets a raised circle instead of a white one.
-    val solid = if (c.dark) c.inkA(0.16f) else c.ink
-    val onSolid = if (c.dark) c.ink else c.bg
-    Column(modifier.width(46.dp).pressable(label = label, scale = 0.94f, onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Row(
+        Modifier.fillMaxWidth().height(56.dp).card(18.dp).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEachIndexed { i, (icon, name, go) ->
+            if (i > 0) Box(Modifier.width(1.dp).height(22.dp).background(c.line))
+            val live = go == "rec-end"
+            Box(
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                    .then(if (live) Modifier.background(c.accent) else Modifier)
+                    .pressable(label = name, scale = 0.92f) { act.open(go) },
+                contentAlignment = Alignment.Center,
+            ) { Ic(icon, size = 21.dp, tint = if (live) c.onAccent else c.ink) }
+        }
+        Spacer(Modifier.width(6.dp))
+        // Dark themes: a raised square, not a white one.
         Box(
-            Modifier.size(46.dp).clip(CircleShape).background(if (ink) solid else if (live) c.accent else c.inkA(0.07f)),
+            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (c.dark) c.inkA(0.16f) else c.ink)
+                .pressable(label = "All quick actions", scale = 0.92f) { act.open("quick") },
             contentAlignment = Alignment.Center,
-        ) { Ic(icon, size = 21.dp, tint = if (ink) onSolid else if (live) c.onAccent else c.ink) }
-        Spacer(Modifier.height(5.dp))
-        Txt(name, T.rowSub.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = TextAlign.Center), c.ink3, Modifier.wrapContentWidth(unbounded = true), maxLines = 1)
+        ) { Ic("grid", size = 19.dp, tint = if (c.dark) c.ink else c.bg) }
     }
 }
 

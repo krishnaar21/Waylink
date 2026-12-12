@@ -48,7 +48,7 @@ struct TodayScreen: View {
                 FuelNudge(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
             }
             // The four most used actions in one quiet row; All opens the Quick actions sheet with the rest.
-            Gap(18)
+            Gap(14)
             Shortcuts()
             // To do: what's due, then missed calls, in one list.
             Gap(22)
@@ -171,12 +171,13 @@ private struct HeroCard: View {
             .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
             VStack(alignment: .leading, spacing: 0) {
                 // Lean (Krishna, 2026-12-12): the verdict word, and only what needs doing as small chips. No extra lines.
-                Gap(16)
-                Txt(v.word, T.verdict.with(size: 24, lineHeight: 28), c.ink).accessibilityAddTraits(.isHeader)
                 let chips: [(Color, String)] = (v.over > 0 ? [(c.red, v.over == 1 ? "1 overdue" : "\(v.over) overdue")] : [])
                     + (v.soon > 0 ? [(c.amber, "\(v.soon) due soon")] : [])
                     + (reserve ? [(c.amber, "Fuel on reserve")] : [])
+                // All good: no verdict and no chips, just the bike (Krishna, 2026-12-12). Only a problem earns a line.
                 if !chips.isEmpty {
+                    Gap(16)
+                    Txt(v.word, T.verdict.with(size: 24, lineHeight: 28), c.ink).accessibilityAddTraits(.isHeader)
                     HStack(spacing: 6) {
                         ForEach(Array(chips.enumerated()), id: \.offset) { _, ch in
                             HStack(spacing: 6) {
@@ -260,30 +261,35 @@ private struct Shortcuts: View {
         let rec = m.live.rec != nil
         let items: [(String, String, String)] = [
             ("fuel", "Log fuel", "fuel:new"),
-            rec ? ("stop", "End ride", "rec-end") : ("play", "Record", "rec-start"),
+            rec ? ("stop", "End ride", "rec-end") : ("play", "Record a ride", "rec-start"),
             ("parking", "Parking", "parking"),
             ("speed", "Ride mode", "ride"),
             ("grid", "All", "quick"),
         ]
-        // The first and last circles line up with the card edges above; in dark themes All is raised, not white.
-        let solid = c.dark ? c.inkA(0.16) : c.ink, onSolid = c.dark ? c.ink : c.bg
+        // One soft toolbar under the hero (Krishna's pick, 2026-12-12): four icons split by hairlines, then All in a
+        // filled square that opens Quick actions. Dark themes get a raised square, not a white one.
+        let tools = Array(items.dropLast())
         HStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { i, it in
+            ForEach(Array(tools.enumerated()), id: \.offset) { i, it in
                 let (icon, name, go) = it
-                let ink = go == "quick", live = go == "rec-end"
-                if i > 0 { Spacer(minLength: 0) }
-                VStack(spacing: 5) {
-                    Circle().fill(ink ? solid : live ? c.accent : c.inkA(0.07)).frame(width: 46, height: 46)
-                        .overlay(Ic(icon, size: 21, tint: ink ? onSolid : live ? c.onAccent : c.ink))
-                    Txt(name, T.rowSub.with(size: 11, weight: 500), c.ink3, maxLines: 1).fixedSize()
-                }
-                .frame(width: 46)
-                .padding(.vertical, 2)
-                .contentShape(Rectangle())
-                .pressable(label: ink ? "All quick actions" : name, scale: 0.94) { nav.openKey(go) }
-                .accessibilityIdentifier(ink ? "quick-all" : "short-\(icon)")
+                let live = go == "rec-end"
+                if i > 0 { Rectangle().fill(c.line).frame(width: 1, height: 22) }
+                Ic(icon, size: 21, tint: live ? c.onAccent : c.ink)
+                    .frame(maxWidth: .infinity).frame(height: 44)
+                    .background(live ? c.accent : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .contentShape(Rectangle())
+                    .pressable(label: name, scale: 0.92) { nav.openKey(go) }
+                    .accessibilityIdentifier("short-\(icon)")
             }
+            Ic("grid", size: 19, tint: c.dark ? c.ink : c.bg)
+                .frame(width: 44, height: 44)
+                .background(c.dark ? c.inkA(0.16) : c.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.leading, 6)
+                .pressable(label: "All quick actions", scale: 0.92) { nav.openKey("quick") }
+                .accessibilityIdentifier("quick-all")
         }
+        .padding(.horizontal, 6).frame(height: 56)
+        .card(18)
     }
 }
 

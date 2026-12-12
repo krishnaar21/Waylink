@@ -60,6 +60,9 @@ import app.waylink.ui.components.FormField
 import app.waylink.ui.components.Hairline
 import app.waylink.ui.components.Hint
 import app.waylink.ui.components.Ic
+import app.waylink.ui.components.IconTile
+import app.waylink.ui.components.rowPress
+import androidx.compose.foundation.layout.offset
 import app.waylink.ui.components.ListCard
 import app.waylink.ui.components.ListRow
 import app.waylink.ui.components.Txt
@@ -229,9 +232,9 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         BigAction("fuel", "Log fuel", lastFill?.let { "Last: ${dShort(it.ts)}" } ?: "At the pump", Modifier.weight(1f)) { nav.open("fuel:new") }
         if (rec != null) BigAction("stop", "End ride", "${f.num(rec.km, 1)} km so far", Modifier.weight(1f), live = true) { nav.open("rec-end") }
-        else BigAction("play", "Record a ride", "Uses phone GPS", Modifier.weight(1f)) { nav.open("rec-start") }
+        else BigAction("play", "Record a ride", "Asks first, uses GPS", Modifier.weight(1f)) { nav.open("rec-start") }
     }
-    Spacer(Modifier.height(22.dp))
+    Spacer(Modifier.height(12.dp))
     val rest: List<Triple<String, String, () -> Unit>> = listOf(
         Triple("speed", "Ride mode") { nav.close(); host.rideMode() },
         Triple("parking", "Parking") { nav.open("parking") },
@@ -242,21 +245,24 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
         Triple("folder", "Papers") { nav.open("glovebox") },
         Triple("doc", "Workshop") { nav.open("rec:new") },
     )
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        rest.chunked(4).forEach { row ->
-            // The outer circles line up with the tiles' edges above; names may run past their circle.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    // Sheet A (Krishna's pick, 2026-12-12): everything else in one card, as a 2-column list of icon and name.
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(vertical = 6.dp)) {
+        rest.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth()) {
                 row.forEach { (icon, name, go) ->
-                    Column(Modifier.width(52.dp).pressable(label = name, scale = 0.94f, onClick = go), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        Modifier.weight(1f).rowPress(label = name, onClick = go).padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Box {
-                            Box(Modifier.size(52.dp).clip(CircleShape).background(c.inkA(0.07f)), contentAlignment = Alignment.Center) { Ic(icon, size = 22.dp, tint = c.ink) }
-                            if (icon == "wrench" && due > 0) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(8.dp).clip(CircleShape).background(c.red))
+                            IconTile(icon, size = 36.dp, radius = 10.dp, iconSize = 19.dp, bg = c.inkA(0.07f), tint = c.ink)
+                            if (icon == "wrench" && due > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(9.dp).clip(CircleShape).background(c.card).padding(1.5.dp).clip(CircleShape).background(c.red))
                         }
-                        Spacer(Modifier.height(7.dp))
-                        Txt(name, T.rowSub.copy(fontSize = 12.sp, lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), c.ink2, Modifier.wrapContentWidth(unbounded = true), maxLines = 1)
+                        Spacer(Modifier.width(12.dp))
+                        Txt(name, T.body.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium), c.ink, maxLines = 1)
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.width(52.dp)) }
+                if (row.size < 2) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -269,21 +275,19 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
 @Composable
 private fun BigAction(icon: String, title: String, desc: String, modifier: Modifier, live: Boolean = false, onClick: () -> Unit) {
     val c = W.c
-    // Dark themes: a raised tile, not a white slab (Krishna, 2026-12-12).
-    val bg = if (live) c.accent else if (c.dark) c.inkA(0.10f) else c.ink
-    val fg = if (live) c.onAccent else if (c.dark) c.ink else c.bg
+    // Sheet A: soft cards on the sheet, not ink slabs; a running ride stays in the accent colour.
+    val fg = if (live) c.onAccent else c.ink
     Column(
-        modifier.height(116.dp).clip(RoundedCornerShape(22.dp)).background(bg).pressable(label = "$title, $desc", scale = 0.97f, onClick = onClick).padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+        modifier.then(if (live) Modifier.clip(RoundedCornerShape(20.dp)).background(c.accent) else Modifier.card(20.dp))
+            .pressable(label = "$title, $desc", scale = 0.97f, onClick = onClick).padding(14.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(fg.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-            Ic(icon, size = 21.dp, tint = fg)
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(if (live) fg.copy(alpha = 0.16f) else c.inkA(0.07f)), contentAlignment = Alignment.Center) {
+            Ic(icon, size = 20.dp, tint = fg)
         }
-        Column {
-            Txt(title, T.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.16).sp), fg, maxLines = 1)
-            Spacer(Modifier.height(2.dp))
-            Txt(desc, T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), fg.copy(alpha = 0.72f), maxLines = 1)
-        }
+        Spacer(Modifier.height(12.dp))
+        Txt(title, T.body.copy(fontSize = 15.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), fg, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Txt(desc, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), if (live) fg.copy(alpha = 0.75f) else c.ink3, maxLines = 1)
     }
 }
 

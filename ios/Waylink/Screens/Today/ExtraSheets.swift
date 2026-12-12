@@ -321,32 +321,31 @@ private struct QuickBody: View {
                 if let rec {
                     BigAction(icon: "stop", title: "End ride", desc: "\(f.num(rec.km, 1)) km so far", live: true) { nav.open("rec-end") }
                 } else {
-                    BigAction(icon: "play", title: "Record a ride", desc: "Uses phone GPS") { nav.open("rec-start") }
+                    BigAction(icon: "play", title: "Record a ride", desc: "Asks first, uses GPS") { nav.open("rec-start") }
                 }
             }
-            Gap(22)
-            // The outer circles line up with the tiles' edges above; names may run past their circle.
-            VStack(spacing: 16) {
-              ForEach(0..<2, id: \.self) { r in
-              HStack(spacing: 0) {
-                ForEach(Array(rest[(r * 4)..<(r * 4 + 4)].enumerated()), id: \.offset) { i, it in
-                    if i > 0 { Spacer(minLength: 0) }
-                    VStack(spacing: 7) {
-                        Circle().fill(c.inkA(0.07)).frame(width: 52, height: 52)
-                            .overlay(Ic(it.0, size: 22, tint: c.ink))
+            Gap(12)
+            // Sheet A (Krishna's pick, 2026-12-12): everything else in one card, as a 2-column list of icon and name.
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 0), GridItem(.flexible(), spacing: 0)], spacing: 0) {
+                ForEach(Array(rest.enumerated()), id: \.offset) { _, it in
+                    HStack(spacing: 12) {
+                        IconTile(it.0, size: 36, radius: 10, iconSize: 19, bg: c.inkA(0.07), tint: c.ink)
                             .overlay(alignment: .topTrailing) {
-                                if it.0 == "wrench" && due { Circle().fill(c.red).frame(width: 8, height: 8).padding(2) }
+                                if it.0 == "wrench" && due {
+                                    Circle().fill(c.red).frame(width: 6, height: 6).padding(1.5).background(Circle().fill(c.card)).offset(x: 2, y: -2)
+                                }
                             }
-                        Txt(it.1, T.rowSub.with(size: 12, lineHeight: 15), c.ink2, maxLines: 1).fixedSize()
+                        Txt(it.1, T.body.with(size: 15, weight: 500, lineHeight: 20), c.ink, maxLines: 1)
+                        Spacer(minLength: 0)
                     }
-                    .frame(width: 52)
+                    .padding(.horizontal, 16).padding(.vertical, 11)
                     .contentShape(Rectangle())
-                    .pressable(label: it.1, scale: 0.94, action: it.2)
+                    .pressable(label: it.1, scale: 0.97, action: it.2)
                     .accessibilityIdentifier(it.0 == "speed" ? "quick-ride" : "quick-\(it.0)")
                 }
-              }
-              }
             }
+            .padding(.vertical, 6)
+            .card(20)
             // SOS isn't repeated here: the red button in Today's header is always one tap away.
             // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
             if DummyAds.top(s) { AdBanner(slot: 4) { nav.open(DummyAds.REMOVE) }.padding(.top, 24) }
@@ -363,21 +362,31 @@ private struct BigAction: View {
     let action: () -> Void
     @Environment(\.w) private var c
     var body: some View {
-        // Dark themes: a raised tile, not a white slab (Krishna, 2026-12-12).
-        let fg = live ? c.onAccent : c.dark ? c.ink : c.bg
+        // Sheet A: soft cards on the sheet, not ink slabs; a running ride stays in the accent colour.
+        let fg = live ? c.onAccent : c.ink
         VStack(alignment: .leading, spacing: 0) {
-            Ic(icon, size: 21, tint: fg)
+            Ic(icon, size: 20, tint: fg)
                 .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(fg.opacity(0.14)))
-            Spacer(minLength: 0)
-            Txt(title, T.body.with(size: 16.5, weight: 600, tracking: -0.01), fg, maxLines: 1)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(live ? fg.opacity(0.16) : c.inkA(0.07)))
+            Gap(12)
+            Txt(title, T.body.with(size: 15.5, weight: 600, lineHeight: 20), fg, maxLines: 1)
             Gap(2)
-            Txt(desc, T.row.with(size: 13.5, lineHeight: 19), fg.opacity(0.72), maxLines: 1)
+            Txt(desc, T.row.with(size: 13, lineHeight: 18), live ? fg.opacity(0.75) : c.ink3, maxLines: 1)
         }
-        .padding(16)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 116)
-        .background(live ? c.accent : c.dark ? c.inkA(0.10) : c.ink, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background {
+            if live { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(c.accent) }
+        }
+        .modifier(SoftCard(on: !live))
         .pressable(label: "\(title), \(desc)", scale: 0.97, action: action)
+    }
+}
+
+/// Sheet A's top tiles: the app's card on the sheet colour, skipped for the accent-filled running ride.
+private struct SoftCard: ViewModifier {
+    let on: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if on { content.card(20) } else { content }
     }
 }
