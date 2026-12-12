@@ -13,14 +13,33 @@ struct RidesScreen: View {
     @State private var page = -1
     @State private var shown = Motion.still ? Int.max : 12
 
+    /// The Ride tab shows this under the route planner, opened by one "Your rides" heading (Krishna, 2026-12-12).
+    let embedded: Bool
+    init(embedded: Bool = false) { self.embedded = embedded }
+
     var body: some View {
+        let v = m.s.vehicle
+        if embedded {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionGap()
+                SectionHead("Your rides") { Txt(plural(v.trips.count, "ride", "rides"), T.eyebrow.with(size: 14), c.ink3) }
+                content
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Page(bottom: TABBAR_H) {
+                PageHead("Rides", sub: "\(plural(v.trips.count, "ride", "rides")) on \(clip(vehicleTitle(m.s), 20))")
+                content
+            }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle
         let title = clip(vehicleTitle(s), 20)
         let wk = periodStats(v.trips, from: weekStart())
         let mo = periodStats(v.trips, from: nowMs() - 30 * 86_400_000)
         let charts = rideCharts(v.trips)
-        Page(bottom: TABBAR_H) {
-            PageHead("Rides", sub: "\(plural(v.trips.count, "ride", "rides")) on \(title)")
             if let r = live.rec {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack { RecTag(); Spacer(); Ticker(start: r.start) }
@@ -102,7 +121,6 @@ struct RidesScreen: View {
                 }
             }
             if DummyAds.rides(s) { Gap(14); AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) } }
-        }
     }
 
     /// .rh-line: the distance underlined in the accent colour.

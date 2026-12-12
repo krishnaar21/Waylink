@@ -94,7 +94,7 @@ interface AlertsActions {
 
 /** The Alerts tab, a port of alerts() in web-v0/js/views.js: Status (what needs you) and Notifications. */
 @Composable
-fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startTab: String = "needs") {
+fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startTab: String = "needs", onBack: (() -> Unit)? = null) {
     val c = W.c
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
     val needs = remember(s) { inbox(s, f).filter { it.icon != "missed" && it.icon != "chat" } }
@@ -108,7 +108,10 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
 
     Box(Modifier.fillMaxSize().swipeSides(50.dp) { dir -> pick(if (dir > 0) "recent" else "needs", dir) }) {
     Page(bottom) { androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBigRowIcons provides true) {
-        Spacer(Modifier.height(7.dp))
+        // Opened from the bell on Today, so it has a way back (Krishna, 2026-12-12).
+        if (onBack != null) Row(Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            app.waylink.ui.components.CircleBtn("back", "Back", onBack)
+        } else Spacer(Modifier.height(7.dp))
         Txt("Alerts", T.title, c.ink)
         Txt(if (needs.isNotEmpty()) "${plural(needs.size, "thing needs", "things need")} you" else "Nothing needs you right now", T.subtitle, c.ink3)
         Spacer(Modifier.height(26.dp))
@@ -126,7 +129,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
         }
         }
-        app.waylink.ui.components.StickyInfo("Alerts", below = tabs)
+        app.waylink.ui.components.StickyInfo("Alerts", onBack = onBack, below = tabs)
         tabs()
         Spacer(Modifier.height(24.dp))
 

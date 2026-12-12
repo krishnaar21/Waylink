@@ -22,8 +22,8 @@ struct TodayScreen: View {
         let now = Date(), cal = Calendar.current
         let weekday = WEEKDAYS[cal.component(.weekday, from: now) - 1]
         Page(bottom: TABBAR_H) {
-            // Header (Krishna, 2026-12-12): a small date line over a greeting, search and SOS on the right.
-            // The search bar is gone; the round search button opens the same search.
+            // Header (Krishna, 2026-12-12): a small date line over a greeting, the alerts bell and SOS on the right.
+            // Search opens with a double tap on the Today tab.
             let hello = greeting(s.profile.name)
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -32,7 +32,9 @@ struct TodayScreen: View {
                     Txt(hello, T.title, c.ink, maxLines: 1).accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SearchCircle { nav.openKey("search") }
+                let news = s.alerts.missed.count + s.alerts.wa.count
+                HeadCircle(icon: "bell", label: news > 0 ? "Alerts, \(news) new" : "Alerts", pip: news > 0) { nav.goTab(.alerts) }
+                    .accessibilityIdentifier("bell")
                 CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }
             }
             .stickyInfo(hello, end: AnyView(CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }))
@@ -58,7 +60,7 @@ struct TodayScreen: View {
             if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
             // This week: distance, mileage, fuel cost and weather at a glance.
             Gap(26)
-            SectionHead("This week") { LinkText("Rides") { nav.goTab(.trips) } }
+            SectionHead("This week") { LinkText("Rides") { nav.goTab(.ride) } }
             WeekStats(fs: fs)
             Gap(30)
             SectionHead("Readings", help: { nav.help("readings") }) { Txt(s.model.series, T.eyebrow, c.ink3) }
@@ -113,7 +115,25 @@ struct AttentionChip: View {
     }
 }
 
-/// The bar on Today: looks like a search box, opens the search page.
+/// A round header button like SOS beside it, with a red dot when something is new (the Today bell).
+struct HeadCircle: View {
+    let icon: String
+    let label: String
+    var pip = false
+    let action: () -> Void
+    @Environment(\.w) private var c
+    var body: some View {
+        Ic(icon, size: 20, tint: c.ink)
+            .frame(width: 42, height: 42)
+            .background(c.raised, in: Circle())
+            .shadow(color: Color(argb: 0x260F1623), radius: 4, y: 2)
+            .overlay(alignment: .topTrailing) {
+                if pip { Circle().fill(c.red).frame(width: 7, height: 7).padding(2).background(Circle().fill(c.raised)).offset(x: -6, y: 6) }
+            }
+            .pressable(label: label, scale: 0.92, action: action)
+    }
+}
+
 /// The header's round search button, styled like the SOS one beside it.
 struct SearchCircle: View {
     let onOpen: () -> Void
@@ -303,12 +323,15 @@ private struct Shortcuts: View {
                     .pressable(label: name, scale: 0.92) { nav.openKey(go) }
                     .accessibilityIdentifier("short-\(icon)")
             }
+            // The floating bar's + opens Quick actions, so All only shows with the Pill and Classic bars.
+            if m.s.settings.tabBar != "float" {
             Ic("grid", size: 19, tint: c.dark ? c.ink : c.bg)
                 .frame(width: 44, height: 44)
                 .background(c.dark ? c.inkA(0.16) : c.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .padding(.leading, 6)
                 .pressable(label: "All quick actions", scale: 0.92) { nav.openKey("quick") }
                 .accessibilityIdentifier("quick-all")
+            }
         }
         .padding(.horizontal, 6).frame(height: 56)
         .card(18)
@@ -414,7 +437,7 @@ private struct WeekStats: View {
         }()
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                Stat(icon: "trips", label: "Ridden", sub: wk.rides > 0 ? "\(wk.rides == 1 ? "1 ride" : "\(wk.rides) rides") · \(dur(wk.sec))" : "No rides yet", onClick: { nav.goTab(.trips) }) {
+                Stat(icon: "trips", label: "Ridden", sub: wk.rides > 0 ? "\(wk.rides == 1 ? "1 ride" : "\(wk.rides) rides") · \(dur(wk.sec))" : "No rides yet", onClick: { nav.goTab(.ride) }) {
                     BigValue(value: f.num(wk.km), unit: "km", size: 24)
                 }
                 c.line.frame(width: 1)

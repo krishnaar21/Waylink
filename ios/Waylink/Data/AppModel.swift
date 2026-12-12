@@ -950,7 +950,7 @@ final class AppModel: ObservableObject {
     func pullRefresh(tab: String) {
         switch tab {
         case "today": refreshWeather(); refreshNav(quiet: true)
-        case "route": refreshNav(quiet: false)
+        case "route", "ride": refreshNav(quiet: false)
         default: break
         }
     }

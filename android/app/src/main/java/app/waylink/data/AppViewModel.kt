@@ -1182,7 +1182,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun pullRefresh(tab: String) {
         when (tab) {
             "today" -> { refreshWeather(); refreshNav(quiet = true) }
-            "route" -> refreshNav(quiet = false)
+            "route", "ride" -> refreshNav(quiet = false)
         }
     }
 

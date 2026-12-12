@@ -109,7 +109,7 @@ val RIDE_CHARTS = listOf("Calendar", "Km per week", "Km by weekday")
 /** Tab bar styles: key, name, line. */
 val TAB_BARS = listOf(
     Triple("pill", "Pill", "A soft pill on the current tab"),
-    Triple("float", "Floating", "A bar at card width that folds"),
+    Triple("float", "Floating", "Three tabs and a round button"),
     Triple("classic", "Classic", "Icons with names"),
 )
 fun tabBarStyle(st: app.waylink.core.Settings): String = if (st.classicTabBar) "classic" else if (st.floatTabBar) "float" else "pill"
@@ -123,6 +123,43 @@ fun connText(s: AppState, live: Live) = when {
     else -> "Not paired"
 }
 
+/** The bike card with its spec sheet, odometer and Bluetooth rows. It lives on the Bike tab (Krishna, 2026-12-12). */
+@Composable
+internal fun GarageCard(s: AppState, live: Live, head: String = "Garage", sheet: (String) -> Unit) {
+    val c = W.c
+    val f = remember(s.country.locale) { Fmt(s.country.locale) }
+    val v = s.vehicle
+    val conn = connText(s, live)
+    SectionHead(head, right = { if (s.vehicles.size > 1) Txt("Switch", T.link, c.ink2, Modifier.pressable(label = "Switch vehicle") { sheet("garage") }) })
+    Column(Modifier.fillMaxWidth().card(20.dp)) {
+        Box {
+            Row(
+                Modifier.fillMaxWidth().pressable(label = "Switch vehicle") { sheet("garage") }.padding(start = 12.dp, end = 58.dp, top = 12.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // .art.card-art 96 × 96, radius 16; .vc-name 20/23 semibold; .vc-line 14 ink-2; eyebrow 13.5 ink-3
+                BikeArt(Modifier.size(96.dp), 16.dp, s.vehicle.colour, s.vehicle.photo)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(vehicleTitle(s), T.cardTitle.copy(fontSize = 20.sp, lineHeight = 23.sp), c.ink, maxLines = 2)
+                    Spacer(Modifier.height(3.dp))
+                    Txt((if (v.nickname.isNotBlank()) modelName(s, s.model) + " · " else "") + v.plate.ifBlank { "No plate" }, T.row, c.ink2, maxLines = 1)
+                    Spacer(Modifier.height(8.dp))
+                    Txt("${f.short(v.odo)} km · $conn", T.eyebrow, c.ink3, maxLines = 1)
+                }
+            }
+            // .vcard .edit: 36 dp, flat ink 6 %, 42 down and 14 in from the corner
+            CircleBtn("edit", "Edit vehicle", { sheet("vehicle:${v.id}") }, Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 14.dp), size = 36.dp, flat = true, iconSize = 15.dp)
+        }
+        Hairline()
+        ListRow("Spec sheet", "Oil, tyres, chain, plugs", icon = "spec", onClick = { sheet("specs") })
+        Hairline(66.dp)
+        ListRow("Odometer", "Correct it if it drifts", icon = "gauge", end = "${f.num(Math.floor(v.odo))} km", onClick = { sheet("odo") })
+        Hairline(66.dp)
+        ListRow("Bluetooth", "Pair and check the link", icon = "bt", end = conn, onClick = { sheet("pair") })
+    }
+}
+
 /** The Settings tab, a port of settings() in web-v0/js/views.js. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -133,39 +170,9 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
     val st = s.settings
     val conn = connText(s, live)
     Page(bottom) { androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBigRowIcons provides true) {
-        PageHead("Settings", "Profile, bikes and look")
+        PageHead("Settings", "Profile, look and alerts")
         live.scenario?.let { app.waylink.ui.components.PreviewBar(it, { act.scenario(null) }); Spacer(Modifier.height(12.dp)) }
         ProfileCard(s) { act.page("profile") }
-
-        SectionGap()
-        SectionHead("Garage", right = { if (s.vehicles.size > 1) Txt("Switch", T.link, c.ink2, Modifier.pressable(label = "Switch vehicle") { act.sheet("garage") }) })
-        Column(Modifier.fillMaxWidth().card(20.dp)) {
-            Box {
-                Row(
-                    Modifier.fillMaxWidth().pressable(label = "Switch vehicle") { act.sheet("garage") }.padding(start = 12.dp, end = 58.dp, top = 12.dp, bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // .art.card-art 96 × 96, radius 16; .vc-name 20/23 semibold; .vc-line 14 ink-2; eyebrow 13.5 ink-3
-                    BikeArt(Modifier.size(96.dp), 16.dp, s.vehicle.colour, s.vehicle.photo)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Txt(vehicleTitle(s), T.cardTitle.copy(fontSize = 20.sp, lineHeight = 23.sp), c.ink, maxLines = 2)
-                        Spacer(Modifier.height(3.dp))
-                        Txt((if (v.nickname.isNotBlank()) modelName(s, s.model) + " · " else "") + v.plate.ifBlank { "No plate" }, T.row, c.ink2, maxLines = 1)
-                        Spacer(Modifier.height(8.dp))
-                        Txt("${f.short(v.odo)} km · $conn", T.eyebrow, c.ink3, maxLines = 1)
-                    }
-                }
-                // .vcard .edit: 36 dp, flat ink 6 %, 42 down and 14 in from the corner
-                CircleBtn("edit", "Edit vehicle", { act.sheet("vehicle:${v.id}") }, Modifier.align(Alignment.TopEnd).padding(top = 42.dp, end = 14.dp), size = 36.dp, flat = true, iconSize = 15.dp)
-            }
-            Hairline()
-            ListRow("Spec sheet", "Oil, tyres, chain, plugs", icon = "spec", onClick = { act.sheet("specs") })
-            Hairline(66.dp)
-            ListRow("Odometer", "Correct it if it drifts", icon = "gauge", end = "${f.num(Math.floor(v.odo))} km", onClick = { act.sheet("odo") })
-            Hairline(66.dp)
-            ListRow("Bluetooth", "Pair and check the link", icon = "bt", end = conn, onClick = { act.sheet("pair") })
-        }
 
         // Everything else opens its own page, so the top level fits about one screen. Each row shows its state.
         SectionGap()

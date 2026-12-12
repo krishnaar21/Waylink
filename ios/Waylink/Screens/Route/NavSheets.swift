@@ -373,7 +373,7 @@ private struct PlaceOpenBody: View {
                 if let la = p.lat, let ln = p.lng { m.rideWithWaylink(lat: la, lng: ln, name: p.name) }
                 else if let g = GeoLink.parse(p.address) { m.rideWithWaylink(lat: g.0, lng: g.1, name: p.name) }
                 else { m.rideWithWaylink(query: p.address.ifBlank(p.name)) }
-                nav.close(); nav.goTab(.route)
+                nav.close(); nav.goTab(.ride)
             }
             Gap(8)
             Btn("Edit place", kind: .line, icon: "edit", fill: true) { nav.open("place:\(p.id)") }

@@ -77,7 +77,7 @@ class ScreenshotTest {
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicToday() = navShot("today", "auto", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
-    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillRides() = navShot("rides", "auto", Tab.RIDES, false) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillRides() = navShot("rides", "auto", Tab.RIDE, false) { RidesScreen(sample, live, noop(), 80.dp) }
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
 
 
@@ -106,8 +106,9 @@ class ScreenshotTest {
     @Test fun todayDark() = shot("today-dark", "sketchdark", Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun logbook() = shot("logbook", tab = Tab.TODAY) { LogbookScreen(sample, noop(), 80.dp) }
     @Test fun fuel() = shot("fuel", tab = Tab.TODAY) { FuelScreen(sample, noop(), 80.dp) }
-    @Test fun trips() = shot("trips", tab = Tab.RIDES) { RidesScreen(sample, live, noop(), 80.dp) }
-    @Test fun route() = shot("route", tab = Tab.ROUTE) { RouteScreen(sample, live, noop(), {}, 80.dp) }
+    @Test fun trips() = shot("trips", tab = Tab.RIDE) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Test fun route() = shot("route", tab = Tab.RIDE) { RouteScreen(sample, live, noop(), {}, 80.dp) }
+    @Test fun bike() = shot("bike", tab = Tab.BIKE) { app.waylink.ui.shell.BikeScreen(sample, live, 80.dp, {}, {}) }
     @Test fun alerts() = shot("alerts", tab = Tab.ALERTS) { AlertsScreen(sample, live, noop(), 80.dp) }
     @Test fun alertsRecent() = shot("alerts-recent", tab = Tab.ALERTS) { AlertsScreen(sample, live, noop(), 80.dp, startTab = "recent") }
     @Test fun settings() = shot("settings", tab = Tab.SETTINGS) { SettingsScreen(sample, live, noop(), 80.dp) }
@@ -140,7 +141,7 @@ class ScreenshotTest {
     @Test fun routeFrames() {
         val alt = sample.copy(settings = sample.settings.copy(devFrames = true))
         val frame = app.waylink.core.Protocol.tbtFrame(2, 350.0, 12_400.0, 4, 35, false, 0, "MG Road")
-        shot("route-frames", tab = Tab.ROUTE) { RouteScreen(alt, live.copy(lastFrame = "Turn" to frame, frameCount = 42), noop(), {}, 80.dp) }
+        shot("route-frames", tab = Tab.RIDE) { RouteScreen(alt, live.copy(lastFrame = "Turn" to frame, frameCount = 42), noop(), {}, 80.dp) }
     }
     /** Every theme on the busiest screens, to check contrast and consistency side by side. */
     // Placeholder ad slots, to judge the placements (the theme matrix that sat here did its job and is gone).
@@ -172,8 +173,8 @@ class ScreenshotTest {
             }
         }
         one("today", Tab.TODAY) { TodayScreen(st, lv, noop(), 80.dp) }
-        one("route", Tab.ROUTE) { RouteScreen(st, lv, noop(), {}, 80.dp) }
-        one("rides", Tab.RIDES) { RidesScreen(st, lv, noop(), 80.dp) }
+        one("route", Tab.RIDE) { RouteScreen(st, lv, noop(), {}, 80.dp) }
+        one("rides", Tab.RIDE) { RidesScreen(st, lv, noop(), 80.dp) }
         one("alerts", Tab.ALERTS) { AlertsScreen(st, lv, noop(), 80.dp) }
         one("settings", Tab.SETTINGS) { SettingsScreen(st, lv, noop(), 80.dp) }
         one("fuel", Tab.TODAY) { FuelScreen(st, noop(), 80.dp) }
@@ -195,9 +196,9 @@ class ScreenshotTest {
         app.waylink.core.WayStep("DESTINATION_REACHED", 0, "Arrive at Charminar", "", 6200.0),
     ), options = listOf(app.waylink.data.RouteOption(0, "Inner Ring Road", 7.1, 18)),
         places = mapOf(0 to ("Hyderabad" to "LB Nagar"), 1 to ("Hyderabad" to "Kothapet"), 2 to ("Hyderabad" to "Mehdipatnam"), 3 to ("Hyderabad" to "Mehdipatnam"), 4 to ("Hyderabad" to "Charminar")))
-    @Test fun routeWay() = shot("route-way", tab = Tab.ROUTE) { RouteScreen(sample, wayLive, noop(), {}, 80.dp, wayUi) }
+    @Test fun routeWay() = shot("route-way", tab = Tab.RIDE) { RouteScreen(sample, wayLive, noop(), {}, 80.dp, wayUi) }
     @Test fun rideModeWay() = shot("ride-mode-way") { Box(Modifier.height(844.dp)) { app.waylink.ui.shell.RideMode(sample, wayLive, way = wayUi) {} } }
-    @Test fun routeArrived() = shot("route-arrived", tab = Tab.ROUTE) {
+    @Test fun routeArrived() = shot("route-arrived", tab = Tab.RIDE) {
         RouteScreen(sample, live, noop(), {}, 80.dp, app.waylink.data.WayUi(arrival = app.waylink.data.Arrival("Charminar", 6240.0, 1260.0, System.currentTimeMillis(), false)))
     }
 }

@@ -64,6 +64,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -112,9 +117,23 @@ import app.waylink.ui.today.TodayActions
 import app.waylink.ui.today.TodayScreen
 import kotlinx.coroutines.delay
 
-enum class Tab(val key: String, val label: String, val icon: String) {
-    TODAY("today", "Today", "today"), ROUTE("route", "Route", "route"), RIDES("trips", "Rides", "trips"),
-    ALERTS("alerts", "Alerts", "alerts"), SETTINGS("settings", "Settings", "settings"),
+/**
+ * Three tabs in the bar (Krishna, 2026-12-12): Today, Ride (Route and Rides on one page) and Bike (Logbook, Fuel,
+ * Garage). Alerts opens from the bell on Today; Settings from the round button at the bar's end.
+ */
+enum class Tab(val key: String, val label: String, val icon: String, val bar: Boolean = true) {
+    TODAY("today", "Today", "today"), RIDE("ride", "Ride", "route"), BIKE("bike", "Bike", "wrench"),
+    ALERTS("alerts", "Alerts", "alerts", false), SETTINGS("settings", "Settings", "settings", false),
+}
+
+/** The tabs in the bar, in order. Pill and Classic add Settings at the end, as they have no round button. */
+internal val BAR_TABS = Tab.entries.filter { it.bar }
+
+/** A tab by key; the old Route and Rides keys both open Ride. */
+internal fun tabOf(key: String): Tab? = when (key) {
+    "route", "trips", "rides" -> Tab.RIDE
+    "logbook", "fuel", "garage" -> Tab.BIKE
+    else -> Tab.entries.firstOrNull { it.key == key }
 }
 
 @Composable
@@ -173,6 +192,9 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
     val c = W.c
     val hostActivity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    // The last bar tab, so closing Settings or Alerts goes back to it.
+    var backTab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    LaunchedEffect(tab) { if (tab.bar) backTab = tab }
     // An inner page over the tabs (logbook, fuel, profile), like the web's pushed screens.
     var page by rememberSaveable { mutableStateOf<String?>(null) }
     // Open sheets, newest last, joined by newlines so the stack survives rotation.
@@ -204,7 +226,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
     /** Quick Actions and search targets: "tab:<key>", "page:<key>", "record", "ride", "weather", "search", else a sheet key. */
     val openKey: (String) -> Unit = { key ->
         when {
-            key.startsWith("tab:") -> Tab.values().firstOrNull { it.key == key.drop(4) }?.let { tab = it }
+            key.startsWith("tab:") -> tabOf(key.drop(4))?.let { page = null; tab = it }
             key.startsWith("page:") -> page = key.drop(5)
             key == "record" -> beginRec()
             key == "ride" -> vm.openRideMode(true)
@@ -276,7 +298,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         }
         override fun scenario(key: String?) = vm.setScenario(key)
         override fun click(on: Boolean) = vm.uiClick(on)
-        override fun tab(key: String) { Tab.values().firstOrNull { it.key == key }?.let { tab = it } }
+        override fun tab(key: String) { tabOf(key)?.let { tab = it } }
         override fun unlockDev() {
             val on = !s.settings.devUnlocked
             vm.toggleSetting("devUnlocked")
@@ -355,7 +377,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                     override fun alerts() { tab = Tab.ALERTS }
                     override fun fuel() { page = "fuel" }
                     override fun trip(which: String) = openSheet("trip:$which")
-                    override fun rides() { tab = Tab.RIDES }
+                    override fun rides() { tab = Tab.RIDE }
                     override fun glovebox() = openSheet("glovebox")
                     override fun weather() { if (live.weather !is app.waylink.data.Weather.State.Ready) vm.refreshWeather(); openSheet("weather") }
                     override fun readingsHelp() = openSheet("help:readings")
@@ -365,14 +387,17 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                 Tab.SETTINGS.key -> SettingsScreen(s, live, settingsAct, tabBarHeight, onFocused = vm::clearFocus, computers = computers)
                 "set:riding", "set:phone", "set:look", "set:data", "set:help" ->
                     SettingsPage(key, s, live, settingsAct, tabBarHeight, back = { page = null }, onFocused = vm::clearFocus, computers = computers)
-                Tab.ROUTE.key -> app.waylink.ui.route.RouteScreen(s, live, vm, openSheet, tabBarHeight, way)
-                Tab.RIDES.key -> RidesScreen(s, live, object : RidesActions {
-                    override fun record() = beginRec()
-                    override fun endRide() = openSheet("rec-end")
-                    override fun open(id: String) = openSheet("trip-detail:$id")
-                    override fun chart(page: Int) = vm.setRideChart(page)
-                    override fun sheet(key: String) = openSheet(key)
-                }, tabBarHeight)
+                // Ride: plan a route on top, then your rides on the same page (Krishna, 2026-12-12).
+                Tab.RIDE.key -> app.waylink.ui.route.RouteScreen(s, live, vm, openSheet, tabBarHeight, way) {
+                    app.waylink.ui.rides.RidesBody(s, live, object : RidesActions {
+                        override fun record() = beginRec()
+                        override fun endRide() = openSheet("rec-end")
+                        override fun open(id: String) = openSheet("trip-detail:$id")
+                        override fun chart(page: Int) = vm.setRideChart(page)
+                        override fun sheet(key: String) = openSheet(key)
+                    }, inRide = true)
+                }
+                Tab.BIKE.key -> BikeScreen(s, live, tabBarHeight, page = { page = it }, sheet = openSheet)
                 else -> AlertsScreen(s, live, object : AlertsActions {
                     override fun clickSound() = vm.uiClick(true)
                     override fun swipeSound(dir: Int) = vm.uiSwipe(dir)
@@ -381,7 +406,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                         when (kind) {
                             "sheet" -> openSheet(rest)
                             "page" -> page = rest
-                            "tab" -> { page = null; tab = Tab.entries.firstOrNull { it.key == rest } ?: tab }
+                            "tab" -> { page = null; tab = tabOf(rest) ?: tab }
                         }
                     }
                     override fun sheet(key: String) = openSheet(key)
@@ -389,37 +414,56 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                     override fun toggle(key: String) = vm.toggleAlert(key)
                     override fun relay(kind: String, name: String) = vm.relay(kind, name)
                     override fun press(kind: String) = vm.press(kind)
-                }, tabBarHeight)
+                }, tabBarHeight, onBack = { tab = backTab })
             }
         }
         }
         }
-        val shownTab = if (page == "logbook" || page == "fuel") Tab.TODAY else if (page == "profile" || page?.startsWith("set:") == true) Tab.SETTINGS else tab
+        val shownTab = if (page == "logbook" || page == "fuel") Tab.BIKE else if (page == "profile" || page?.startsWith("set:") == true) Tab.SETTINGS else tab
         var skipTap by remember { mutableStateOf(0L) }
         // The tapped tab lights up on the very next frame; the screen swaps one frame later, so a heavy
         // screen never holds back the feedback under the finger.
         var tapTab by remember { mutableStateOf<Tab?>(null) }
         LaunchedEffect(tapTab) { tapTab?.let { androidx.compose.runtime.withFrameNanos { }; page = null; tab = it; tapTab = null } }
-        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), minimized = barMin, onExpand = { barMin = false }, onSwipe = { dir ->
+        // Back from Settings or Alerts goes to the tab you came from.
+        BackHandler(page == null && stack.isEmpty() && (tab == Tab.SETTINGS || tab == Tab.ALERTS)) { tab = backTab }
+        val floatBar = s.settings.floatTabBar && !s.settings.classicTabBar
+        val order = if (floatBar) BAR_TABS else BAR_TABS + Tab.SETTINGS
+        // Alerts has no tab of its own: the bar shows Today, where its bell lives.
+        val barTab = if (shownTab == Tab.ALERTS) Tab.TODAY else shownTab
+        var lastTap by remember { mutableStateOf(0L) }
+        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), minimized = barMin, onExpand = { barMin = false }, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
-            Tab.entries.getOrNull(shownTab.ordinal + dir)?.let { vm.uiSwipe(dir); tapTab = it }
-        }) {
-            if (android.os.SystemClock.uptimeMillis() - skipTap > 400 && it != shownTab) tapTab = it
-            else if (page != null && it == shownTab) page = null
+            order.getOrNull(order.indexOf(barTab) + dir)?.let { vm.uiSwipe(dir); tapTab = it }
+        }, onCircle = {
+            // The round button: + opens Quick actions on Today; elsewhere it opens Settings, and closes it again.
+            when {
+                barTab == Tab.TODAY && page == null -> openSheet("quick")
+                barTab == Tab.SETTINGS -> { page = null; tab = backTab }
+                else -> { page = null; tab = Tab.SETTINGS }
+            }
+        }, onCircleLong = { page = null; tab = Tab.SETTINGS }) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - skipTap <= 400) return@TabBar
+            // Tap Today twice to search (Krishna, 2026-12-12).
+            if (it == Tab.TODAY && barTab == Tab.TODAY && page == null && now - lastTap < 350) searching = true
+            else if (it != barTab || tab != it) tapTab = it
+            else if (page != null) page = null
+            lastTap = now
         }
         // .live-pill: while a ride records (or a route runs), a dark pill in the page header shows km and time;
         // tap it to go to Rides (or Route). Hidden on the tab that already shows it, on inner pages and in ride mode.
         val pRec = live.rec; val pNav = live.nav
         val pillOn = (pNav != null || pRec != null) && !live.rideMode && page == null && stack.isEmpty() &&
-            !(if (pNav != null) tab == Tab.ROUTE else tab == Tab.RIDES || tab == Tab.TODAY)
+            !(tab == Tab.RIDE || (pNav == null && tab == Tab.TODAY))
         androidx.compose.animation.AnimatedVisibility(
             pillOn, Modifier.align(Alignment.TopEnd),
             enter = fadeIn(tween(220)) + androidx.compose.animation.scaleIn(tween(350, easing = app.waylink.ui.theme.Spring), initialScale = 0.8f),
             exit = fadeOut(tween(160)),
         ) {
             // On Today it sits beside the 42 dp SOS button, centred on it; elsewhere it takes the header's top corner.
-            LivePill(live, Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = if (tab == Tab.TODAY) 36.dp else 22.dp, end = if (tab == Tab.TODAY) 70.dp else 20.dp)) {
-                page = null; tab = if (pNav != null) Tab.ROUTE else Tab.RIDES
+            LivePill(live, Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = if (tab == Tab.TODAY) 36.dp else 22.dp, end = if (tab == Tab.TODAY) 120.dp else 20.dp)) {
+                page = null; tab = Tab.RIDE
             }
         }
         // Quick actions open from the All shortcut on Today (the old + button is gone, Krishna 2026-12-12).
@@ -525,40 +569,43 @@ private val BarFade = floatArrayOf(0f, 0.08f, 0.16f, 0.24f, 0.32f, 1f) to floatA
 internal fun TabBar(
     current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar,
     floating: Boolean = !classic && s.settings.floatTabBar,
-    minimized: Boolean = false, onExpand: () -> Unit = {}, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit,
+    minimized: Boolean = false, onExpand: () -> Unit = {}, onSwipe: (Int) -> Unit = {},
+    onCircle: () -> Unit = {}, onCircleLong: () -> Unit = {}, onTab: (Tab) -> Unit,
 ) {
     val c = W.c
     val v = s.vehicle
     val needs = app.waylink.core.needsYou(v) > 0 || app.waylink.core.fuelStats(v).onReserve
     val alerts = s.alerts.missed.size + s.alerts.wa.size > 0 || needs
     fun pipFor(t: Tab): androidx.compose.ui.graphics.Color? = when (t) {
-        Tab.TODAY -> if (needs) c.red else null
-        Tab.ROUTE -> if (live.nav != null) c.sageInk else null
-        Tab.RIDES -> if (live.rec != null) c.accent else null
-        Tab.ALERTS -> if (alerts) c.red else null
+        Tab.TODAY -> if (alerts) c.red else null
+        Tab.RIDE -> if (live.nav != null) c.sageInk else if (live.rec != null) c.accent else null
+        Tab.BIKE -> if (needs) c.red else null
         else -> null
     }
     if (floating) {
-        // Floating: a pill bar at card width (20 in from each side), icons only, the current tab in a solid ink
-        // pill. Behind it a short progressive blur, so content scrolling under it doesn't distract (Krishna, 2026-12-12).
+        // Floating (Krishna, 2026-12-12): the three tabs in a pill on the left, and one round button on the right:
+        // + for Quick actions on Today, Settings on the other pages. Scrolling down folds the tabs into one circle;
+        // the round button stays. A tap on the circle, or 5 s of stillness, opens the tabs again.
         Box(modifier.fillMaxWidth()) {
             // 0 = full bar, 1 = one circle. A soft spring, so the bar folds into the current tab like iOS.
             val m by androidx.compose.animation.core.animateFloatAsState(
                 if (minimized) 1f else 0f,
                 androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "barmin",
             )
-            // The page-colour ground fades away as the bar folds, so the circle never hides the page beside it (Krishna, 2026-12-12).
+            // The page-colour ground fades away as the bar folds, so the circles never hide the page beside them.
             Box(
                 Modifier.matchParentSize().graphicsLayer { alpha = 1f - m }
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(BarFade.first.size) { i -> BarFade.first[i] to c.bg.copy(alpha = BarFade.second[i]) })),
             )
             val shape = RoundedCornerShape(32.dp)
-            androidx.compose.foundation.layout.BoxWithConstraints(
+            val tabs = BAR_TABS
+            Row(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                val full = maxWidth
-                val w = full - (full - 64.dp) * m
+                val open = 8.dp * 2 + 68.dp * tabs.size
+                val w = open - (open - 64.dp) * m
                 Box(
                     Modifier.width(w).height(64.dp)
                         .shadow(if (c.dark) 0.dp else 14.dp, shape, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f))
@@ -566,28 +613,30 @@ internal fun TabBar(
                 ) {
                     // Full bar: the tabs fade out over the first half of the fold.
                     if (m < 0.5f) Row(
-                        Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(full).fillMaxHeight().graphicsLayer { alpha = 1f - m * 2f }
+                        Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(open).fillMaxHeight().graphicsLayer { alpha = 1f - m * 2f }
                             .swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe).padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Tab.entries.forEach { t -> FloatTabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
+                        tabs.forEach { t -> FloatTabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
                     }
-                    // Folded: the current tab alone in its ink pill; a tap opens the bar again.
+                    // Folded: the current tab alone in its pill; a tap opens the bar again.
                     if (m > 0.5f) Box(
                         Modifier.fillMaxSize().graphicsLayer { alpha = (m - 0.5f) * 2f }
                             .clickable(onClickLabel = "Show tabs", role = Role.Button, onClick = onExpand),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(Modifier.size(48.dp).clip(CircleShape).background(if (c.dark) c.inkA(0.16f) else c.ink), contentAlignment = Alignment.Center) {
-                            Ic(current.icon, size = 24.dp, tint = if (c.dark) c.ink else c.bg)
+                        val on = current in tabs
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(if (!on) c.card else if (c.dark) c.inkA(0.16f) else c.ink), contentAlignment = Alignment.Center) {
+                            Ic(if (on) current.icon else "today", size = 24.dp, tint = if (on && !c.dark) c.bg else c.ink)
                         }
-                        val pip = Tab.entries.firstNotNullOfOrNull { pipFor(it) }
+                        val pip = tabs.firstNotNullOfOrNull { pipFor(it) }
                         if (pip != null) Box(
                             Modifier.align(Alignment.TopEnd).offset(x = (-9).dp, y = 9.dp).size(10.dp).clip(CircleShape).background(c.card).padding(2.dp).clip(CircleShape).background(pip),
                         )
                     }
                 }
+                Spacer(Modifier.weight(1f))
+                BarCircle(current, onCircle, onCircleLong)
             }
         }
         return
@@ -606,7 +655,7 @@ internal fun TabBar(
                     .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             ) {
-                Tab.entries.forEach { t -> ClassicTabItem(t, t == current, pipFor(t), Modifier.weight(1f).widthIn(max = 76.dp)) { onTab(t) } }
+                (BAR_TABS + Tab.SETTINGS).forEach { t -> ClassicTabItem(t, t == current, pipFor(t), Modifier.weight(1f).widthIn(max = 76.dp)) { onTab(t) } }
             }
         }
         return
@@ -624,7 +673,47 @@ internal fun TabBar(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Tab.entries.forEach { t -> TabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
+            (BAR_TABS + Tab.SETTINGS).forEach { t -> TabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
+        }
+    }
+}
+
+/**
+ * The round button at the end of the floating bar, a little smaller than the bar (54 against 64, Krishna 2026-12-12).
+ * On Today it is + for Quick actions, and a long press opens Settings; elsewhere it is Settings, filled while open.
+ */
+@Composable
+private fun BarCircle(current: Tab, tap: () -> Unit, hold: () -> Unit) {
+    val c = W.c
+    val plus = current == Tab.TODAY
+    val filled = plus || current == Tab.SETTINGS
+    var pressed by remember { mutableStateOf(false) }
+    val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.9f else 1f, tween(220, easing = app.waylink.ui.theme.Spring), label = "circk")
+    val bg by androidx.compose.animation.animateColorAsState(if (filled) (if (c.dark) c.inkA(0.16f) else c.ink) else c.card, tween(220), label = "circbg")
+    val tint by androidx.compose.animation.animateColorAsState(if (filled && !c.dark) c.bg else c.ink, tween(220), label = "circtint")
+    val view = LocalView.current
+    Box(
+        Modifier.size(54.dp).graphicsLayer { scaleX = k; scaleY = k }
+            .shadow(if (c.dark) 0.dp else 12.dp, CircleShape, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f))
+            .clip(CircleShape).background(bg).border(1.dp, if (filled) Color.Transparent else c.line, CircleShape)
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (plus) "Quick actions" else "Settings"
+                selected = current == Tab.SETTINGS
+                role = Role.Button
+                onClick(label = null) { tap(); true }
+                if (plus) onLongClick(label = "Settings") { hold(); true }
+            }
+            .pointerInput(plus) {
+                detectTapGestures(
+                    onPress = { pressed = true; tryAwaitRelease(); pressed = false },
+                    onLongPress = if (plus) { _ -> view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); hold() } else null,
+                    onTap = { tap() },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        androidx.compose.animation.Crossfade(plus, animationSpec = tween(180), label = "circicon") { p ->
+            Ic(if (p) "plus" else "settings", size = if (p) 24.dp else 23.dp, tint = tint)
         }
     }
 }

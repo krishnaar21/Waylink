@@ -112,6 +112,20 @@ private val RC_NAMES = listOf("Calendar", "Km per week", "Km by weekday")
 /** The Rides tab, a port of trips() in web-v0/js/views.js. */
 @Composable
 fun RidesScreen(s: AppState, live: Live, act: RidesActions, bottom: Dp) {
+    val v = s.vehicle
+    val title = clip(vehicleTitle(s), 20)
+    Page(bottom) {
+        PageHead("Rides", "${plural(v.trips.size, "ride", "rides")} on $title")
+        RidesBody(s, live, act)
+    }
+}
+
+/**
+ * What the Rides page holds: the recording card, all rides with charts, the two periods and the list. The Ride tab
+ * shows it under the route planner, opened by one "Your rides" heading ([inRide]).
+ */
+@Composable
+fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: Live, act: RidesActions, inRide: Boolean = false) {
     val c = W.c
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
     val v = s.vehicle
@@ -120,9 +134,11 @@ fun RidesScreen(s: AppState, live: Live, act: RidesActions, bottom: Dp) {
     val mo = remember(v.trips) { periodStats(v.trips, System.currentTimeMillis() - 30L * 86_400_000) }
     val charts = remember(v.trips) { rideCharts(v.trips) }
     val r = live.rec
-
-    Page(bottom) {
-        PageHead("Rides", "${plural(v.trips.size, "ride", "rides")} on $title")
+    run {
+        if (inRide) {
+            SectionGap()
+            SectionHead("Your rides") { Txt(plural(v.trips.size, "ride", "rides"), T.eyebrow.copy(fontSize = 14.sp), c.ink3) }
+        }
         if (r != null) {
             Column(Modifier.fillMaxWidth().padding(top = 2.dp).card(20.dp).padding(20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

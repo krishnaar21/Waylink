@@ -150,8 +150,8 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
             .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomPadding + 40.dp),
     ) {
-        // Header (Krishna, 2026-12-12): a small date line over a greeting, search and SOS on the right.
-        // The search bar is gone; the round search button opens the same search.
+        // Header (Krishna, 2026-12-12): a small date line over a greeting, the alerts bell and SOS on the right.
+        // Search opens with a double tap on the Today tab.
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val today = LocalDate.now()
@@ -160,7 +160,8 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
                 Spacer(Modifier.height(2.dp))
                 Txt(greeting(s.profile.name), T.title, c.ink, Modifier.semantics { heading() }, maxLines = 1)
             }
-            SearchCircle { act.open("search") }
+            val news = s.alerts.missed.size + s.alerts.wa.size
+            HeadCircle("bell", if (news > 0) "Alerts, $news new" else "Alerts", pip = news > 0) { act.alerts() }
             Spacer(Modifier.width(8.dp))
             CircleBtn("sos", "Emergency SOS", act::sos, tint = c.red)
         }
@@ -181,7 +182,7 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
 
         // The four most used actions in one quiet row; All opens the Quick actions sheet with the rest.
         Spacer(Modifier.height(14.dp))
-        Shortcuts(live, act)
+        Shortcuts(live, act, all = !(s.settings.floatTabBar && !s.settings.classicTabBar))
 
         // To do: what's due, then missed calls, in one list (.section after the shortcuts: 22).
         Spacer(Modifier.height(22.dp))
@@ -333,7 +334,7 @@ private fun HeroLink(s: AppState, live: Live, act: TodayActions) {
  * filled square that opens Quick actions. Each icon is named for screen readers.
  */
 @Composable
-private fun Shortcuts(live: Live, act: TodayActions) {
+private fun Shortcuts(live: Live, act: TodayActions, all: Boolean) {
     val c = W.c
     val rec = live.rec
     val items = listOf(
@@ -356,9 +357,10 @@ private fun Shortcuts(live: Live, act: TodayActions) {
                 contentAlignment = Alignment.Center,
             ) { Ic(icon, size = 21.dp, tint = if (live) c.onAccent else c.ink) }
         }
-        Spacer(Modifier.width(6.dp))
+        // The floating bar's + opens Quick actions, so All only shows with the Pill and Classic bars.
+        if (all) Spacer(Modifier.width(6.dp))
         // Dark themes: a raised square, not a white one.
-        Box(
+        if (all) Box(
             Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(if (c.dark) c.inkA(0.16f) else c.ink)
                 .pressable(label = "All quick actions", scale = 0.92f) { act.open("quick") },
             contentAlignment = Alignment.Center,

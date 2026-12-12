@@ -25,7 +25,7 @@ final class TapTests: XCTestCase {
 
     func testTabsAndQuickActions() {
         let app = launch()
-        for t in ["route", "trips", "alerts", "settings", "today"] {
+        for t in ["ride", "bike", "today"] {
             let tab = el(app, "tab-\(t)")
             need(tab.waitForExistence(timeout: 20), "\(t) tab missing", app)
             need(tab.isHittable, "\(t) tab not hittable", app)
@@ -33,8 +33,8 @@ final class TapTests: XCTestCase {
             need(el(app, "tab-\(t)").isSelected, "\(t) tab didn't select", app)
         }
         let all = el(app, "quick-all")
-        need(all.waitForExistence(timeout: 5), "All shortcut missing", app)
-        need(all.isHittable, "All shortcut not hittable", app)
+        need(all.waitForExistence(timeout: 5), "+ button missing", app)
+        need(all.isHittable, "+ button not hittable", app)
         all.tap()
         need(app.staticTexts["Quick actions"].firstMatch.waitForExistence(timeout: 5), "Quick actions sheet didn't open", app)
         let ride = el(app, "quick-ride")
@@ -53,6 +53,10 @@ final class TapTests: XCTestCase {
     /// Settings groups open their own page, and the back button returns to Settings.
     func testSettingsGroups() {
         let app = launch()
+        // Settings sits in the round button at the bar's end on every tab but Today.
+        let ride = el(app, "tab-ride")
+        need(ride.waitForExistence(timeout: 20), "ride tab missing", app)
+        ride.tap()
         let tab = el(app, "tab-settings")
         need(tab.waitForExistence(timeout: 20), "settings tab missing", app)
         tab.tap()

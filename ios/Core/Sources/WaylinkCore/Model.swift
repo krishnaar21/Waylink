@@ -274,7 +274,7 @@ public struct Settings: Codable, Equatable, Hashable, Sendable {
     public var fuelNudge: Bool
     public var crashDetect: Bool
 
-    public init(theme: String = "auto", accent: String = "wine", sounds: Bool = true, autoRide: Bool = false, autoRecord: Bool = false, autoAsked: Bool = false, wakeLock: Bool = true, streetNames: Bool = false, handlebarMedia: Bool = true, reminders: Bool = true, devUnlocked: Bool = false, supporter: Bool = false, adFree: Bool = false, supporterPlus: Bool = false, adRides: Bool = false, adTop: Bool = false, hideAds: Bool = false, adLists: Bool = false, tileLayout: String = "cards", tabBar: String = "pill", simulated: Bool = false, rideChart: Int = 0, progress: String = "gauge", font: String = "system", bodyFont: String = "system", iconStyle: String = "classic", icons: String = "line", devFrames: Bool = false, alerts: AlertSettings = AlertSettings(), navSource: String = "gmaps", speedAlert: Int = 0, autoReply: Bool = false, autoReplyText: String = AUTO_REPLIES[0], autoReplyWhen: String = "riding", fuelNudge: Bool = true, crashDetect: Bool = false) {
+    public init(theme: String = "auto", accent: String = "wine", sounds: Bool = true, autoRide: Bool = false, autoRecord: Bool = false, autoAsked: Bool = false, wakeLock: Bool = true, streetNames: Bool = false, handlebarMedia: Bool = true, reminders: Bool = true, devUnlocked: Bool = false, supporter: Bool = false, adFree: Bool = false, supporterPlus: Bool = false, adRides: Bool = false, adTop: Bool = false, hideAds: Bool = false, adLists: Bool = false, tileLayout: String = "cards", tabBar: String = "float", simulated: Bool = false, rideChart: Int = 0, progress: String = "gauge", font: String = "system", bodyFont: String = "system", iconStyle: String = "classic", icons: String = "line", devFrames: Bool = false, alerts: AlertSettings = AlertSettings(), navSource: String = "gmaps", speedAlert: Int = 0, autoReply: Bool = false, autoReplyText: String = AUTO_REPLIES[0], autoReplyWhen: String = "riding", fuelNudge: Bool = true, crashDetect: Bool = false) {
         self.theme = theme
         self.accent = accent
         self.sounds = sounds
@@ -336,7 +336,7 @@ public struct Settings: Codable, Equatable, Hashable, Sendable {
         self.hideAds = c.bool(.hideAds) ?? false
         self.adLists = c.bool(.adLists) ?? false
         self.tileLayout = c.str(.tileLayout) ?? "cards"
-        self.tabBar = c.str(.tabBar) ?? "pill"
+        self.tabBar = c.str(.tabBar) ?? "float"
         self.simulated = c.bool(.simulated) ?? false
         self.rideChart = c.int(.rideChart) ?? 0
         self.progress = c.str(.progress) ?? "gauge"

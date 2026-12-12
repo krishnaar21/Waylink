@@ -16,32 +16,19 @@ func connText(_ s: AppState, _ live: Live) -> String {
 }
 
 /// The Settings tab, a port of settings() in web-v0/js/views.js.
-struct SettingsScreen: View {
+/// The bike card with its spec sheet, odometer and Bluetooth rows. It lives on the Bike tab (Krishna, 2026-12-12).
+struct GarageCard: View {
+    let head: String
+    init(head: String = "Garage") { self.head = head }
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
-    @State private var taps = 0
-    @State private var tick = 0
-    @Environment(\.scenePhase) private var phase
-
-    private func unlockDev() {
-        let on = !m.s.settings.devUnlocked
-        m.toggleSetting("devUnlocked")
-        m.toast(on ? "Developer tools are on, at the end of Settings." : "Developer tools are hidden.")
-    }
 
     var body: some View {
-        let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle, st = s.settings
+        let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle
         let conn = connText(s, live)
-        let _ = tick
-        let need = Perms.needed(s, m)
-        Page(bottom: TABBAR_H) {
-            PageHead("Settings", sub: "Profile, bikes and look")
-            if let sc = live.scenario { PreviewBar(kind: sc) { m.setScenario(nil) }; Gap(12) }
-            ProfileCard { nav.goPage("profile") }
-
-            SectionGap()
-            SectionHead("Garage") { if s.vehicles.count > 1 { LinkText("Switch") { nav.openSheet("garage") } } }
+        VStack(alignment: .leading, spacing: 0) {
+            SectionHead(head) { if s.vehicles.count > 1 { LinkText("Switch") { nav.openSheet("garage") } } }
             VStack(spacing: 0) {
                 ZStack(alignment: .topTrailing) {
                     HStack(spacing: 12) {
@@ -70,6 +57,33 @@ struct SettingsScreen: View {
                 ListRow("Bluetooth", desc: "Pair and check the link", icon: "bt", end: conn) { nav.openSheet("pair") }
             }
             .card(20)
+        }
+    }
+}
+
+struct SettingsScreen: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+    @State private var taps = 0
+    @State private var tick = 0
+    @Environment(\.scenePhase) private var phase
+
+    private func unlockDev() {
+        let on = !m.s.settings.devUnlocked
+        m.toggleSetting("devUnlocked")
+        m.toast(on ? "Developer tools are on, at the end of Settings." : "Developer tools are hidden.")
+    }
+
+    var body: some View {
+        let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle, st = s.settings
+        let conn = connText(s, live)
+        let _ = tick
+        let need = Perms.needed(s, m)
+        Page(bottom: TABBAR_H) {
+            PageHead("Settings", sub: "Profile, look and alerts")
+            if let sc = live.scenario { PreviewBar(kind: sc) { m.setScenario(nil) }; Gap(12) }
+            ProfileCard { nav.goPage("profile") }
 
             // Everything else opens its own page, so the top level fits about one screen. Each row shows its state.
             SectionGap()

@@ -162,7 +162,7 @@ private struct SpecsBody: View {
 /// Tab bar styles: key, name, line (Android TAB_BARS).
 let TAB_BARS = [
     ("pill", "Pill", "A soft pill on the current tab"),
-    ("float", "Floating", "A bar at card width that folds"),
+    ("float", "Floating", "Three tabs and a round button"),
     ("classic", "Classic", "Icons with names"),
 ]
 

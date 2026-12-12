@@ -45,12 +45,15 @@ struct AlertsScreen: View {
             .padding(.leading, 10)
             .environment(\.w, c)
         )
+        // Opened from the bell on Today, so it has a way back (Krishna, 2026-12-12).
+        let back: () -> Void = { nav.goTab(nav.backTab) }
         Page(bottom: TABBAR_H) {
-            Gap(7)
+            HStack { CircleBtn("back", "Back", action: back); Spacer() }
+                .frame(height: 44).padding(.top, 1).padding(.bottom, 14)
             Txt("Alerts", T.title, c.ink).accessibilityAddTraits(.isHeader)
             Txt(needs.isEmpty ? "Nothing needs you right now" : "\(plural(needs.count, "thing needs", "things need")) you", T.subtitle, c.ink3)
             Gap(26)
-            tabs.stickyInfo("Alerts", below: tabs)
+            tabs.stickyInfo("Alerts", onBack: back, below: tabs)
             Gap(24)
             Group {
                 if cur == "needs" { status(needs) } else { recent(s, live, f) }

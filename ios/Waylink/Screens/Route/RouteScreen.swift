@@ -12,12 +12,15 @@ enum MapsApp {
 
 struct RouteScreen: View {
     @EnvironmentObject var m: AppModel
+    /// The Ride tab: your rides follow the planner on the same page (Krishna, 2026-12-12).
+    var rides = false
     var body: some View {
-        if let n = m.live.nav { EnRoute(n: n) } else { Planner() }
+        if let n = m.live.nav { EnRoute(n: n) } else { Planner(rides: rides) }
     }
 }
 
 private struct Planner: View {
+    var rides = false
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
@@ -65,7 +68,7 @@ private struct Planner: View {
         let q = dest.trimmed
         let mine = q.count >= 2 && !picked ? Array(s.places.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.address.localizedCaseInsensitiveContains(q) }.prefix(3)) : []
         Page(bottom: TABBAR_H) {
-            PageHead("Route", sub: "Turns on your bike")
+            if rides { PageHead("Ride", sub: "Plan a route or look back") } else { PageHead("Route", sub: "Turns on your bike") }
             if let a = m.arrival { ArrivedCard(a: a) { withAnimation(Motion.spring(380)) { m.arrival = nil } }; Gap(16) }
             AttentionChip { nav.openKey($0) }
             Gap(6)
@@ -176,6 +179,7 @@ private struct Planner: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
+            if rides { RidesScreen(embedded: true) }
             if s.settings.devFrames { FrameCard(live: live) }
         }
         .task(id: dest) { await suggest() }

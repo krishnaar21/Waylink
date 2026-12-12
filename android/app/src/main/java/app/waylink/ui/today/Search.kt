@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
@@ -79,6 +80,25 @@ fun SearchCircle(onOpen: () -> Unit) {
             .pressable(label = "Search", scale = 0.92f, onClick = onOpen),
         contentAlignment = Alignment.Center,
     ) { Magnifier(c.ink) }
+}
+
+/** A round header button like Search, with a red dot when something is new (the Today bell). */
+@Composable
+fun HeadCircle(icon: String, label: String, pip: Boolean = false, onClick: () -> Unit) {
+    val c = W.c
+    Box {
+        Box(
+            Modifier.size(42.dp)
+                .shadow(4.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = androidx.compose.ui.graphics.Color(0x380F1623), spotColor = androidx.compose.ui.graphics.Color(0x380F1623))
+                .clip(androidx.compose.foundation.shape.CircleShape).background(c.raised)
+                .pressable(label = label, scale = 0.92f, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { app.waylink.ui.components.Ic(icon, size = 20.dp, tint = c.ink) }
+        if (pip) Box(
+            Modifier.align(Alignment.TopEnd).offset(x = (-6).dp, y = 6.dp).size(11.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(c.raised).padding(2.dp).clip(androidx.compose.foundation.shape.CircleShape).background(c.red),
+        )
+    }
 }
 
 @Composable

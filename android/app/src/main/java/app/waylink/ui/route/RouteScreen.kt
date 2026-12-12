@@ -122,13 +122,20 @@ const val SHOW_FAKE_RIDE = true
 
 /** The Route tab, a port of route() in web-v0/js/views.js. */
 @Composable
-fun RouteScreen(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi = WayUi()) {
+fun RouteScreen(
+    s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi = WayUi(),
+    /** The Ride tab puts your rides under the planner (Krishna, 2026-12-12: Route and Rides on one page). */
+    rides: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
+) {
     val n = live.nav
-    if (n != null) EnRoute(s, live, n, vm, openSheet, bottom, way) else Planner(s, live, vm, openSheet, bottom, way)
+    if (n != null) EnRoute(s, live, n, vm, openSheet, bottom, way) else Planner(s, live, vm, openSheet, bottom, way, rides)
 }
 
 @Composable
-private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi) {
+private fun Planner(
+    s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi,
+    rides: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
+) {
     val c = W.c
     val ctx = LocalContext.current
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
@@ -186,7 +193,7 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
         }
     }
     Page(bottom) {
-        PageHead("Route", "Turns on your bike")
+        if (rides != null) PageHead("Ride", "Plan a route or look back") else PageHead("Route", "Turns on your bike")
         val arr = way.arrival
         androidx.compose.animation.AnimatedVisibility(arr != null, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.97f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
             val last = remember { mutableStateOf(arr) }
@@ -303,6 +310,7 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
         }
         }
 
+        rides?.invoke(this)
         if (s.settings.devFrames) FrameCard(live)
     }
 }
