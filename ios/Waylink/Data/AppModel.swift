@@ -1235,7 +1235,7 @@ final class AppModel: ObservableObject {
         commit { var x = $0; x.settings.theme = key; return x }
     }
     func setRideChart(_ i: Int) { sound.click(true); commit { var x = $0; x.settings.rideChart = i.clamped(0, 2); return x } }
-    func setTabBar(_ k: String) { sound.click(true); commit { var x = $0; x.settings.tabBar = k == "classic" ? "classic" : "pill"; return x } }
+    func setTabBar(_ k: String) { sound.click(true); commit { var x = $0; x.settings.tabBar = ["classic", "float"].contains(k) ? k : "pill"; return x } }
     func setProgress(_ k: String) { sound.click(true); commit { var x = $0; x.settings.progress = ["gauge", "road", "tread", "dipstick"].contains(k) ? k : "gauge"; return x } }
     func setIconLook(_ k: String) { sound.click(true); commit { var x = $0; x.settings.icons = (k == "duo" || k == "fill") ? k : "line"; return x } }
     func setAppIcon(_ k: String) {

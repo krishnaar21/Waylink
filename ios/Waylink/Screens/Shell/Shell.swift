@@ -186,7 +186,6 @@ private struct MainView: View {
             .offset(y: tabDrop)
             .ignoresSafeArea(.keyboard, edges: .bottom)
             livePill
-            fab
             if nav.searching && !live.rideMode {
                 SearchPage(onClose: { withAnimation(.easeOut(duration: 0.14)) { nav.searching = false } }) { k in
                     nav.searching = false; nav.openKey(k)
@@ -291,35 +290,7 @@ private struct MainView: View {
         .animation(Motion.spring(350), value: on)
     }
 
-    /// Quick actions on Today, like the web's + button: a 57 pt ink disc with a soft ring of the page colour.
-    @ViewBuilder private var fab: some View {
-        let on = nav.page == nil && nav.tab == .today
-        VStack {
-            Spacer()
-            HStack {
-                Spacer()
-                if on {
-                    ZStack {
-                        Circle().fill(c.ink).shadow(color: c.ink.opacity(0.3), radius: 8, y: 3)
-                        Circle().strokeBorder(c.bg.opacity(0.18), lineWidth: 1).padding(2)
-                        Ic("plus", size: 25.5, tint: c.bg)
-                    }
-                    .frame(width: 57, height: 57)
-                    .padding(3).background(Circle().fill(c.bg.opacity(0.5))).padding(1)
-                    .overlay(Circle().strokeBorder(c.inkA(0.07), lineWidth: 1))
-                    .pressable(label: "Quick actions", scale: 0.9) { if nav.page == nil && nav.tab == .today && tapTab == nil { nav.openSheet("quick") } }
-                    .accessibilityIdentifier("fab")
-                    .transition(.asymmetric(
-                        insertion: .opacity.combined(with: .scale(scale: 0.6)).animation(Motion.spring(320)),
-                        removal: .opacity.combined(with: .scale(scale: 0.82)).combined(with: .offset(y: 24)).animation(Motion.spring(320))))
-                }
-            }
-            .padding(.trailing, 16).padding(.bottom, TABBAR_H + 22)
-        }
-        .offset(y: tabDrop)
-        .ignoresSafeArea(.keyboard, edges: .bottom)
-        .animation(Motion.spring(320), value: on)
-    }
+    // Quick actions open from the All shortcut on Today; the old + button is gone (Krishna, 2026-12-12).
 }
 
 private struct FadeOffset: ViewModifier {
@@ -451,20 +422,41 @@ private struct TabBar: View {
         let needs = needsYou(v) > 0 || fuelStats(v).onReserve
         let alerts = m.s.alerts.missed.count + m.s.alerts.wa.count > 0 || needs
         let classic = m.s.settings.tabBar == "classic"
+        let pipFor: (Tab) -> Color? = { t in
+            switch t {
+            case .today: return needs ? c.red : nil
+            case .route: return live.nav != nil ? c.sageInk : nil
+            case .trips: return live.rec != nil ? c.accent : nil
+            case .alerts: return alerts ? c.red : nil
+            case .settings: return nil
+            }
+        }
+        if m.s.settings.tabBar == "float" {
+            // Floating: a pill bar at card width, icons only, the current tab in a solid ink pill.
+            // Behind it a short progressive blur, so content scrolling under it doesn't distract (Krishna, 2026-12-12).
+            HStack(spacing: 0) {
+                ForEach(Tab.allCases) { t in FloatTabItem(t: t, on: t == current, pip: pipFor(t), pill: pill) { onTab(t) } }
+            }
+            .padding(.horizontal, 7).frame(height: 64).frame(maxWidth: .infinity)
+            .background(c.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
+            .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 14, y: 6)
+            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14)
+            .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
+            .animation(Motion.spring(320), value: current)
+            .background(alignment: .bottom) {
+                Rectangle().fill(.ultraThinMaterial)
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.6), location: 0.35), .init(color: .black, location: 0.7)], startPoint: .top, endPoint: .bottom))
+                    .overlay(LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.5), c.bg.opacity(0.85)], startPoint: .top, endPoint: .bottom))
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+            }
+        } else {
         VStack(spacing: 0) {
             Color.clear.frame(height: 36).allowsHitTesting(false)
             HStack(spacing: 4) {
                 ForEach(Tab.allCases) { t in
-                    let pip: Color? = {
-                        switch t {
-                        case .today: return needs ? c.red : nil
-                        case .route: return live.nav != nil ? c.sageInk : nil
-                        case .trips: return live.rec != nil ? c.accent : nil
-                        case .alerts: return alerts ? c.red : nil
-                        case .settings: return nil
-                        }
-                    }()
-                    TabItem(t: t, on: t == current, pip: pip, classic: classic, pill: pill) { onTab(t) }.frame(maxWidth: 76)
+                    TabItem(t: t, on: t == current, pip: pipFor(t), classic: classic, pill: pill) { onTab(t) }.frame(maxWidth: 76)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -485,6 +477,42 @@ private struct TabBar: View {
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
         }
+        }
+    }
+}
+
+/// A tab in the floating bar: the current one in a solid ink pill, its icon in the page colour.
+private struct FloatTabItem: View {
+    let t: Tab
+    let on: Bool
+    let pip: Color?
+    let pill: Namespace.ID
+    let action: () -> Void
+    @Environment(\.w) private var c
+
+    var body: some View {
+        Button(action: action) {
+            ZStack {
+                if on {
+                    Capsule().fill(c.ink).frame(maxWidth: 62).frame(height: 48)
+                        .matchedGeometryEffect(id: "fpill", in: pill)
+                }
+                TabIcon(icon: t.icon, tint: on ? c.bg : c.ink3, size: 24)
+                    .overlay(alignment: .topLeading) {
+                        if let pip {
+                            Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(on ? c.ink : c.card))
+                                .offset(x: 17, y: -2)
+                        }
+                    }
+                    .animation(.easeInOut(duration: 0.2), value: on)
+            }
+            .frame(maxWidth: .infinity).frame(height: 50)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TabPress())
+        .accessibilityLabel(t.label)
+        .accessibilityAddTraits(on ? [.isSelected, .isButton] : .isButton)
+        .accessibilityIdentifier("tab-\(t.rawValue)")
     }
 }
 

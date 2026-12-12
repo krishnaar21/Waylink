@@ -212,7 +212,8 @@ struct SectionHead<Right: View>: View {
             }
             right()
         }
-        .padding(.horizontal, 14).padding(.bottom, 14)
+        // Inset 16 so the title starts where the card's rounded corner ends; 10 more on top so sections breathe.
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 14)
     }
 }
 

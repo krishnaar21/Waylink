@@ -22,7 +22,7 @@ func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "doc":
         return SheetSpec(DOC_NAMES[arg.substringAfter(":")] ?? "Document", "Papers") { DocBody(slot: arg) }
     case "quick":
-        return SheetSpec("What now?", "\(clip(vehicleTitle(s), 18)) · \(x.f.short(v.odo)) km") { QuickBody() }
+        return SheetSpec("Quick actions", "\(clip(vehicleTitle(s), 18)) · \(x.f.short(v.odo)) km") { QuickBody() }
     default: return nil
     }
 }
@@ -300,78 +300,77 @@ private struct QuickBody: View {
     var body: some View {
         let s = m.s, f = m.fmt(), v = s.vehicle
         let lastFill = v.fuel.max { $0.ts < $1.ts }
-        let due = Array(sortedService(v).filter { $0.st.status != .OK }.prefix(2))
         let rec = m.live.rec
-        let park = v.parking
-        // Web .qtile .qi: colour is kept only for things that need you; fuel, record and parking sit on neutral ink 7 %.
-        let quiet = (c.inkA(0.07), c.ink2)
+        let due = sortedService(v).contains { $0.st.status != .OK }
+        // The two jobs riders do most sit on top, big and in ink; everything else is a plain icon under them.
+        // "Due on this bike" was dropped: Today's To do list shows the same jobs (Krishna, 2026-12-12).
+        let rest: [(String, String, () -> Void)] = [
+            ("speed", "Ride mode", { nav.close(); m.openRideMode(true) }),
+            ("parking", "Parking", { nav.open("parking") }),
+            ("wrench", "Service", { nav.close(); nav.goPage("logbook") }),
+            ("fuel", "Pumps", { nav.open("nearby:fuel") }),
+            ("wxPart", "Weather", { nav.close(); nav.openKey("weather") }),
+            ("alert", "Speed alert", { nav.open("speed") }),
+            ("folder", "Papers", { nav.open("glovebox") }),
+            ("doc", "Workshop", { nav.open("rec:new") }),
+        ]
         VStack(alignment: .leading, spacing: 0) {
             Gap(20)
             HStack(spacing: 10) {
-                QTile(icon: "fuel", qi: quiet, title: "Log fuel", desc: lastFill.map { "Last: \(dShort($0.ts))" } ?? "At the pump") { nav.open("fuel:new") }
+                BigAction(icon: "fuel", title: "Log fuel", desc: lastFill.map { "Last: \(dShort($0.ts))" } ?? "At the pump") { nav.open("fuel:new") }
                 if let rec {
-                    QTile(icon: "stop", qi: (c.bg.opacity(0.16), c.bg), title: "End ride", desc: "\(f.num(rec.km, 1)) km so far", live: true) { nav.open("rec-end") }
+                    BigAction(icon: "stop", title: "End ride", desc: "\(f.num(rec.km, 1)) km so far", live: true) { nav.open("rec-end") }
                 } else {
-                    QTile(icon: "play", qi: quiet, title: "Record a ride", desc: "Uses phone GPS") { nav.open("rec-start") }
+                    BigAction(icon: "play", title: "Record a ride", desc: "Uses phone GPS") { nav.open("rec-start") }
                 }
             }
-            Gap(10)
-            HStack(spacing: 10) {
-                QTile(icon: "speed", qi: (c.inkA(0.08), c.ink), title: "Ride mode", desc: "Big speed, next turn") { nav.close(); m.openRideMode(true) }
-                QTile(icon: "pin", qi: quiet, title: "Save parking", desc: park.map { "Saved \(f.ago($0.ts))" } ?? "Find it later") { nav.open("parking:new") }
-            }
-            if !due.isEmpty {
-                Txt("Due on this bike", T.eyebrow, c.ink3).padding(.top, 24).padding(.bottom, 10)
-                VStack(spacing: 8) {
-                    ForEach(due, id: \.item.id) { r in
-                        let rv = rowValue(r.st, f)
-                        let red = r.st.status == .OVERDUE
-                        HStack(spacing: 12) {
-                            Ic(r.item.icon.ifEmpty("wrench"), size: 17, tint: red ? c.red : c.ink2)
-                                .frame(width: 34, height: 34)
-                                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(red ? c.tintRed : c.inkA(0.07)))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Txt(r.item.name, T.body.with(size: 15, weight: 500), c.ink, maxLines: 1)
-                                Txt("\(rv.v) \(rv.u)", T.row.with(size: 12.5), rv.red ? c.red : c.ink3, maxLines: 1)
+            Gap(22)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 16) {
+                ForEach(Array(rest.enumerated()), id: \.offset) { _, it in
+                    VStack(spacing: 7) {
+                        Circle().fill(c.inkA(0.07)).frame(width: 52, height: 52)
+                            .overlay(Ic(it.0, size: 22, tint: c.ink))
+                            .overlay(alignment: .topTrailing) {
+                                if it.0 == "wrench" && due { Circle().fill(c.red).frame(width: 8, height: 8).padding(2) }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            Chip("Done", icon: "check") { m.serviceDone(r.item.id) }
-                        }
-                        .padding(.leading, 16).padding(.trailing, 14).padding(.vertical, 12)
-                        .card(16, color: c.raised)
+                        Txt(it.1, T.rowSub.with(size: 12, lineHeight: 15), c.ink2, maxLines: 1)
                     }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
+                    .pressable(label: it.1, scale: 0.94, action: it.2)
+                    .accessibilityIdentifier(it.0 == "speed" ? "quick-ride" : "quick-\(it.0)")
                 }
             }
             // SOS isn't repeated here: the red button in Today's header is always one tap away.
-            // An ad sits last, well clear of the tiles above, so it can't be hit when reaching for an action.
+            // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
             if DummyAds.top(s) { AdBanner(slot: 4) { nav.open(DummyAds.REMOVE) }.padding(.top, 28) }
         }
     }
 }
 
-/// Web .qtile: 140 tall, 16 padding, icon square top, title and line at the bottom; .live inverts to ink.
-private struct QTile: View {
+/// A big ink tile for the most used actions; while a ride records, the accent colour shows it's live.
+private struct BigAction: View {
     let icon: String
-    let qi: (Color, Color)
     let title: String
     let desc: String
     var live = false
     let action: () -> Void
     @Environment(\.w) private var c
     var body: some View {
+        let fg = live ? c.onAccent : c.bg
         VStack(alignment: .leading, spacing: 0) {
-            Ic(icon, size: 19, tint: qi.1)
-                .frame(width: 38, height: 38)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(qi.0))
+            Ic(icon, size: 21, tint: fg)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(fg.opacity(0.14)))
             Spacer(minLength: 0)
-            Txt(title, T.body.with(size: 15.5, weight: 500, tracking: -0.01), live ? c.bg : c.ink, maxLines: 1)
-            Gap(4)
-            Txt(desc, T.row.with(size: 13.5, lineHeight: 19.6), live ? c.bg.opacity(0.7) : c.ink3, maxLines: 2)
+            Txt(title, T.body.with(size: 16.5, weight: 600, tracking: -0.01), fg, maxLines: 1)
+            Gap(2)
+            Txt(desc, T.row.with(size: 13.5, lineHeight: 19), fg.opacity(0.72), maxLines: 1)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 140)
-        .card(20, color: live ? c.ink : c.raised)
-        .pressable(label: title, scale: 0.97, action: action)
+        .frame(height: 116)
+        .background(live ? c.accent : c.ink, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .pressable(label: "\(title), \(desc)", scale: 0.97, action: action)
     }
 }

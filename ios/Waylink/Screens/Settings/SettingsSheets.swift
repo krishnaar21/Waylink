@@ -30,6 +30,7 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         return SheetSpec(modelName(s, md), md.series) { SpecsBody() }
     case "country": return SheetSpec("Country", "Region") { CountryBody() }
     case "pick-ridechart": return SheetSpec("Ride chart", "Appearance") { RideChartBody() }
+    case "pick-tabbar": return SheetSpec("Tab bar", "Appearance") { TabBarBody() }
     case "backup": return SheetSpec("Backup & restore", "Data") { BackupBody() }
     case "computers": return SheetSpec("Linked computers", "Waylink for desktop") { ComputersBody() }
     case "unlink-computer":
@@ -158,6 +159,30 @@ private struct SpecsBody: View {
     }
 }
 
+/// Tab bar styles: key, name, line (Android TAB_BARS).
+let TAB_BARS = [
+    ("pill", "Pill", "Icons on the page, a soft pill on the current tab"),
+    ("float", "Floating", "A bar at card width, the current tab in ink"),
+    ("classic", "Classic", "Labels under the icons"),
+]
+
+private struct TabBarBody: View {
+    @EnvironmentObject var m: AppModel
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Gap(8)
+            Lead("How the tabs look at the bottom of the screen.")
+            Gap(16)
+            ListCard(flat: true) {
+                ForEach(Array(TAB_BARS.enumerated()), id: \.offset) { i, t in
+                    if i > 0 { Hairline(start: 16) }
+                    ListRow(t.1, desc: t.2, chevron: false, onClick: { m.setTabBar(t.0) }) { CheckDot(on: m.s.settings.tabBar == t.0 || (t.0 == "pill" && !["float", "classic"].contains(m.s.settings.tabBar))) }
+                }
+            }
+        }
+    }
+}
+
 private struct CountryBody: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
@@ -244,9 +269,7 @@ struct LookMoreBody: View {
                 Hairline(start: 66)
                 ListRow("Progress style", desc: Looks.PROGRESS.first { $0.0 == st.progress }?.1 ?? "Fuel gauge", icon: "progress") { pick("pick-progress") }
                 Hairline(start: 66)
-                ListRow("Classic tab bar", desc: "Labels under the icons", icon: "settings", chevron: false) {
-                    WSwitch(on: st.tabBar == "classic", label: "Classic tab bar") { m.setTabBar(st.tabBar == "classic" ? "pill" : "classic") }
-                }
+                ListRow("Tab bar", desc: TAB_BARS.first { $0.0 == st.tabBar }?.1 ?? "Pill", icon: "settings") { pick("pick-tabbar") }
             }
         }
     }

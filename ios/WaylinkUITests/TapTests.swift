@@ -32,12 +32,13 @@ final class TapTests: XCTestCase {
             tab.tap()
             need(el(app, "tab-\(t)").isSelected, "\(t) tab didn't select", app)
         }
-        let fab = el(app, "fab")
-        need(fab.waitForExistence(timeout: 5), "+ button missing", app)
-        need(fab.isHittable, "+ button not hittable", app)
-        fab.tap()
-        let ride = app.staticTexts["Ride mode"].firstMatch
-        need(ride.waitForExistence(timeout: 5), "Quick actions sheet didn't open", app)
+        let all = el(app, "quick-all")
+        need(all.waitForExistence(timeout: 5), "All shortcut missing", app)
+        need(all.isHittable, "All shortcut not hittable", app)
+        all.tap()
+        need(app.staticTexts["Quick actions"].firstMatch.waitForExistence(timeout: 5), "Quick actions sheet didn't open", app)
+        let ride = el(app, "quick-ride")
+        need(ride.waitForExistence(timeout: 5), "Ride mode missing in the sheet", app)
         ride.tap()
         need(el(app, "ride-leave").waitForExistence(timeout: 5), "Ride mode didn't open", app)
     }

@@ -16,7 +16,6 @@ struct TodayScreen: View {
         let list = sortedService(v)
         let verdict = verdictOf(list)
         let fs = fuelStats(v)
-        let good = verdict.over == 0 && verdict.soon == 0 && !fs.onReserve
         let line = fs.onReserve ? "On reserve, about \(f.num(fs.range)) km left." + (verdict.over + verdict.soon > 0 ? " \(verdict.line)" : "") : verdict.line
         let urgent = Array(list.filter { $0.st.status != .OK }.prefix(4))
         let missed = s.alerts.missed
@@ -41,41 +40,27 @@ struct TodayScreen: View {
             Gap(live.scenario != nil ? 14 : 22)
             SearchLauncher { nav.openKey("search") }
             Gap(14)
-            BikeCard(good: good)
-            if !good {
-                Gap(12)
-                Hero(v: verdict, line: line, reserve: fs.onReserve) { nav.goPage("logbook") }
-            }
+            // One hero holds the bike, the verdict and the link: the three things that used to be three boxes.
+            HeroCard(v: verdict, line: line, reserve: fs.onReserve)
             // Low fuel nudge: range under 50 km or on reserve, with pumps nearby or straight navigation to the nearest.
             if s.settings.fuelNudge, let range = fs.range, fs.onReserve || range < 50 {
                 Gap(12)
                 FuelNudge(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
             }
-            // Do these first / Coming up (.section after the hero: 22; after the bike card alone: 34)
-            Gap(good ? 34 : 22)
-            SectionHead(urgent.isEmpty ? "Coming up" : "Do these first") { LinkText("See all") { nav.goPage("logbook") } }
-            let shown = Array((urgent.isEmpty ? list : urgent).prefix(4))
-            // cards in the row share a height: 160 when any shows its gauge, 140 when all are on track
-            let tall = shown.contains { $0.st.status != .OK }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(shown, id: \.item.id) { r in UpCard(r: r, f: f, tall: tall) { nav.openSheet("svc:\(r.item.id)") } }
-                }
-                .padding(.horizontal, 20).padding(.top, 2).padding(.bottom, 8)
-            }
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .padding(.horizontal, -20)
-            // Ad under Coming up, seen without scrolling.
-            if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 6) }
-            if let last = missed.last {
-                Gap(12)
-                MissedBanner(count: missed.count, last: last.name) { nav.goTab(.alerts) }
-            }
-            // Quick Actions sit high: the places riders go most, right after what's due.
+            // The four most used actions in one quiet row; All opens the Quick actions sheet with the rest.
+            Gap(18)
+            Shortcuts()
+            // To do: what's due, then missed calls, in one list.
+            Gap(22)
+            SectionHead(urgent.isEmpty ? "Coming up" : "To do") { LinkText("See all") { nav.goPage("logbook") } }
+            TodoList(rows: Array((urgent.isEmpty ? list : urgent).prefix(urgent.isEmpty ? 2 : 3)), missed: missed, f: f)
+            // Ad under To do, seen without scrolling.
+            if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
+            // This week: distance, mileage, fuel cost and weather at a glance.
             Gap(26)
-            SectionHead("Quick Actions")
-            QuickLinksGrid { nav.openKey($0) }
-            Gap(34)
+            SectionHead("This week") { LinkText("Rides") { nav.goTab(.trips) } }
+            WeekStats(fs: fs)
+            Gap(30)
             SectionHead("Readings", help: { nav.help("readings") }) { Txt(s.model.series, T.eyebrow, c.ink3) }
             Readings(fs: fs)
             // A second ad at the very bottom, after everything the rider came for.
@@ -159,45 +144,61 @@ struct Magnifier: View {
     }
 }
 
-private struct BikeCard: View {
-    let good: Bool
+/// The hero: bike (tap to switch), the verdict with its segment bar, and the bike link with its one button (Android HeroCard).
+private struct HeroCard: View {
+    let v: Verdict
+    let line: String
+    let reserve: Bool
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
 
     var body: some View {
-        let s = m.s, v = s.vehicle, f = m.fmt()
-        VStack(spacing: 0) {
-            HStack(alignment: .center, spacing: 14) {
-                BikeArt(radius: 16, colour: v.colour, photo: v.photo).frame(width: 96, height: 96)
+        let s = m.s, veh = s.vehicle, f = m.fmt()
+        let colors = v.tone == .OVERDUE ? c.heroBad : (v.tone == .SOON || reserve) ? c.heroSoon : c.heroOk
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                BikeArt(radius: 12, colour: veh.colour, photo: veh.photo).frame(width: 52, height: 52)
                 VStack(alignment: .leading, spacing: 0) {
-                    Txt(vehicleTitle(s), T.cardTitle, c.ink, maxLines: 1).padding(.trailing, 36)
-                    Gap(2)
-                    Txt("\(v.nickname.isBlank ? s.model.series : modelName(s, s.model)) · \(f.short(v.odo)) km", T.row, c.ink2, maxLines: 1)
-                    Gap(6)
-                    Txt(v.plate.ifBlank("No number plate").uppercased(), T.plate, c.ink3, maxLines: 1)
+                    Txt(vehicleTitle(s), T.rowTitle.with(size: 16), c.ink, maxLines: 1)
+                    Txt("\(veh.nickname.isBlank ? s.model.series : modelName(s, s.model)) · \(f.short(veh.odo)) km", T.rowSub, c.ink2, maxLines: 1)
+                    Txt(veh.plate.ifBlank("No number plate").uppercased(), T.plate, c.ink3, maxLines: 1).padding(.top, 2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                Circle().fill(c.inkA(0.06)).frame(width: 30, height: 30).overlay(Ic("updown", size: 16, tint: c.ink2)).frame(maxHeight: .infinity, alignment: .top)
             }
-            .overlay(alignment: .topTrailing) {
-                Circle().fill(c.inkA(0.06)).frame(width: 30, height: 30).overlay(Ic("updown", size: 16, tint: c.ink2))
-            }
-            .padding(12)
+            .fixedSize(horizontal: false, vertical: true)
             .contentShape(Rectangle())
             .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
-            // No Bluetooth display on this bike: nothing to link, so the link row goes.
-            if v.display {
+            VStack(alignment: .leading, spacing: 0) {
+                Gap(18)
+                Txt(v.word, T.verdict.with(size: 32), c.ink).accessibilityAddTraits(.isHeader)
+                Gap(4)
+                Txt(line, T.lead, c.ink2)
+                Gap(16)
+                if v.over + v.soon > 0 { Segs(tones: v.bar.map { $0 == .OVERDUE ? Tone.bad : $0 == .SOON ? Tone.soon : Tone.ok }, height: 7, gap: 4) }
+                else { Txt("All \(v.ok) jobs on track", T.eyebrow, c.ink3) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .pressable(label: "\(v.word). \(line)") { nav.goPage("logbook") }
+            // No Bluetooth display on this bike: nothing to link, so the link line goes.
+            if veh.display {
+                Gap(16)
                 Hairline()
-                ConnRow(good: good)
+                HeroLink()
             }
         }
-        .card(24)
+        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .card(24, color: .clear)
     }
 }
 
-/// The compact link row inside the bike card (connCard in the web app).
-private struct ConnRow: View {
-    let good: Bool
+/// The bike link inside the hero: a dot, the state, and Ride, Pair, Connect or Cancel.
+private struct HeroLink: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
@@ -208,32 +209,22 @@ private struct ConnRow: View {
         let st = live.link
         let connected = st == .connected
         let known = s.vehicle.bike.id != nil
-        let name = vehicleTitle(s)
-        let (title, sub): (String, String) = {
+        let title: String = {
             switch st {
-            case .connected: return ("Connected", live.simulated ? "\(name) · simulated" : "\(name) · \(live.linkName ?? s.vehicle.bike.name ?? "Bike cluster")")
-            case .connecting: return ("Connecting", "Linking with \(name)")
-            case .scanning: return ("Pick your bike", "Choose it in the Bluetooth list")
-            case .reconnecting: return ("Searching", "Switch on the ignition. It links by itself.")
-            case .idle: return known ? ("Not connected", "\(name) · paired") : ("No bike linked", "Pair once, then it’s automatic")
+            case .connected: return live.simulated ? "Connected · simulated" : "Connected · \(live.linkName ?? s.vehicle.bike.name ?? "Bike cluster")"
+            case .connecting: return "Connecting…"
+            case .scanning: return "Pick your bike in the list"
+            case .reconnecting: return "Searching. Switch on the ignition."
+            case .idle: return known ? "Not connected" : "No bike linked"
             }
         }()
         let busy = st == .connecting || st == .scanning || st == .reconnecting
-        let t = good ? "Road ready" : title
-        let sb = good ? (st == .idle ? title : "\(title) · \(sub)") : sub
         HStack(spacing: 10) {
-            HStack(spacing: 12) {
-                // One clear symbol: a check when the bike is road ready, else the link.
-                IconTile(good ? "ok" : "bt", size: 36, radius: 10, iconSize: 19, bg: good ? c.tintSage : c.inkA(0.06), tint: good ? c.sageInk : c.ink2)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 6) {
-                        Txt(t, T.rowTitle, c.ink, maxLines: 1)
-                        Dot(color: connected ? c.sage : busy ? c.amber.opacity(dim ? 0.35 : 1) : c.ink4, size: 6).accessibilityLabel(title)
-                    }
-                    Txt(sb, T.rowSub, c.ink3, maxLines: 1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 10) {
+                Dot(color: connected ? c.sage : busy ? c.amber.opacity(dim ? 0.35 : 1) : c.ink4, size: 7)
+                Txt(title, T.row.with(weight: 500), c.ink2, maxLines: 1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .pressable(label: "Bike link details") { nav.openSheet("pair") }
             if connected { Btn("Ride", kind: .accent, icon: "speed", small: true, compact: true) { m.openRideMode(true) } }
@@ -241,10 +232,194 @@ private struct ConnRow: View {
             else if known { Btn("Connect", kind: .ink, icon: "bt", small: true, compact: true) { m.reconnect() } }
             else { Btn("Pair", kind: .ink, icon: "bt", small: true, compact: true) { nav.openSheet("pair-intro") } }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
+        .padding(.top, 12)
         .onChange(of: busy, initial: true) { _, b in
             if b && !Motion.still { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true } } else { withAnimation(nil) { dim = false } }
         }
+    }
+}
+
+/// Four quiet shortcuts and All: 46 pt circles, small grey names, the last circle in ink.
+private struct Shortcuts: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let rec = m.live.rec != nil
+        let items: [(String, String, String)] = [
+            ("fuel", "Log fuel", "fuel:new"),
+            rec ? ("stop", "End ride", "rec-end") : ("play", "Record", "record"),
+            ("parking", "Parking", "parking"),
+            ("speed", "Ride mode", "ride"),
+            ("grid", "All", "quick"),
+        ]
+        HStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, it in
+                let (icon, name, go) = it
+                let ink = go == "quick", live = go == "rec-end"
+                VStack(spacing: 5) {
+                    Circle().fill(ink ? c.ink : live ? c.accent : c.inkA(0.07)).frame(width: 46, height: 46)
+                        .overlay(Ic(icon, size: 21, tint: ink ? c.bg : live ? c.onAccent : c.ink))
+                    Txt(name, T.rowSub.with(size: 11, weight: 500), c.ink3, maxLines: 1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
+                .contentShape(Rectangle())
+                .pressable(label: ink ? "All quick actions" : name, scale: 0.94) { nav.openKey(go) }
+                .accessibilityIdentifier(ink ? "quick-all" : "short-\(icon)")
+            }
+        }
+    }
+}
+
+/// "106 km late", "16 days": the number big, the rest small.
+private func dueValue(_ st: ServiceStatus, _ f: Fmt) -> (String, String) {
+    let over = st.status == .OVERDUE
+    if over && st.overdueKm > 0 { return (f.short(st.overdueKm), "km late") }
+    if over { return (f.short(Double(st.overdueDays)), st.overdueDays == 1 ? "day late" : "days late") }
+    if st.byTime || st.remKm == nil { return (f.short(st.remDays.map(Double.init)), st.remDays == 1 ? "day" : "days") }
+    return (f.short(st.remKm), "km")
+}
+
+/// What's due and missed calls in one card of rows.
+private struct TodoList: View {
+    let rows: [ServiceRow]
+    let missed: [NamedEvent]
+    let f: Fmt
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.item.id) { i, r in
+                if i > 0 { Hairline(start: 66) }
+                let (value, unit) = dueValue(r.st, f)
+                let (tag, tone): (String, Color) = r.st.status == .OVERDUE ? ("Overdue", c.red) : r.st.status == .SOON ? ("Due soon", c.amber) : ("On track", c.ink3)
+                TodoRow(icon: r.item.icon.isEmpty ? "wrench" : r.item.icon, title: r.item.name, sub: tag, subColor: tone, red: false,
+                        label: "\(r.item.name), \(tag), \(value) \(unit)", onClick: { nav.openSheet("svc:\(r.item.id)") }) {
+                    BigValue(value: value, unit: unit, size: 20)
+                }
+            }
+            if let last = missed.last {
+                if !rows.isEmpty { Hairline(start: 66) }
+                let n = missed.count
+                TodoRow(icon: "missed", title: n == 1 ? "1 missed call" : "\(n > 99 ? "99+" : "\(n)") missed calls", sub: last.name, subColor: c.ink3, red: true,
+                        label: "\(n) missed calls, last from \(last.name)", onClick: { nav.goTab(.alerts) }) { EmptyView() }
+            }
+        }
+        .card(20)
+    }
+}
+
+private struct TodoRow<V: View>: View {
+    let icon: String
+    let title: String
+    let sub: String
+    let subColor: Color
+    let red: Bool
+    let label: String
+    let onClick: () -> Void
+    @ViewBuilder let value: () -> V
+    @Environment(\.w) private var c
+
+    var body: some View {
+        HStack(spacing: 0) {
+            IconTile(icon, size: 36, radius: 11, iconSize: 19, bg: red ? c.tintRed : c.inkA(0.06), tint: red ? c.red : c.ink2)
+            Spacer().frame(width: 12)
+            VStack(alignment: .leading, spacing: 0) {
+                Txt(title, T.rowTitle, c.ink, maxLines: 1)
+                Txt(sub, subColor == c.ink3 ? T.rowSub : T.rowSub.with(weight: 500), subColor, maxLines: 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer().frame(width: 10)
+            value()
+            Spacer().frame(width: 6)
+            Ic("chev", size: 16, tint: c.ink4)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(minHeight: 64)
+        .contentShape(Rectangle())
+        .pressable(label: label, scale: 0.99, action: onClick)
+    }
+}
+
+/// "3 h 40 m", "25 m".
+private func dur(_ sec: Double) -> String {
+    let m = Int((sec / 60).rounded())
+    return m >= 60 ? "\(m / 60) h \(m % 60) m" : "\(m) m"
+}
+
+/// This week at a glance: km ridden, mileage, fuel cost and weather, a 2 × 2 grid in one card.
+private struct WeekStats: View {
+    let fs: FuelStats
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let s = m.s, f = m.fmt(), cur = s.country.cur
+        let wk = periodStats(s.vehicle.trips, from: weekStart())
+        let w = m.live.weather
+        let d: Weather.Data? = { switch w { case .ready(let x): return x; case .loading(let x): return x; default: return nil } }()
+        let (wLabel, wIcon) = d.map { Weather.wmo($0.code, day: $0.day) } ?? ("", "wxPart")
+        let wSub: String = {
+            if let d {
+                let rain = d.hours.map(\.rain).max() ?? 0
+                return "\(d.place) · " + (rain >= 20 ? "\(rain)% rain" : "no rain")
+            }
+            switch w { case .need: return "Add your city"; case .error: return "Offline"; default: return "Checking…" }
+        }()
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Stat(icon: "trips", label: "Ridden", sub: wk.rides > 0 ? "\(wk.rides == 1 ? "1 ride" : "\(wk.rides) rides") · \(dur(wk.sec))" : "No rides yet", onClick: { nav.goTab(.trips) }) {
+                    BigValue(value: f.num(wk.km), unit: "km", size: 24)
+                }
+                c.line.frame(width: 1)
+                Stat(icon: "fuel", label: "Mileage", sub: fs.avg != nil ? "Last 3 tanks" : "Log 2 full tanks", onClick: { nav.goPage("fuel") }) {
+                    BigValue(value: fs.avg.map { f.num($0, 1) } ?? "—", unit: "km/L", size: 24)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Hairline()
+            HStack(spacing: 0) {
+                Stat(icon: "rupee", label: "Fuel cost", sub: fs.last30.cost > 0 ? "\(cur)\(f.num(fs.last30.cost)) in 30 days" : "No fill-ups yet", onClick: { nav.goPage("fuel") }) {
+                    BigValue(value: fs.costPerKm.map { "\(cur)\(f.num($0, 1))" } ?? "—", unit: "/km", size: 24)
+                }
+                c.line.frame(width: 1)
+                Stat(icon: wIcon, label: "Weather", sub: wSub, onClick: { nav.openKey("weather") }) {
+                    BigValue(value: d.map { "\(Int($0.temp.rounded()))°" } ?? "—", unit: wLabel.isEmpty ? nil : wLabel, size: 24)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .card(24)
+    }
+}
+
+private struct Stat<V: View>: View {
+    let icon: String
+    let label: String
+    let sub: String
+    let onClick: () -> Void
+    @ViewBuilder let value: () -> V
+    @Environment(\.w) private var c
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                Ic(icon, size: 15, tint: c.ink3)
+                Txt(label, T.rowSub.with(weight: 500), c.ink3, maxLines: 1)
+            }
+            Gap(10)
+            value()
+            Gap(4)
+            Txt(sub, T.rowSub, c.ink3, maxLines: 1)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .pressable(label: "\(label), \(sub)", scale: 0.98, action: onClick)
     }
 }
 
@@ -274,68 +449,6 @@ private struct FuelNudge: View {
     }
 }
 
-private struct UpCard: View {
-    let r: ServiceRow
-    let f: Fmt
-    let tall: Bool
-    let onClick: () -> Void
-    @Environment(\.w) private var c
-    @Environment(\.looks) private var looks
-
-    var body: some View {
-        let st = r.st
-        let over = st.status == .OVERDUE
-        let (value, unit): (String, String) = {
-            if over && st.overdueKm > 0 { return (f.short(st.overdueKm), "km") }
-            if over { return (f.short(Double(st.overdueDays)), st.overdueDays == 1 ? "day" : "days") }
-            if st.byTime || st.remKm == nil { return (f.short(st.remDays.map(Double.init)), st.remDays == 1 ? "day" : "days") }
-            return (f.short(st.remKm), "km")
-        }()
-        let (tag, fg, bg): (String, Color, Color) = st.status == .OVERDUE ? ("Overdue", c.red, c.tintRed) : st.status == .SOON ? ("Due soon", c.ink2, c.inkA(0.06)) : ("On track", c.ink3, c.raised)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                IconTile(r.item.icon)
-                Spacer()
-                Txt(tag, T.chip, fg).padding(.horizontal, 9).padding(.vertical, 3).background(bg, in: Capsule())
-            }
-            Spacer(minLength: 0)
-            BigValue(value: value, unit: unit + (over ? " late" : " left"), size: 30)
-            Gap(6)
-            Txt(r.item.name, T.row.with(size: 14.5, weight: 500), c.ink2, maxLines: 1)
-            if st.status != .OK {
-                Gap(10)
-                if looks.progress != "gauge" { ProgressAlt(st: st, style: looks.progress, showEnds: false, labelSize: 9.5) }
-                else { ServiceGauge(fresh: over ? 0 : max(1, Int(((1 - st.frac) * 8).rounded()))) }
-            }
-        }
-        .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 16)
-        .frame(width: 248, height: tall ? 160 : 140, alignment: .leading)
-        .card(20)
-        .pressable(label: r.item.name, action: onClick)
-    }
-}
-
-private struct MissedBanner: View {
-    let count: Int
-    let last: String
-    let onClick: () -> Void
-    @Environment(\.w) private var c
-    @Environment(\.looks) private var looks
-    var body: some View {
-        let big = T.big(20)
-        let t = Text(verbatim: count > 99 ? "99+" : "\(count)").font(Font(Fonts.uiFont(big, looks: looks))).tracking(Fonts.tracking(big, looks: looks))
-            + Text(verbatim: " missed · \(last)").font(Font(Fonts.uiFont(T.lead, looks: looks)))
-        HStack(spacing: 12) {
-            Ic("missed", size: 19, tint: c.red)
-            t.foregroundStyle(c.ink).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Ic("chev", size: 17, tint: c.ink4)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 15)
-        .background(c.tintRed, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .pressable(label: "\(count) missed calls", action: onClick)
-    }
-}
-
 private struct Readings: View {
     let fs: FuelStats
     @EnvironmentObject var m: AppModel
@@ -345,11 +458,12 @@ private struct Readings: View {
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle
         VStack(spacing: 0) {
-            HStack {
+            // The label sits over the number, like every other reading in the card.
+            VStack(alignment: .leading, spacing: 8) {
                 Txt("Odometer", T.eyebrow, c.ink3)
-                Spacer()
-                BigValue(value: f.big(v.odo.rounded(.down)), unit: "km", size: 48)
+                BigValue(value: f.big(v.odo.rounded(.down)), unit: "km", size: 38)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 16)
             Hairline()
             HStack(spacing: 0) {
