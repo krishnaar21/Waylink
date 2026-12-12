@@ -133,7 +133,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
             val c = W.c
             val title = vehicleTitle(s)
             Spacer(Modifier.height(8.dp))
-            Txt("Offline copies. Only on this phone.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
+            Txt("Offline copies of your papers, for a quick check.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
             Spacer(Modifier.height(16.dp))
             ListCard(flat = true) {
                 listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title).forEachIndexed { i, (slot, who) ->

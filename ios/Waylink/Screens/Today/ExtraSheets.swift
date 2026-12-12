@@ -172,7 +172,7 @@ private struct GloveBody: View {
         let slots: [(String, String)] = [("\(v.id):rc", title), ("\(v.id):insurance", title), ("\(v.id):puc", title), ("rider:licence", "You"), ("\(v.id):other", title)]
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            Txt("Offline copies. Only on this phone.", T.sheetLead, c.ink2).noteInset()
+            Txt("Offline copies of your papers, for a quick check.", T.sheetLead, c.ink2).noteInset()
             Gap(16)
             ListCard(flat: true) {
                 ForEach(Array(slots.enumerated()), id: \.offset) { i, sw in
