@@ -171,7 +171,7 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
 
         Spacer(Modifier.height(if (live.scenario != null) 14.dp else 20.dp))
         // One hero holds the bike, the verdict and the link: the three things that used to be three boxes.
-        HeroCard(s, live, f, verdict, line, fs.onReserve, act)
+        HeroCard(s, live, f, verdict, line, fs.onReserve, act, all = !(s.settings.floatTabBar && !s.settings.classicTabBar))
 
         // Low fuel nudge: range under 50 km or on reserve, with pumps nearby or straight navigation to the nearest.
         val range = fs.range
@@ -179,10 +179,6 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
             Spacer(Modifier.height(12.dp))
             FuelNudge(range, f, { act.open("nearby:fuel") }, { act.open("fuel-go") })
         }
-
-        // The four most used actions in one quiet row; All opens the Quick actions sheet with the rest.
-        Spacer(Modifier.height(14.dp))
-        Shortcuts(live, act, all = !(s.settings.floatTabBar && !s.settings.classicTabBar))
 
         // To do: what's due, then missed calls, in one list (.section after the shortcuts: 22).
         Spacer(Modifier.height(22.dp))
@@ -241,7 +237,7 @@ private fun Hairline() = Box(Modifier.fillMaxWidth().height(1.dp).background(W.c
  * Tinted by how the bike is doing, like the old verdict card.
  */
 @Composable
-private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdict, line: String, reserve: Boolean, act: TodayActions) {
+private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdict, line: String, reserve: Boolean, act: TodayActions, all: Boolean) {
     val c = W.c
     val veh = s.vehicle
     val colors = when {
@@ -249,7 +245,7 @@ private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdic
         v.tone == Due.SOON || reserve -> c.heroSoon
         else -> c.heroOk
     }
-    Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(listOf(androidx.compose.ui.graphics.lerp(c.bg, colors.first(), 0.4f), c.bg))).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(listOf(androidx.compose.ui.graphics.lerp(app.waylink.ui.components.cardFill(), colors.first(), 0.4f), app.waylink.ui.components.cardFill()))).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
             BikeArt(Modifier.size(44.dp), 11.dp, veh.colour, veh.photo)
             Spacer(Modifier.width(12.dp))
@@ -287,10 +283,12 @@ private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdic
                 }
             }
         }
+        // The four most used actions sit inside the bike card, one card instead of two (Krishna, 2026-12-12).
+        Spacer(Modifier.height(14.dp))
+        Shortcuts(live, act, all)
         // No Bluetooth display on this bike: nothing to link, so the link line goes.
         if (veh.display) {
-            Spacer(Modifier.height(14.dp))
-            Hairline()
+            Spacer(Modifier.height(2.dp))
             HeroLink(s, live, act)
         }
     }
@@ -345,11 +343,11 @@ private fun Shortcuts(live: Live, act: TodayActions, all: Boolean) {
     // All (Pill and Classic only: the floating bar has its own +) is a plain icon like the rest (Krishna, 2026-12-12).
     ) + (if (all) listOf(Triple("grid", "All quick actions", "quick")) else emptyList())
     Row(
-        Modifier.fillMaxWidth().height(56.dp).card(18.dp).padding(horizontal = 6.dp),
+        Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.05f)).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         items.forEachIndexed { i, (icon, name, go) ->
-            if (i > 0) Box(Modifier.width(1.dp).height(22.dp).background(c.line))
+            if (i > 0) Box(Modifier.width(1.dp).height(20.dp).background(c.line))
             val live = go == "rec-end"
             Box(
                 Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(11.dp))

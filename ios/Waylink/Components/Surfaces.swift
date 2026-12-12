@@ -49,6 +49,7 @@ struct SheetFrame<Content: View>: View {
                     .frame(height: max(0, min(contentH, maxH - 80)))
                     .onPreferenceChange(SheetHKey.self) { contentH = $0 }
                 }
+                .environment(\.cardBase, c.sheet)
                 .padding(.bottom, g.safeAreaInsets.bottom)
                 .background(c.sheet)
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))

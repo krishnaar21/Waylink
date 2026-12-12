@@ -123,14 +123,21 @@ fun Modifier.paperCard(radius: Dp = 20.dp, color: Color, line: Color, dark: Bool
 
 @Composable
 fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card): Modifier {
-    // Outline cards (Krishna, 2026-12-12, r15 B): a plain card has no fill and no shadow, just one faint hairline, so the
-    // page colour shows through. A card given its own colour (a tinted hero) keeps that fill.
+    // Outline cards (Krishna, 2026-12-12, r15 B): one faint hairline, no shadow, and a fill that almost blends with what's
+    // behind (the page, or the sheet inside a sheet). A card given its own colour (a tinted hero) keeps that fill.
     val c = W.c
     val line = c.line.copy(alpha = (c.line.alpha * 0.8f).coerceIn(0.07f, 0.10f))
     if (color != c.card) return paperCard(radius, color, line, true)
     val shape = RoundedCornerShape(radius * CORNER)
-    return this.clip(shape).border(1.dp, line, shape)
+    return this.clip(shape).background(cardFill()).border(1.dp, line, shape)
 }
+
+/** What a card sits on: the page, or the sheet when inside one. */
+val LocalCardBase = androidx.compose.runtime.staticCompositionLocalOf<Color?> { null }
+
+/** A card's fill: a step from what's behind it toward the card colour, so it nearly blends in. */
+@Composable
+fun cardFill(): Color = androidx.compose.ui.graphics.lerp(LocalCardBase.current ?: W.c.bg, W.c.card, 0.35f)
 
 /** .li:active: list rows don't shrink, they tint (background: ink 3 %). */
 @Composable

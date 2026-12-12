@@ -141,7 +141,7 @@ fun Sheet(
                     .background(c.sheet)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .windowInsetsPadding(WindowInsets.navigationBars),
-            ) {
+            ) { androidx.compose.runtime.CompositionLocalProvider(LocalCardBase provides c.sheet) {
                 // The grab handle, title and sub stay put as one header block; only the content scrolls under it.
                 // Drag the header down to close. A hairline appears under it once the content has scrolled.
                 val scroll = rememberScrollState()
@@ -174,7 +174,7 @@ fun Sheet(
                     Box(Modifier.fillMaxWidth().height(1.dp).background(if (scroll.value > 0) c.line else Color.Transparent))
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(start = 24.dp, end = 24.dp, bottom = 24.dp), content = content)
-            }
+            } }
         }
     }
 }

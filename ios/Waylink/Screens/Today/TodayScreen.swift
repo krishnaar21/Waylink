@@ -49,9 +49,6 @@ struct TodayScreen: View {
                 Gap(12)
                 FuelNudge(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
             }
-            // The four most used actions in one quiet row; All opens the Quick actions sheet with the rest.
-            Gap(14)
-            Shortcuts()
             // To do: what's due, then missed calls, in one list.
             Gap(22)
             SectionHead(urgent.isEmpty ? "Coming up" : "To do") { LinkText("See all") { nav.goPage("logbook") } }
@@ -236,16 +233,18 @@ private struct HeroCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .pressable(label: "\(v.word). \(line)") { nav.goPage("logbook") }
+            // The four most used actions sit inside the bike card, one card instead of two (Krishna, 2026-12-12).
+            Gap(14)
+            Shortcuts()
             // No Bluetooth display on this bike: nothing to link, so the link line goes.
             if veh.display {
-                Gap(14)
-                Hairline()
+                Gap(2)
                 HeroLink()
             }
         }
         .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Color.lerp(c.bg, colors.first ?? c.bg, 0.4), c.bg], startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [Color.lerp(Color.lerp(c.bg, c.card, 0.35), colors.first ?? c.bg, 0.4), Color.lerp(c.bg, c.card, 0.35)], startPoint: .top, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: 24 * CORNER, style: .continuous))
         .card(24, color: .clear)
     }
@@ -315,7 +314,7 @@ private struct Shortcuts: View {
             ForEach(Array(tools.enumerated()), id: \.offset) { i, it in
                 let (icon, name, go) = it
                 let live = go == "rec-end"
-                if i > 0 { Rectangle().fill(c.line).frame(width: 1, height: 22) }
+                if i > 0 { Rectangle().fill(c.line).frame(width: 1, height: 20) }
                 Ic(icon, size: 21, tint: live ? c.onAccent : c.ink)
                     .frame(maxWidth: .infinity).frame(height: 44)
                     .background(live ? c.accent : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -324,8 +323,8 @@ private struct Shortcuts: View {
                     .accessibilityIdentifier(go == "quick" ? "quick-all" : "short-\(icon)")
             }
         }
-        .padding(.horizontal, 6).frame(height: 56)
-        .card(18)
+        .padding(.horizontal, 4).frame(height: 52)
+        .background(c.inkA(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

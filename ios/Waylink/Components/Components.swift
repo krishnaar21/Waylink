@@ -102,13 +102,14 @@ struct CardMod: ViewModifier {
     let radius: CGFloat
     let color: Color?
     @Environment(\.w) private var c
+    @Environment(\.cardBase) private var base
     func body(content: Content) -> some View {
         // Every card's corners are 20 % tighter than the number asked for (Krishna, 2026-12-12: too rounded).
         let shape = RoundedRectangle(cornerRadius: radius * CORNER, style: .continuous)
-        // Outline cards (Krishna, 2026-12-12, r15 B): a plain card has no fill and no shadow, just one faint hairline,
-        // so the page colour shows through. A card given its own colour (a tinted hero) keeps that fill.
+        // Outline cards (Krishna, 2026-12-12, r15 B): one faint hairline, no shadow, and a fill that almost blends with
+        // what's behind (the page, or the sheet inside a sheet). A card given its own colour (a tinted hero) keeps that fill.
         content
-            .background(color ?? .clear, in: shape)
+            .background(color ?? Color.lerp(base ?? c.bg, c.card, 0.35), in: shape)
             .clipShape(shape)
             .overlay(shape.strokeBorder(c.line.opacity(0.8), lineWidth: 1))
     }
@@ -405,6 +406,10 @@ private struct BarBackKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     var barBack: Bool { get { self[BarBackKey.self] } set { self[BarBackKey.self] = newValue } }
 }
+/// What a card sits on: the page (nil), or the sheet when inside one.
+private struct CardBaseKey: EnvironmentKey { static let defaultValue: Color? = nil }
+
 extension EnvironmentValues {
+    var cardBase: Color? { get { self[CardBaseKey.self] } set { self[CardBaseKey.self] = newValue } }
     var bigRowIcons: Bool { get { self[BigRowIconsKey.self] } set { self[BigRowIconsKey.self] = newValue } }
 }
