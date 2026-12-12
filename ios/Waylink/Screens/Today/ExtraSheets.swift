@@ -376,7 +376,7 @@ private struct BigAction: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            if live { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(c.accent) }
+            if live { RoundedRectangle(cornerRadius: 16, style: .continuous).fill(c.accent) }
         }
         .modifier(SoftCard(on: !live))
         .pressable(label: "\(title), \(desc)", scale: 0.97, action: action)

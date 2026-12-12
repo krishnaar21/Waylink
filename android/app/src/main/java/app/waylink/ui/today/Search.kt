@@ -1,5 +1,6 @@
 package app.waylink.ui.today
 
+import androidx.compose.ui.draw.shadow
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -67,7 +68,19 @@ import app.waylink.ui.components.pressable
 import app.waylink.ui.theme.T
 import app.waylink.ui.theme.W
 
-/** The bar on Today: looks like a search box, opens the search page. */
+@Composable
+fun SearchCircle(onOpen: () -> Unit) {
+    // The header's round search button, styled like the SOS one beside it.
+    val c = W.c
+    Box(
+        Modifier.size(42.dp)
+            .shadow(4.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = androidx.compose.ui.graphics.Color(0x380F1623), spotColor = androidx.compose.ui.graphics.Color(0x380F1623))
+            .clip(androidx.compose.foundation.shape.CircleShape).background(c.raised)
+            .pressable(label = "Search", scale = 0.92f, onClick = onOpen),
+        contentAlignment = Alignment.Center,
+    ) { Magnifier(c.ink) }
+}
+
 @Composable
 fun SearchLauncher(onOpen: () -> Unit) {
     val c = W.c
@@ -84,7 +97,7 @@ fun SearchLauncher(onOpen: () -> Unit) {
 }
 
 @Composable
-private fun Magnifier(color: androidx.compose.ui.graphics.Color) {
+internal fun Magnifier(color: androidx.compose.ui.graphics.Color) {
     Canvas(Modifier.size(18.dp)) {
         val r = size.minDimension * 0.34f; val cx = size.width * 0.42f; val cy = size.height * 0.42f
         drawCircle(color, r, Offset(cx, cy), style = Stroke(1.8.dp.toPx()))

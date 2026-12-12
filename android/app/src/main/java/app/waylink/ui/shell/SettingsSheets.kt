@@ -225,7 +225,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             }
         }
         "look-more" -> SheetSpec("Sound, icons & fonts", "Look & sound") {
-            LookMoreRows(s.settings, flat = true, open = { nav.open(it) }, toggle = { vm.toggleSetting(it) }, setBar = { vm.setTabBar(it) })
+            LookMoreRows(s.settings, flat = true, open = { nav.open(it) }, toggle = { vm.toggleSetting(it) })
         }
         "wipe" -> SheetSpec("Erase & reset", "Backup") {
             val c = W.c
@@ -322,7 +322,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
 }
 
 @Composable
-private fun Check(on: Boolean) {
+internal fun Check(on: Boolean) {
     val c = W.c
     if (on) Box(Modifier.size(20.dp).clip(CircleShape).background(c.ink), contentAlignment = Alignment.Center) { Ic("check", size = 12.dp, tint = c.bg) }
 }

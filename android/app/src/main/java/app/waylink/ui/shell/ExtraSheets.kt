@@ -278,7 +278,7 @@ private fun BigAction(icon: String, title: String, desc: String, modifier: Modif
     // Sheet A: soft cards on the sheet, not ink slabs; a running ride stays in the accent colour.
     val fg = if (live) c.onAccent else c.ink
     Column(
-        modifier.then(if (live) Modifier.clip(RoundedCornerShape(20.dp)).background(c.accent) else Modifier.card(20.dp))
+        modifier.then(if (live) Modifier.clip(RoundedCornerShape(16.dp)).background(c.accent) else Modifier.card(20.dp))
             .pressable(label = "$title, $desc", scale = 0.97f, onClick = onClick).padding(14.dp),
     ) {
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(if (live) fg.copy(alpha = 0.16f) else c.inkA(0.07f)), contentAlignment = Alignment.Center) {

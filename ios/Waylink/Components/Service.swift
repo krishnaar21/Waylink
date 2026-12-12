@@ -82,7 +82,7 @@ struct ServiceRowItem: View {
         let v = rowValue(st, f)
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                IconTile(r.item.icon, size: 42, iconSize: 21)
+                IconTile(r.item.icon, size: 52, radius: 15, iconSize: 22, bg: c.inkA(0.07), tint: c.ink)  // as tall as the two lines beside it (Krishna, 2026-12-12)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .center, spacing: 12) {
                         Txt(r.item.name, T.body.with(weight: 500, lineHeight: 21.6, tracking: -0.01), c.ink, maxLines: 2)

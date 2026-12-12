@@ -102,7 +102,8 @@ fun ServiceRowItem(r: ServiceRow, f: Fmt, onClick: () -> Unit) {
     val v = rowValue(st, f)
     Column(Modifier.fillMaxWidth().pressable(label = r.item.name, onClick = onClick).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile(r.item.icon, size = 42.dp, iconSize = 21.dp)
+            // As tall as the name and cadence lines beside it (Krishna, 2026-12-12).
+            IconTile(r.item.icon, size = 52.dp, radius = 15.dp, iconSize = 22.dp, bg = c.inkA(0.07f), tint = c.ink)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

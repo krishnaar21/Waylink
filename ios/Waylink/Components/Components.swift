@@ -95,12 +95,16 @@ private struct LabelIf: ViewModifier {
     }
 }
 
+/// App-wide corner scale: cards, tiles, buttons and sheets use 80 % of their old radius.
+let CORNER: CGFloat = 0.8
+
 struct CardMod: ViewModifier {
     let radius: CGFloat
     let color: Color?
     @Environment(\.w) private var c
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        // Every card's corners are 20 % tighter than the number asked for (Krishna, 2026-12-12: too rounded).
+        let shape = RoundedRectangle(cornerRadius: radius * CORNER, style: .continuous)
         content
             .background(color ?? c.card, in: shape)
             .clipShape(shape)
@@ -151,7 +155,7 @@ struct Btn: View {
             case .danger: (c.tintRed, c.red)
             }
         }()
-        let shape = RoundedRectangle(cornerRadius: small ? 12 : 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: small ? 10 : 13, style: .continuous)
         HStack(spacing: compact ? 6 : 9) {
             if let icon { Ic(icon, size: compact ? 16 : 18, tint: fg) }
             Txt(text, compact ? T.buttonSm.with(size: 14) : small ? T.buttonSm : T.button, fg, maxLines: 1)
@@ -351,7 +355,7 @@ struct IconTile<Extra: View>: View {
         ZStack(alignment: .topLeading) {
             Ic(icon, size: iconSize, tint: tint ?? c.ink2)
                 .frame(width: size, height: size)
-                .background(bg ?? c.inkA(0.06), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .background(bg ?? c.inkA(0.06), in: RoundedRectangle(cornerRadius: radius * CORNER, style: .continuous))
             extra()
         }
         .frame(width: size, height: size)

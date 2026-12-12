@@ -155,7 +155,7 @@ struct ListCard<Content: View>: View {
     init(flat: Bool = false, @ViewBuilder content: @escaping () -> Content) { self.flat = flat; self.content = content }
     var body: some View {
         let v = VStack(alignment: .leading, spacing: 0) { content() }.frame(maxWidth: .infinity, alignment: .leading)
-        if flat { v.background(c.raised).clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous)) } else { v.card(20) }
+        if flat { v.background(c.raised).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) } else { v.card(20) }
     }
 }
 

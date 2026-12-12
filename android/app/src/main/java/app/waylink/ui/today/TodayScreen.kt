@@ -148,25 +148,27 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         Modifier.fillMaxWidth().rise().verticalScroll(scroll, enabled = scroll.maxValue > app.waylink.ui.components.nearFitPx())
             .windowInsetsPadding(WindowInsets.statusBars)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomPadding + 90.dp),
+            .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottomPadding + 40.dp),
     ) {
-        // Header: weekday, demo pill or date, SOS.
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f).padding(top = 1.dp)) {
+        // Header (Krishna, 2026-12-12): a small date line over a greeting, search and SOS on the right.
+        // The search bar is gone; the round search button opens the same search.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
                 val today = LocalDate.now()
-                Txt(today.dayOfWeek.getDisplayName(JTextStyle.FULL, Locale.ENGLISH), T.title, c.ink, Modifier.semantics { heading() })
                 if (s.sample || live.simulated || live.scenario != null) DemoPill()
-                else Txt("${today.dayOfMonth} ${today.month.getDisplayName(JTextStyle.FULL, Locale.ENGLISH)}", T.subtitle, c.ink3)
+                else Txt("${today.dayOfWeek.getDisplayName(JTextStyle.FULL, Locale.ENGLISH)}, ${today.dayOfMonth} ${today.month.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)}", T.subtitle, c.ink3)
+                Spacer(Modifier.height(2.dp))
+                Txt(greeting(s.profile.name), T.title, c.ink, Modifier.semantics { heading() }, maxLines = 1)
             }
-            CircleBtn("sos", "Emergency SOS", act::sos, Modifier.padding(top = 11.dp), tint = c.red)
+            SearchCircle { act.open("search") }
+            Spacer(Modifier.width(8.dp))
+            CircleBtn("sos", "Emergency SOS", act::sos, tint = c.red)
         }
         app.waylink.ui.route.AttentionChip(s, live) { act.open(it) }
         // .preview-bar sits 26 under the header and 14 above the bike card
         live.scenario?.let { Spacer(Modifier.height(26.dp)); app.waylink.ui.components.PreviewBar(it, act::exitPreview) }
 
-        Spacer(Modifier.height(if (live.scenario != null) 14.dp else 22.dp))
-        SearchLauncher { act.open("search") }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(if (live.scenario != null) 14.dp else 20.dp))
         // One hero holds the bike, the verdict and the link: the three things that used to be three boxes.
         HeroCard(s, live, f, verdict, line, fs.onReserve, act)
 
@@ -348,7 +350,7 @@ private fun Shortcuts(live: Live, act: TodayActions) {
             if (i > 0) Box(Modifier.width(1.dp).height(22.dp).background(c.line))
             val live = go == "rec-end"
             Box(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(11.dp))
                     .then(if (live) Modifier.background(c.accent) else Modifier)
                     .pressable(label = name, scale = 0.92f) { act.open(go) },
                 contentAlignment = Alignment.Center,
@@ -357,7 +359,7 @@ private fun Shortcuts(live: Live, act: TodayActions) {
         Spacer(Modifier.width(6.dp))
         // Dark themes: a raised square, not a white one.
         Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(if (c.dark) c.inkA(0.16f) else c.ink)
+            Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(if (c.dark) c.inkA(0.16f) else c.ink)
                 .pressable(label = "All quick actions", scale = 0.92f) { act.open("quick") },
             contentAlignment = Alignment.Center,
         ) { Ic("grid", size = 19.dp, tint = if (c.dark) c.ink else c.bg) }
@@ -381,7 +383,7 @@ private fun TodoList(rows: List<ServiceRow>, missed: List<app.waylink.core.Named
     val c = W.c
     Column(Modifier.fillMaxWidth().card(20.dp)) {
         rows.forEachIndexed { i, r ->
-            if (i > 0) Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(1.dp).background(c.line))
+            if (i > 0) Box(Modifier.padding(start = 70.dp).fillMaxWidth().height(1.dp).background(c.line))
             val (value, unit) = dueValue(r.st, f)
             val (tag, tone) = when (r.st.status) {
                 Due.OVERDUE -> "Overdue" to c.red
@@ -393,7 +395,7 @@ private fun TodoList(rows: List<ServiceRow>, missed: List<app.waylink.core.Named
             }
         }
         if (missed.isNotEmpty()) {
-            if (rows.isNotEmpty()) Box(Modifier.padding(start = 66.dp).fillMaxWidth().height(1.dp).background(c.line))
+            if (rows.isNotEmpty()) Box(Modifier.padding(start = 70.dp).fillMaxWidth().height(1.dp).background(c.line))
             val n = missed.size
             val who = missed.last().name
             TodoRow("missed", if (n == 1) "1 missed call" else "${if (n > 99) "99+" else n} missed calls", who, c.ink3, red = true, label = "$n missed calls, last from $who", onClick = act::alerts) {}
@@ -408,7 +410,7 @@ private fun TodoRow(icon: String, title: String, sub: String, subColor: Color, r
         Modifier.fillMaxWidth().heightIn(min = 64.dp).pressable(label = label, scale = 0.99f, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(icon, size = 36.dp, radius = 11.dp, iconSize = 19.dp, bg = if (red) c.tintRed else c.inkA(0.06f), tint = if (red) c.red else c.ink2)
+        IconTile(icon, size = 42.dp, radius = 12.dp, iconSize = 20.dp, bg = if (red) c.tintRed else c.inkA(0.07f), tint = if (red) c.red else c.ink)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Txt(title, T.rowTitle, c.ink, maxLines = 1)
@@ -589,3 +591,10 @@ private fun Cell(label: String, modifier: Modifier, onClick: (() -> Unit)? = nul
 
 private fun batteryPercent(ctx: Context): Int? =
     (ctx.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+
+/** "Evening, Krishna": the part of the day and the rider's first name; just "Good evening" without a name. */
+internal fun greeting(name: String, hour: Int = java.time.LocalTime.now().hour): String {
+    val part = when (hour) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..21 -> "Evening"; else -> "Night" }
+    val first = name.trim().substringBefore(' ')
+    return if (first.isEmpty()) (if (part == "Night") "Good night" else "Good ${part.lowercase()}") else "$part, $first"
+}

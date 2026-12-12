@@ -22,24 +22,24 @@ struct TodayScreen: View {
         let now = Date(), cal = Calendar.current
         let weekday = WEEKDAYS[cal.component(.weekday, from: now) - 1]
         Page(bottom: TABBAR_H) {
-            // Header: weekday, demo pill or date, SOS.
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Txt(weekday, T.title, c.ink).accessibilityAddTraits(.isHeader)
+            // Header (Krishna, 2026-12-12): a small date line over a greeting, search and SOS on the right.
+            // The search bar is gone; the round search button opens the same search.
+            let hello = greeting(s.profile.name)
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
                     if s.sample || live.simulated || live.scenario != nil { DemoPill() }
-                    else { Txt("\(cal.component(.day, from: now)) \(MONTHS[cal.component(.month, from: now) - 1])", T.subtitle, c.ink3) }
+                    else { Txt("\(weekday), \(cal.component(.day, from: now)) \(String(MONTHS[cal.component(.month, from: now) - 1].prefix(3)))", T.subtitle, c.ink3) }
+                    Txt(hello, T.title, c.ink, maxLines: 1).accessibilityAddTraits(.isHeader)
                 }
-                .padding(.top, 1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }.padding(.top, 11)
+                SearchCircle { nav.openKey("search") }
+                CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }
             }
-            .stickyInfo(weekday, end: AnyView(CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }))
+            .stickyInfo(hello, end: AnyView(CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }))
             AttentionChip { nav.openKey($0) }
             // .preview-bar sits 26 under the header and 14 above the bike card
             if let sc = live.scenario { Gap(26); PreviewBar(kind: sc) { m.setScenario(nil) } }
-            Gap(live.scenario != nil ? 14 : 22)
-            SearchLauncher { nav.openKey("search") }
-            Gap(14)
+            Gap(live.scenario != nil ? 14 : 20)
             // One hero holds the bike, the verdict and the link: the three things that used to be three boxes.
             HeroCard(v: verdict, line: line, reserve: fs.onReserve)
             // Low fuel nudge: range under 50 km or on reserve, with pumps nearby or straight navigation to the nearest.
@@ -114,6 +114,28 @@ struct AttentionChip: View {
 }
 
 /// The bar on Today: looks like a search box, opens the search page.
+/// The header's round search button, styled like the SOS one beside it.
+struct SearchCircle: View {
+    let onOpen: () -> Void
+    @Environment(\.w) private var c
+    var body: some View {
+        Magnifier(color: c.ink)
+            .frame(width: 42, height: 42)
+            .background(c.raised, in: Circle())
+            .shadow(color: Color(argb: 0x260F1623), radius: 4, y: 2)
+            .pressable(label: "Search", scale: 0.92, action: onOpen)
+            .accessibilityIdentifier("search-open")
+    }
+}
+
+/// "Evening, Krishna": the part of the day and the rider's first name; just "Good evening" without a name.
+func greeting(_ name: String, hour: Int = Calendar.current.component(.hour, from: Date())) -> String {
+    let part = (5...11).contains(hour) ? "Morning" : (12...16).contains(hour) ? "Afternoon" : (17...21).contains(hour) ? "Evening" : "Night"
+    let first = name.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init) ?? ""
+    if first.isEmpty { return part == "Night" ? "Good night" : "Good \(part.lowercased())" }
+    return "\(part), \(first)"
+}
+
 struct SearchLauncher: View {
     let onOpen: () -> Void
     @Environment(\.w) private var c
@@ -204,7 +226,7 @@ private struct HeroCard: View {
         .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(LinearGradient(colors: [Color.lerp(c.card, colors.first ?? c.card, 0.4), c.card], startPoint: .top, endPoint: .bottom))
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 24 * CORNER, style: .continuous))
         .card(24, color: .clear)
     }
 }
@@ -276,14 +298,14 @@ private struct Shortcuts: View {
                 if i > 0 { Rectangle().fill(c.line).frame(width: 1, height: 22) }
                 Ic(icon, size: 21, tint: live ? c.onAccent : c.ink)
                     .frame(maxWidth: .infinity).frame(height: 44)
-                    .background(live ? c.accent : .clear, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(live ? c.accent : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .contentShape(Rectangle())
                     .pressable(label: name, scale: 0.92) { nav.openKey(go) }
                     .accessibilityIdentifier("short-\(icon)")
             }
             Ic("grid", size: 19, tint: c.dark ? c.ink : c.bg)
                 .frame(width: 44, height: 44)
-                .background(c.dark ? c.inkA(0.16) : c.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(c.dark ? c.inkA(0.16) : c.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 .padding(.leading, 6)
                 .pressable(label: "All quick actions", scale: 0.92) { nav.openKey("quick") }
                 .accessibilityIdentifier("quick-all")
@@ -313,7 +335,7 @@ private struct TodoList: View {
     var body: some View {
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.item.id) { i, r in
-                if i > 0 { Hairline(start: 66) }
+                if i > 0 { Hairline(start: 70) }
                 let (value, unit) = dueValue(r.st, f)
                 let (tag, tone): (String, Color) = r.st.status == .OVERDUE ? ("Overdue", c.red) : r.st.status == .SOON ? ("Due soon", c.amber) : ("On track", c.ink3)
                 TodoRow(icon: r.item.icon.isEmpty ? "wrench" : r.item.icon, title: r.item.name, sub: tag, subColor: tone, red: false,
@@ -322,7 +344,7 @@ private struct TodoList: View {
                 }
             }
             if let last = missed.last {
-                if !rows.isEmpty { Hairline(start: 66) }
+                if !rows.isEmpty { Hairline(start: 70) }
                 let n = missed.count
                 TodoRow(icon: "missed", title: n == 1 ? "1 missed call" : "\(n > 99 ? "99+" : "\(n)") missed calls", sub: last.name, subColor: c.ink3, red: true,
                         label: "\(n) missed calls, last from \(last.name)", onClick: { nav.goTab(.alerts) }) { EmptyView() }
@@ -345,7 +367,7 @@ private struct TodoRow<V: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            IconTile(icon, size: 36, radius: 11, iconSize: 19, bg: red ? c.tintRed : c.inkA(0.06), tint: red ? c.red : c.ink2)
+            IconTile(icon, size: 42, radius: 12, iconSize: 20, bg: red ? c.tintRed : c.inkA(0.07), tint: red ? c.red : c.ink)
             Spacer().frame(width: 12)
             VStack(alignment: .leading, spacing: 0) {
                 Txt(title, T.rowTitle, c.ink, maxLines: 1)

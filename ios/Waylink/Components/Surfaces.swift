@@ -51,7 +51,7 @@ struct SheetFrame<Content: View>: View {
                 }
                 .padding(.bottom, g.safeAreaInsets.bottom)
                 .background(c.sheet)
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 24)
                 .contentShape(Rectangle())
                 .onTapGesture {}

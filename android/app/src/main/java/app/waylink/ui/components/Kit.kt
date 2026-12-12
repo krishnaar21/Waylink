@@ -194,7 +194,7 @@ fun Hairline(start: Dp = 0.dp) = Box(Modifier.fillMaxWidth().padding(start = sta
 @Composable
 fun ListCard(modifier: Modifier = Modifier, flat: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = W.c
-    Column(modifier.fillMaxWidth().then(if (flat) Modifier.clip(RoundedCornerShape(20.dp)).background(c.raised) else Modifier.card(20.dp)), content = content)
+    Column(modifier.fillMaxWidth().then(if (flat) Modifier.clip(RoundedCornerShape(16.dp)).background(c.raised) else Modifier.card(20.dp)), content = content)
 }
 
 /** .li: icon tile, title and description, and an end value with a chevron. */

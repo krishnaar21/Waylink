@@ -136,8 +136,8 @@ fun Sheet(
                     .offset { IntOffset(0, drag.roundToInt()) }
                     .fillMaxWidth()
                     .heightIn(max = 760.dp)
-                    .shadow(24.dp, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), ambientColor = Color(0x59000000), spotColor = Color(0x59000000))
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .shadow(24.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), ambientColor = Color(0x59000000), spotColor = Color(0x59000000))
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                     .background(c.sheet)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
                     .windowInsetsPadding(WindowInsets.navigationBars),

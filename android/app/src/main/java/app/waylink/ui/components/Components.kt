@@ -107,9 +107,13 @@ fun BigValue(value: String, unit: String?, size: Float, color: Color = W.c.ink, 
     Txt(s, T.big(size), color, modifier, maxLines = 1)
 }
 
+/** App-wide corner scale: cards, tiles, buttons and sheets use 80 % of their old radius. */
+const val CORNER = 0.8f
+
 /** The web app's Paper card: card colour, hairline ring, faint glow. */
 fun Modifier.paperCard(radius: Dp = 20.dp, color: Color, line: Color, dark: Boolean): Modifier {
-    val shape = RoundedCornerShape(radius)
+    // Every card's corners are 20 % tighter than the number asked for (Krishna, 2026-12-12: too rounded).
+    val shape = RoundedCornerShape(radius * CORNER)
     return this
         .then(if (dark) Modifier else Modifier.shadow(3.dp, shape, ambientColor = Color(0x403C2D14), spotColor = Color(0x203C2D14)))
         .clip(shape)
@@ -169,7 +173,7 @@ fun Btn(
         BtnKind.GHOST -> c.raised to c.ink
         BtnKind.DANGER -> c.tintRed to c.red
     }
-    val shape = RoundedCornerShape(if (small) 12.dp else 16.dp)
+    val shape = RoundedCornerShape(if (small) 10.dp else 13.dp)
     Row(
         modifier
             .height(if (compact) 34.dp else if (small) 40.dp else 52.dp)
@@ -302,7 +306,7 @@ fun Dot(color: Color, modifier: Modifier = Modifier, size: Dp = 7.dp) = Box(modi
 @Composable
 fun IconTile(icon: String, modifier: Modifier = Modifier, size: Dp = 38.dp, radius: Dp = 12.dp, iconSize: Dp = 19.dp, bg: Color = W.c.inkA(0.06f), tint: Color = W.c.ink2, content: @Composable BoxScope.() -> Unit = {}) {
     Box(modifier.size(size)) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(radius)).background(bg), contentAlignment = Alignment.Center) { Ic(icon, size = iconSize, tint = tint) }
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(radius * CORNER)).background(bg), contentAlignment = Alignment.Center) { Ic(icon, size = iconSize, tint = tint) }
         content()
     }
 }

@@ -155,7 +155,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
             "set:look" -> {
                 PageHead("Look & sound", "Theme, accent, sound and icons", onBack = back)
                 LookCard(s, act)
-                LookMoreRows(st, flat = false, open = act::sheet, toggle = act::toggle, setBar = act::setTabBar)
+                LookMoreRows(st, flat = false, open = act::sheet, toggle = act::toggle)
             }
             "set:data" -> {
                 PageHead("Data & region", "Your data, your country", onBack = back, action = { CircleBtn("info", "About Data & region", { act.help("backup") }) })
@@ -208,32 +208,37 @@ fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (S
         ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { open("pick-ridechart") })
         Hairline(66.dp)
         ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { open("pick-progress") })
+        Hairline(66.dp)
+        // A row with the current style; the sheet shows the styles drawn out (Krishna, 2026-12-12).
+        ListRow("Tab bar", TAB_BARS.first { it.first == tabBarStyle(st) }.second, icon = "grid", onClick = { open("pick-tabbar") })
     }
-    // Tab bar: the three styles drawn small, side by side, instead of a row of words (Krishna, 2026-12-12).
-    Spacer(Modifier.height(18.dp))
-    Txt("Tab bar", T.eyebrow, W.c.ink3, Modifier.padding(start = 16.dp, bottom = 8.dp))
-    TabBarPicker(tabBarStyle(st), setBar)
 }
 
-/** Pill, Floating and Classic as small drawn previews; the current one is ringed in ink. */
+/** The tab bar sheet: one card per style, the bar drawn on a strip of page, then its name, line and a check. */
 @Composable
 internal fun TabBarPicker(cur: String, onPick: (String) -> Unit) {
     val c = W.c
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TAB_BARS.forEach { (k, name, _) ->
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TAB_BARS.forEach { (k, name, line) ->
             val on = k == cur
+            val shape = RoundedCornerShape(16.dp)
             Column(
-                Modifier.weight(1f).semantics { selected = on }.pressable(label = "$name tab bar", scale = 0.96f) { onPick(k) },
-                horizontalAlignment = Alignment.CenterHorizontally,
+                Modifier.fillMaxWidth().clip(shape).background(c.raised)
+                    .border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, shape)
+                    .semantics { selected = on }.pressable(label = "$name tab bar", scale = 0.98f) { onPick(k) }
+                    .padding(12.dp),
             ) {
-                val shape = RoundedCornerShape(16.dp)
-                Box(
-                    Modifier.fillMaxWidth().height(76.dp).clip(shape).background(c.bg)
-                        .border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, shape),
-                    contentAlignment = Alignment.BottomCenter,
-                ) { BarSketch(k) }
-                Spacer(Modifier.height(7.dp))
-                Txt(name, T.rowSub.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), if (on) c.ink else c.ink3, maxLines = 1)
+                Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(11.dp)).background(c.bg), contentAlignment = Alignment.BottomCenter) {
+                    Box(Modifier.width(220.dp)) { BarSketch(k) }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Txt(name, T.rowTitle, c.ink, maxLines = 1)
+                        Txt(line, T.rowSub, c.ink3, maxLines = 1)
+                    }
+                    Check(on)
+                }
             }
         }
     }
