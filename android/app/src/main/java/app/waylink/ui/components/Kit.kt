@@ -103,6 +103,9 @@ class StickyHead {
 
 val LocalSticky = staticCompositionLocalOf<StickyHead?> { null }
 
+/** The floating bar shows a back circle on inner pages, so page headers drop their own back button (Krishna, 2026-12-12). */
+val LocalBarBack = androidx.compose.runtime.compositionLocalOf { false }
+
 /** Lets a page with its own header fill the stuck header (Today, Alerts). */
 @Composable
 fun StickyInfo(title: String?, onBack: (() -> Unit)? = null, end: (@Composable RowScope.() -> Unit)? = null, below: (@Composable () -> Unit)? = null) {
@@ -134,7 +137,7 @@ fun BoxScope.StickyBar(scroll: ScrollState, head: StickyHead) {
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
     ) {
-        val back = head.onBack
+        val back = head.onBack.takeIf { !LocalBarBack.current }
         val title = head.title
         if (back != null) {
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -168,6 +171,7 @@ fun Modifier.rise(): Modifier {
 @Composable
 fun PageHead(title: String, sub: String?, onBack: (() -> Unit)? = null, action: (@Composable RowScope.() -> Unit)? = null) {
     val c = W.c
+    @Suppress("NAME_SHADOWING") val onBack = onBack.takeIf { !LocalBarBack.current }
     StickyInfo(title, onBack, action)
     if (onBack != null || action != null) {
         // .topbar: 44 tall from the page top (24), 14 below it

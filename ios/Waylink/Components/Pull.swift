@@ -104,6 +104,8 @@ final class BarFold: ObservableObject {
     func report(_ y: CGFloat) {
         let dy = y - last
         last = y
+        // Back at the top of the page: the tabs open again (Krishna, 2026-12-12).
+        if y <= 2 { run = 0; if folded { set(false) }; return }
         if dy == 0 { return }
         // Count travel in one direction; a change of direction starts the count again.
         run = (dy > 0) == (run > 0) ? run + dy : dy

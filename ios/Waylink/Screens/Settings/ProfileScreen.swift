@@ -6,6 +6,7 @@ struct ProfileScreen: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
+    @Environment(\.barBack) private var barBack
 
     var body: some View {
         let s = m.s, f = m.fmt(), p = s.profile
@@ -13,7 +14,7 @@ struct ProfileScreen: View {
         let rides = s.vehicles.sumOfInt { $0.trips.count }
         let now = nowMs()
         Page(bottom: TABBAR_H) {
-            HStack { CircleBtn("back", "Back") { nav.goPage(nil) }; Spacer() }
+            HStack { if !barBack { CircleBtn("back", "Back") { nav.goPage(nil) } }; Spacer() }
                 .frame(height: 44).padding(.top, 4)
             Gap(46)
             VStack(spacing: 0) {

@@ -196,11 +196,10 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
 @Composable
 fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (String) -> Unit, setBar: (String) -> Unit = {}) {
     Spacer(Modifier.height(if (flat) 16.dp else 12.dp))
+    // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
     ListCard(flat = flat) {
         ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { toggle("sounds") }) })
-    }
-    Spacer(Modifier.height(12.dp))
-    ListCard(flat = flat) {
+        Hairline(66.dp)
         val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
         val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
         ListRow("Icons", "$appIcon · $look", icon = "sparkles", onClick = { open("pick-brand") })

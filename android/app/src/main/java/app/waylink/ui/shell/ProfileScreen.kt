@@ -59,7 +59,7 @@ fun ProfileScreen(s: AppState, back: () -> Unit, sheet: (String) -> Unit, help: 
     Page(bottom) {
         app.waylink.ui.components.StickyInfo(null, back)
         // .topbar: 44 tall at the page top (24), then 14 + 14 + 18 down to the hero
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) { CircleBtn("back", "Back", back) }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) { if (!app.waylink.ui.components.LocalBarBack.current) CircleBtn("back", "Back", back) }
         Spacer(Modifier.height(46.dp))
         // .prof-hero: a centred 96 dp avatar with its edit badge, then the name and "Rider since"
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

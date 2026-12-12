@@ -71,11 +71,12 @@ struct StickyBar: View {
     let head: StickyHead?
     let stuck: Bool
     @Environment(\.w) private var c
+    @Environment(\.barBack) private var barBack
     var body: some View {
         VStack(spacing: 0) {
             if let head, stuck {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let back = head.onBack {
+                    if let back = head.onBack, !barBack {
                         HStack { CircleBtn("back", "Back", action: back); Spacer(); head.end }.frame(height: 44)
                         if let t = head.title { Txt(t, T.title.with(size: 22, lineHeight: 26), c.ink, maxLines: 1).padding(.top, 6) }
                     } else if let t = head.title {
@@ -104,6 +105,7 @@ struct PageHead<Action: View>: View {
     var hasAction: Bool
     @ViewBuilder var action: () -> Action
     @Environment(\.w) private var c
+    @Environment(\.barBack) private var barBack
 
     init(_ title: String, sub: String?, onBack: (() -> Void)? = nil, @ViewBuilder action: @escaping () -> Action) {
         self.title = title; self.sub = sub; self.onBack = onBack; self.action = action; self.hasAction = Action.self != EmptyView.self
@@ -111,9 +113,9 @@ struct PageHead<Action: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if onBack != nil || hasAction {
+            if (onBack != nil && !barBack) || hasAction {
                 HStack {
-                    if let onBack { CircleBtn("back", "Back", action: onBack) }
+                    if let onBack, !barBack { CircleBtn("back", "Back", action: onBack) }
                     Spacer()
                     action()
                 }

@@ -254,9 +254,8 @@ struct LookMoreBody: View {
                 ListRow("Sound effects", desc: st.sounds ? "Engine start, clicks, revs" : "Off. The app stays silent", icon: "volume") {
                     WSwitch(on: st.sounds, label: "Sound effects") { m.toggleSetting("sounds") }
                 }
-            }
-            Gap(12)
-            ListCard(flat: flat) {
+                // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
+                Hairline(start: 66)
                 ListRow("Icons", desc: "\(appIcon) · \(look)", icon: "sparkles") { pick("pick-brand") }
                 Hairline(start: 66)
                 ListRow("Fonts", desc: "\(title) · \(bodyF)", icon: "font") { pick("pick-font") }

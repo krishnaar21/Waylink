@@ -315,6 +315,8 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
             var reopen: kotlinx.coroutines.Job? = null
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
                 val dy = consumed.y
+                // Pulled down past the top of the page: the tabs open again (Krishna, 2026-12-12).
+                if (available.y > 0f) { reopen?.cancel(); run = 0f; barMin = false; return androidx.compose.ui.geometry.Offset.Zero }
                 if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
                 // Count travel in one direction; a change of direction starts the count again.
                 run = if ((dy < 0) == (run < 0)) run + dy else dy
@@ -325,12 +327,18 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                 }
                 return androidx.compose.ui.geometry.Offset.Zero
             }
+            override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                // A fling that runs into the top of the page opens the tabs too.
+                if (available.y > 0f) { reopen?.cancel(); run = 0f; barMin = false }
+                return androidx.compose.ui.unit.Velocity.Zero
+            }
         }
     }
     LaunchedEffect(tab, page) { barMin = false }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().then(if (s.settings.floatTabBar && !s.settings.classicTabBar) Modifier.nestedScroll(minScroll) else Modifier)) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
+        androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBarBack provides (s.settings.floatTabBar && !s.settings.classicTabBar && page != null)) {
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
         AnimatedContent(
             page ?: tab.key,
@@ -416,6 +424,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                     override fun press(kind: String) = vm.press(kind)
                 }, tabBarHeight, onBack = { tab = backTab })
             }
+        }
         }
         }
         }
@@ -594,9 +603,9 @@ internal fun TabBar(
                 if (minimized) 1f else 0f,
                 androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "barmin",
             )
-            // The page-colour ground fades away as the bar folds, so the circles never hide the page beside them.
+            // The page-colour ground behind the bar and the circles.
             Box(
-                Modifier.matchParentSize().graphicsLayer { alpha = 1f - m }
+                Modifier.matchParentSize().graphicsLayer { alpha = 1f } // stays when folded, so the page never clashes with the circles (Krishna, 2026-12-12)
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(BarFade.first.size) { i -> BarFade.first[i] to c.bg.copy(alpha = BarFade.second[i]) })),
             )
             val shape = RoundedCornerShape(32.dp)
@@ -607,9 +616,11 @@ internal fun TabBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val open = 8.dp * 2 + 68.dp * tabs.size
-                val w = open - (open - 64.dp) * m
+                // On an inner page the folded circle is a back button the size of the round button on the right.
+                val fw = if (sub) 54.dp else 64.dp
+                val w = open - (open - fw) * m
                 Box(
-                    Modifier.width(w).height(64.dp)
+                    Modifier.width(w).height(64.dp - (64.dp - fw) * m)
                         .shadow(if (c.dark) 0.dp else 14.dp, shape, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f))
                         .clip(shape).background(c.card).border(1.dp, c.line, shape),
                 ) {
@@ -655,10 +666,10 @@ internal fun TabBar(
             Spacer(Modifier.height(30.dp))
             Row(
                 Modifier.fillMaxWidth().swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe)
-                    .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 10.dp),
+                    .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             ) {
-                (BAR_TABS + Tab.SETTINGS).forEach { t -> ClassicTabItem(t, t == current, pipFor(t), Modifier.weight(1f).widthIn(max = 76.dp)) { onTab(t) } }
+                (BAR_TABS + Tab.SETTINGS).forEach { t -> ClassicTabItem(t, t == current, pipFor(t), Modifier.weight(1f).widthIn(max = 90.dp)) { onTab(t) } }
             }
         }
         return
@@ -672,7 +683,7 @@ internal fun TabBar(
         Row(
             // Swipe along the bar to page between tabs, one step per swipe (web #tabbar touch handlers).
             Modifier.fillMaxWidth().swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe)
-                .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 10.dp),
+                .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 6.dp, end = 6.dp, top = 0.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {

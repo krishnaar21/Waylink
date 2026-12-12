@@ -399,6 +399,11 @@ private struct SwipeSides: ViewModifier {
 
 /// Settings and Alerts draw their list icons larger: 44 pt tiles, radius 13, 24 pt glyphs.
 private struct BigRowIconsKey: EnvironmentKey { static let defaultValue = false }
+/// The floating bar shows a back circle on inner pages, so the page header drops its own back button (Krishna, 2026-12-12).
+private struct BarBackKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var barBack: Bool { get { self[BarBackKey.self] } set { self[BarBackKey.self] = newValue } }
+}
 extension EnvironmentValues {
     var bigRowIcons: Bool { get { self[BigRowIconsKey.self] } set { self[BigRowIconsKey.self] = newValue } }
 }

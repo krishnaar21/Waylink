@@ -196,6 +196,7 @@ private struct MainView: View {
                     screen(key).id(key).transition(nav.pushed ? .pushIn : .fadeIn)
                 }
                 .environment(\.barFold, s.settings.tabBar == "float" ? fold : nil)
+                .environment(\.barBack, s.settings.tabBar == "float" && nav.page != nil)
             }
             .onChange(of: key) { _, _ in fold.set(false) }
             VStack { Spacer(); TabBar(current: tapTab ?? barTab, fold: fold, sub: nav.page != nil, onBack: { nav.goPage(nil) }, onSwipe: { dir in
@@ -490,7 +491,7 @@ private struct TabBar: View {
                                     Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(c.card)).offset(x: -1, y: 1)
                                 }
                             }
-                            .frame(width: 64, height: 64).contentShape(Circle())
+                            .frame(width: sub ? 54 : 64, height: sub ? 54 : 64).contentShape(Circle())
                         }
                         .buttonStyle(TabPress())
                         .accessibilityLabel(sub ? "Back" : "Show tabs")
@@ -504,7 +505,8 @@ private struct TabBar: View {
                         .transition(.opacity)
                     }
                 }
-                .frame(width: folded ? 64 : 16 + 68 * CGFloat(Tab.bar.count), height: 64, alignment: .leading)
+                // On an inner page the folded circle is a back button the size of the round button on the right.
+                .frame(width: folded ? (sub ? 54 : 64) : 16 + 68 * CGFloat(Tab.bar.count), height: folded && sub ? 54 : 64, alignment: .leading)
                 .background(c.card, in: Capsule())
                 .overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
                 .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 14, y: 6)
@@ -515,9 +517,8 @@ private struct TabBar: View {
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 4) // closer to the edge (Krishna, 2026-12-12: empty space under it)
             .animation(Motion.spring(320), value: current)
             .background(alignment: .bottom) {
-                // Fades away as the bar folds, so the circles never hide the page beside them (Krishna, 2026-12-12).
+                // Stays when folded, so the page never clashes with the circles (Krishna, 2026-12-12).
                 BarBackdrop()
-                    .opacity(folded ? 0 : 1)
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }
@@ -526,11 +527,11 @@ private struct TabBar: View {
             Color.clear.frame(height: 36).allowsHitTesting(false)
             HStack(spacing: 4) {
                 ForEach(Tab.bar + [.settings]) { t in
-                    TabItem(t: t, on: t == current, pip: pipFor(t), classic: classic, pill: pill) { onTab(t) }.frame(maxWidth: 76)
+                    TabItem(t: t, on: t == current, pip: pipFor(t), classic: classic, pill: pill) { onTab(t) }.frame(maxWidth: 90)
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 22).padding(.top, classic ? 12 : 8).padding(.bottom, classic ? 10 : 14)
+            .padding(.horizontal, 10).padding(.top, classic ? 12 : 8).padding(.bottom, classic ? 10 : 14)
             .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)
         }

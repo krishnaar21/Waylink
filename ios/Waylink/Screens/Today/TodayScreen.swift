@@ -308,9 +308,9 @@ private struct Shortcuts: View {
             ("speed", "Ride mode", "ride"),
             ("grid", "All", "quick"),
         ]
-        // One soft toolbar under the hero (Krishna's pick, 2026-12-12): four icons split by hairlines, then All in a
-        // filled square that opens Quick actions. Dark themes get a raised square, not a white one.
-        let tools = Array(items.dropLast())
+        // One soft toolbar under the hero (Krishna's pick, 2026-12-12): icons split by hairlines.
+        // All (Pill and Classic only: the floating bar has its own +) is a plain icon like the rest (Krishna, 2026-12-12).
+        let tools = m.s.settings.tabBar == "float" ? Array(items.dropLast()) : items
         HStack(spacing: 0) {
             ForEach(Array(tools.enumerated()), id: \.offset) { i, it in
                 let (icon, name, go) = it
@@ -321,16 +321,7 @@ private struct Shortcuts: View {
                     .background(live ? c.accent : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                     .contentShape(Rectangle())
                     .pressable(label: name, scale: 0.92) { nav.openKey(go) }
-                    .accessibilityIdentifier("short-\(icon)")
-            }
-            // The floating bar's + opens Quick actions, so All only shows with the Pill and Classic bars.
-            if m.s.settings.tabBar != "float" {
-            Ic("grid", size: 19, tint: c.dark ? c.ink : c.bg)
-                .frame(width: 44, height: 44)
-                .background(c.dark ? c.inkA(0.16) : c.ink, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                .padding(.leading, 6)
-                .pressable(label: "All quick actions", scale: 0.92) { nav.openKey("quick") }
-                .accessibilityIdentifier("quick-all")
+                    .accessibilityIdentifier(go == "quick" ? "quick-all" : "short-\(icon)")
             }
         }
         .padding(.horizontal, 6).frame(height: 56)

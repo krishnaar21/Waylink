@@ -342,7 +342,8 @@ private fun Shortcuts(live: Live, act: TodayActions, all: Boolean) {
         if (rec != null) Triple("stop", "End ride", "rec-end") else Triple("play", "Record a ride", "rec-start"),
         Triple("parking", "Parking", "parking"),
         Triple("speed", "Ride mode", "ride"),
-    )
+    // All (Pill and Classic only: the floating bar has its own +) is a plain icon like the rest (Krishna, 2026-12-12).
+    ) + (if (all) listOf(Triple("grid", "All quick actions", "quick")) else emptyList())
     Row(
         Modifier.fillMaxWidth().height(56.dp).card(18.dp).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -357,14 +358,6 @@ private fun Shortcuts(live: Live, act: TodayActions, all: Boolean) {
                 contentAlignment = Alignment.Center,
             ) { Ic(icon, size = 21.dp, tint = if (live) c.onAccent else c.ink) }
         }
-        // The floating bar's + opens Quick actions, so All only shows with the Pill and Classic bars.
-        if (all) Spacer(Modifier.width(6.dp))
-        // Dark themes: a raised square, not a white one.
-        if (all) Box(
-            Modifier.size(44.dp).clip(RoundedCornerShape(11.dp)).background(if (c.dark) c.inkA(0.16f) else c.ink)
-                .pressable(label = "All quick actions", scale = 0.92f) { act.open("quick") },
-            contentAlignment = Alignment.Center,
-        ) { Ic("grid", size = 19.dp, tint = if (c.dark) c.ink else c.bg) }
     }
 }
 
