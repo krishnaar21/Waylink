@@ -472,7 +472,7 @@ private struct TabBar: View {
             .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 14, y: 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14)
-            .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
+            .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)
             .background(alignment: .bottom) {
                 Rectangle().fill(.ultraThinMaterial)
@@ -491,7 +491,7 @@ private struct TabBar: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 22).padding(.top, classic ? 12 : 8).padding(.bottom, classic ? 10 : 14)
-            .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
+            .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)
         }
         // One long, eased fade from clear to the page colour: no edge, no blur band, in light and dark.

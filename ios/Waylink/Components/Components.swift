@@ -366,26 +366,30 @@ extension IconTile where Extra == EmptyView {
 
 extension View {
     /// A sideways swipe anywhere on this element without taking taps: 1 for a swipe to the left (next), -1 to the right.
-    func swipeSides(minDx: CGFloat, ratio: CGFloat = 1.3, maxMs: Double = .infinity, onSwipe: @escaping (Int) -> Void) -> some View {
-        modifier(SwipeSides(minDx: minDx, ratio: ratio, maxMs: maxMs, onSwipe: onSwipe))
+    func swipeSides(minDx: CGFloat, ratio: CGFloat = 1.3, maxMs: Double = .infinity, blockTaps: Bool = false, onSwipe: @escaping (Int) -> Void) -> some View {
+        modifier(SwipeSides(minDx: minDx, ratio: ratio, maxMs: maxMs, blockTaps: blockTaps, onSwipe: onSwipe))
     }
 }
 
 private struct SwipeSides: ViewModifier {
     let minDx: CGFloat, ratio: CGFloat, maxMs: Double
+    var blockTaps = false
     let onSwipe: (Int) -> Void
     @State private var start: Date? = nil
-    func body(content: Content) -> some View {
-        content.simultaneousGesture(
-            DragGesture(minimumDistance: 12)
-                .onChanged { _ in if start == nil { start = Date() } }
-                .onEnded { v in
-                    let ms = (start.map { Date().timeIntervalSince($0) } ?? 0) * 1000
-                    start = nil
-                    let dx = v.translation.width, dy = v.translation.height
-                    if abs(dx) >= minDx && abs(dx) >= abs(dy) * ratio && ms <= maxMs { onSwipe(dx < 0 ? 1 : -1) }
-                }
-        )
+    private var drag: some Gesture {
+        DragGesture(minimumDistance: blockTaps ? 8 : 12)
+            .onChanged { _ in if start == nil { start = Date() } }
+            .onEnded { v in
+                let ms = (start.map { Date().timeIntervalSince($0) } ?? 0) * 1000
+                start = nil
+                let dx = v.translation.width, dy = v.translation.height
+                if abs(dx) >= minDx && abs(dx) >= abs(dy) * ratio && ms <= maxMs { onSwipe(dx < 0 ? 1 : -1) }
+            }
+    }
+    @ViewBuilder func body(content: Content) -> some View {
+        // Tab bars: once the finger slides, the drag wins over the buttons, so a short swipe never lands as a tap
+        // (Krishna, 2026-12-12). Pages keep the gesture alongside their own scrolling.
+        if blockTaps { content.highPriorityGesture(drag) } else { content.simultaneousGesture(drag) }
     }
 }
 

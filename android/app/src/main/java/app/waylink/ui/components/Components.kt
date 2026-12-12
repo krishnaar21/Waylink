@@ -313,7 +313,7 @@ fun shapeOf(radius: Dp): Shape = RoundedCornerShape(radius)
  * A sideways swipe anywhere on this element, without taking the touch from taps or scrolling inside it:
  * [onSwipe] gets 1 for a swipe to the left (next) and -1 to the right (previous). Web: Alerts tabs and the tab bar.
  */
-fun Modifier.swipeSides(minDx: Dp, ratio: Float = 1.3f, maxMs: Long = Long.MAX_VALUE, onSwipe: (Int) -> Unit): Modifier = pointerInput(Unit) {
+fun Modifier.swipeSides(minDx: Dp, ratio: Float = 1.3f, maxMs: Long = Long.MAX_VALUE, blockTaps: Boolean = false, onSwipe: (Int) -> Unit): Modifier = pointerInput(blockTaps) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
         val t0 = down.uptimeMillis
@@ -323,7 +323,13 @@ fun Modifier.swipeSides(minDx: Dp, ratio: Float = 1.3f, maxMs: Long = Long.MAX_V
             val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
             val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
             last = ch.position; lastT = ch.uptimeMillis
-            if (!ch.pressed) break
+            if (!ch.pressed) {
+                // Tab bars: a finger that slid sideways past the touch slop was a swipe, never a tap, even a short one.
+                // Eating the lift here stops the tab under it from firing (Krishna, 2026-12-12).
+                val mx = kotlin.math.abs(last.x - down.position.x); val my = kotlin.math.abs(last.y - down.position.y)
+                if (blockTaps && mx > viewConfiguration.touchSlop && mx >= my) ch.consume()
+                break
+            }
         }
         val dx = last.x - down.position.x; val dy = last.y - down.position.y
         if (kotlin.math.abs(dx) >= minDx.toPx() && kotlin.math.abs(dx) >= kotlin.math.abs(dy) * ratio && lastT - t0 <= maxMs) onSwipe(if (dx < 0) 1 else -1)

@@ -577,7 +577,7 @@ internal fun TabBar(
                     // Full bar: the tabs fade out over the first half of the fold.
                     if (m < 0.5f) Row(
                         Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(full).fillMaxHeight().graphicsLayer { alpha = 1f - m * 2f }
-                            .swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe).padding(horizontal = 8.dp),
+                            .swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe).padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -609,7 +609,7 @@ internal fun TabBar(
             Column(Modifier.fillMaxWidth().background(c.bg.copy(alpha = 0.985f))) {
                 Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.inkA(0.09f)))
                 Row(
-                    Modifier.fillMaxWidth().swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe)
+                    Modifier.fillMaxWidth().swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe)
                         .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 ) {
@@ -627,7 +627,7 @@ internal fun TabBar(
         Spacer(Modifier.height(30.dp))
         Row(
             // Swipe along the bar to page between tabs, one step per swipe (web #tabbar touch handlers).
-            Modifier.fillMaxWidth().swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe)
+            Modifier.fillMaxWidth().swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe)
                 .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
