@@ -263,8 +263,8 @@ private fun Planner(
             })
         }
 
-        SectionGap()
-        LiveTurnsCard(s, openSheet)
+        // Ride tab order (Krishna, 2026-12-12): plan, saved places (trying it at home opens right under them),
+        // your rides, then how turns reach the bike last.
         androidx.compose.animation.AnimatedVisibility(trying, enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
         Column {
         Spacer(Modifier.height(16.dp))
@@ -311,6 +311,8 @@ private fun Planner(
         }
 
         rides?.invoke(this)
+        SectionGap()
+        LiveTurnsCard(s, openSheet)
         if (s.settings.devFrames) FrameCard(live)
     }
 }

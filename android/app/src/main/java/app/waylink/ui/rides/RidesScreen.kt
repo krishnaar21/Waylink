@@ -174,66 +174,74 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
             if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(1, Modifier.padding(top = 12.dp)) { act.sheet(app.waylink.ui.components.DummyAds.REMOVE) }
         }
 
-        // All rides, with the swipeable charts.
-        val tot = v.trips.sumOf { it.km }
-        val chartPager = rememberPagerState(initialPage = s.settings.rideChart.coerceIn(0, 2)) { 3 }
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).padding(top = 18.dp, bottom = 18.dp)) {
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                // The dots for the charts below sit on the title row, on the right.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Txt("All rides", T.body.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.5.sp), c.ink, Modifier.weight(1f))
-                    PageDots(chartPager.currentPage)
-                }
-                Spacer(Modifier.height(2.dp))
-                Txt("${v.trips.size}", T.big(64f), c.ink)
-                Spacer(Modifier.height(2.dp))
-                // .rh-line u: the distance underlined in the accent colour, 1.5 dp thick, 4 dp below the text
-                var uStart = -1; var uEnd = -1
-                val line = buildAnnotatedString {
-                    if (v.trips.isEmpty()) append("Your rides will fill this in, one square a day.")
-                    else {
-                        append("You’ve ridden ")
-                        uStart = length
-                        append("${f.num(tot, if (tot < 100) 1 else 0)} km")
-                        uEnd = length
-                        append(" on $title")
-                        if (v.trips.size > 1) append(", about ${f.num(tot / v.trips.size, 0)} km a ride")
-                        append(".")
+        val chartsCard: @Composable () -> Unit = {
+            // All rides, with the swipeable charts.
+            val tot = v.trips.sumOf { it.km }
+            val chartPager = rememberPagerState(initialPage = s.settings.rideChart.coerceIn(0, 2)) { 3 }
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).padding(top = 18.dp, bottom = 18.dp)) {
+                Column(Modifier.padding(horizontal = 20.dp)) {
+                    // The dots for the charts below sit on the title row, on the right.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Txt("All rides", T.body.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.5.sp), c.ink, Modifier.weight(1f))
+                        PageDots(chartPager.currentPage)
                     }
-                }
-                var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
-                val accent = c.accent
-                androidx.compose.foundation.text.BasicText(
-                    line,
-                    Modifier.drawBehind {
-                        val l = layout ?: return@drawBehind
-                        if (uStart < 0 || uEnd > l.layoutInput.text.length) return@drawBehind
-                        val th = 1.5.dp.toPx(); val off = 4.dp.toPx()
-                        // one stroke per line the range covers
-                        val first = l.getLineForOffset(uStart); val last = l.getLineForOffset(uEnd - 1)
-                        for (ln in first..last) {
-                            val x0 = if (ln == first) l.getHorizontalPosition(uStart, true) else l.getLineLeft(ln)
-                            val x1 = if (ln == last) l.getHorizontalPosition(uEnd, true) else l.getLineRight(ln)
-                            val y = l.getLineBaseline(ln) + off
-                            drawRect(accent, androidx.compose.ui.geometry.Offset(minOf(x0, x1), y), androidx.compose.ui.geometry.Size(kotlin.math.abs(x1 - x0), th))
+                    Spacer(Modifier.height(2.dp))
+                    Txt("${v.trips.size}", T.big(64f), c.ink)
+                    Spacer(Modifier.height(2.dp))
+                    // .rh-line u: the distance underlined in the accent colour, 1.5 dp thick, 4 dp below the text
+                    var uStart = -1; var uEnd = -1
+                    val line = buildAnnotatedString {
+                        if (v.trips.isEmpty()) append("Your rides will fill this in, one square a day.")
+                        else {
+                            append("You’ve ridden ")
+                            uStart = length
+                            append("${f.num(tot, if (tot < 100) 1 else 0)} km")
+                            uEnd = length
+                            append(" on $title")
+                            if (v.trips.size > 1) append(", about ${f.num(tot / v.trips.size, 0)} km a ride")
+                            append(".")
                         }
-                    },
-                    Serif.copy(color = c.ink, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)),
-                    onTextLayout = { layout = it },
-                )
+                    }
+                    var layout by remember { mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+                    val accent = c.accent
+                    androidx.compose.foundation.text.BasicText(
+                        line,
+                        Modifier.drawBehind {
+                            val l = layout ?: return@drawBehind
+                            if (uStart < 0 || uEnd > l.layoutInput.text.length) return@drawBehind
+                            val th = 1.5.dp.toPx(); val off = 4.dp.toPx()
+                            // one stroke per line the range covers
+                            val first = l.getLineForOffset(uStart); val last = l.getLineForOffset(uEnd - 1)
+                            for (ln in first..last) {
+                                val x0 = if (ln == first) l.getHorizontalPosition(uStart, true) else l.getLineLeft(ln)
+                                val x1 = if (ln == last) l.getHorizontalPosition(uEnd, true) else l.getLineRight(ln)
+                                val y = l.getLineBaseline(ln) + off
+                                drawRect(accent, androidx.compose.ui.geometry.Offset(minOf(x0, x1), y), androidx.compose.ui.geometry.Size(kotlin.math.abs(x1 - x0), th))
+                            }
+                        },
+                        Serif.copy(color = c.ink, lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None)),
+                        onTextLayout = { layout = it },
+                    )
+                }
+                Spacer(Modifier.height(18.dp))
+                Charts(charts, chartPager, s.settings.rideChart, act::chart, f)
             }
-            Spacer(Modifier.height(18.dp))
-            Charts(charts, chartPager, s.settings.rideChart, act::chart, f)
-        }
 
+        }
+        if (!inRide) {
+        chartsCard()
         Row(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).height(IntrinsicSize.Min)) {
             Stat2("This week", wk, f, Modifier.weight(1f))
             Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
             Stat2("Last 30 days", mo, f, Modifier.weight(1f))
         }
 
+        }
+        // Ride: the list first, the stats after; the Rides page keeps its order.
+        if (!inRide) {
         SectionGap()
         SectionHead("Rides") { Txt("Newest first", T.eyebrow.copy(fontSize = 14.sp), c.ink3) }
+        } else Spacer(Modifier.height(12.dp))
         if (v.trips.isEmpty()) {
             Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 22.dp, vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Txt("No rides yet", T.tileTitle.copy(fontSize = 20.sp), c.ink)
@@ -265,6 +273,16 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
                     Txt("№" + t.n.toString().padStart(3, '0'), T.plate.copy(fontSize = 10.sp, letterSpacing = 0.sp), c.ink3, Modifier.align(Alignment.Top).padding(top = 2.dp))
                 }
             }
+        }
+        if (inRide) {
+        if (inRide) { SectionGap(); SectionHead("Stats") }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).height(IntrinsicSize.Min)) {
+            Stat2("This week", wk, f, Modifier.weight(1f))
+            Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
+            Stat2("Last 30 days", mo, f, Modifier.weight(1f))
+        }
+
+        chartsCard()
         }
         if (app.waylink.ui.components.DummyAds.rides(s)) {
             Spacer(Modifier.height(14.dp))

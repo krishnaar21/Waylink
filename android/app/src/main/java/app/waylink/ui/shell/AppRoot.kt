@@ -122,7 +122,7 @@ import kotlinx.coroutines.delay
  * Garage). Alerts opens from the bell on Today; Settings from the round button at the bar's end.
  */
 enum class Tab(val key: String, val label: String, val icon: String, val bar: Boolean = true) {
-    TODAY("today", "Today", "today"), RIDE("ride", "Ride", "route"), BIKE("bike", "Bike", "wrench"),
+    TODAY("today", "Today", "today"), RIDE("ride", "Ride", "route"), BIKE("bike", "Bike", "bike"),
     ALERTS("alerts", "Alerts", "alerts", false), SETTINGS("settings", "Settings", "settings", false),
 }
 
@@ -432,7 +432,9 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // Alerts has no tab of its own: the bar shows Today, where its bell lives.
         val barTab = if (shownTab == Tab.ALERTS) Tab.TODAY else shownTab
         var lastTap by remember { mutableStateOf(0L) }
-        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), minimized = barMin, onExpand = { barMin = false }, onSwipe = { dir ->
+        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), minimized = barMin || (floatBar && page != null), sub = page != null,
+            // On an inner page the bar stays folded, and its circle goes back to the tab's main page (Krishna, 2026-12-12).
+            onExpand = { if (page != null) page = null else barMin = false }, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
             order.getOrNull(order.indexOf(barTab) + dir)?.let { vm.uiSwipe(dir); tapTab = it }
         }, onCircle = {
@@ -569,7 +571,7 @@ private val BarFade = floatArrayOf(0f, 0.08f, 0.16f, 0.24f, 0.32f, 1f) to floatA
 internal fun TabBar(
     current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar,
     floating: Boolean = !classic && s.settings.floatTabBar,
-    minimized: Boolean = false, onExpand: () -> Unit = {}, onSwipe: (Int) -> Unit = {},
+    minimized: Boolean = false, sub: Boolean = false, onExpand: () -> Unit = {}, onSwipe: (Int) -> Unit = {},
     onCircle: () -> Unit = {}, onCircleLong: () -> Unit = {}, onTab: (Tab) -> Unit,
 ) {
     val c = W.c
@@ -601,7 +603,7 @@ internal fun TabBar(
             val tabs = BAR_TABS
             Row(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 14.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 6.dp), // closer to the edge (Krishna, 2026-12-12: empty space under it)
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val open = 8.dp * 2 + 68.dp * tabs.size
@@ -622,12 +624,13 @@ internal fun TabBar(
                     // Folded: the current tab alone in its pill; a tap opens the bar again.
                     if (m > 0.5f) Box(
                         Modifier.fillMaxSize().graphicsLayer { alpha = (m - 0.5f) * 2f }
-                            .clickable(onClickLabel = "Show tabs", role = Role.Button, onClick = onExpand),
+                            .clickable(onClickLabel = if (sub) "Back" else "Show tabs", role = Role.Button, onClick = onExpand),
                         contentAlignment = Alignment.Center,
                     ) {
-                        val on = current in tabs
+                        // On an inner page: a back arrow to the tab's main page. Otherwise the current tab.
+                        val on = current in tabs && !sub
                         Box(Modifier.size(48.dp).clip(CircleShape).background(if (!on) c.card else if (c.dark) c.inkA(0.16f) else c.ink), contentAlignment = Alignment.Center) {
-                            Ic(if (on) current.icon else "today", size = 24.dp, tint = if (on && !c.dark) c.bg else c.ink)
+                            Ic(if (sub) "back" else if (on) current.icon else "today", size = 24.dp, tint = if (on && !c.dark) c.bg else c.ink)
                         }
                         val pip = tabs.firstNotNullOfOrNull { pipFor(it) }
                         if (pip != null) Box(

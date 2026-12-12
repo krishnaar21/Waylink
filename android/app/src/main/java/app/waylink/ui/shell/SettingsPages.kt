@@ -259,14 +259,14 @@ private fun BarSketch(k: String) {
     val c = W.c
     val solid = if (c.dark) c.inkA(0.16f) else c.ink
     val onSolid = if (c.dark) c.ink else c.bg
-    val four = listOf("today", "route", "wrench", "settings")
+    val four = listOf("today", "route", "bike", "settings")
     when (k) {
         "float" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.height(20.dp).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape).padding(2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                listOf("today", "route", "wrench").forEachIndexed { i, ic ->
+                listOf("today", "route", "bike").forEachIndexed { i, ic ->
                     Box(Modifier.width(18.dp).fillMaxHeight().clip(CircleShape).background(if (i == 0) solid else Color.Transparent), contentAlignment = Alignment.Center) {
                         Ic(ic, size = 9.dp, tint = if (i == 0) onSolid else c.ink3)
                     }

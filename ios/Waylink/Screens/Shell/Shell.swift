@@ -8,7 +8,7 @@ enum Tab: String, CaseIterable, Identifiable {
     case today, ride, bike, alerts, settings
     var id: String { rawValue }
     var label: String { ["today": "Today", "ride": "Ride", "bike": "Bike", "alerts": "Alerts", "settings": "Settings"][rawValue]! }
-    var icon: String { self == .ride ? "route" : self == .bike ? "wrench" : rawValue }
+    var icon: String { self == .ride ? "route" : rawValue }
     var inBar: Bool { self == .today || self == .ride || self == .bike }
     /// The tabs in the bar, in order. Pill and Classic add Settings at the end, as they have no round button.
     static let bar: [Tab] = [.today, .ride, .bike]
@@ -198,7 +198,7 @@ private struct MainView: View {
                 .environment(\.barFold, s.settings.tabBar == "float" ? fold : nil)
             }
             .onChange(of: key) { _, _ in fold.set(false) }
-            VStack { Spacer(); TabBar(current: tapTab ?? barTab, fold: fold, onSwipe: { dir in
+            VStack { Spacer(); TabBar(current: tapTab ?? barTab, fold: fold, sub: nav.page != nil, onBack: { nav.goPage(nil) }, onSwipe: { dir in
                 if let t = order.getOrNull((order.firstIndex(of: barTab) ?? -1) + dir) { m.uiSwipe(dir); select(t) }
             }, onCircle: {
                 // The round button: + opens Quick actions on Today; elsewhere it opens Settings, and closes it again.
@@ -446,6 +446,9 @@ private struct HelpBody: View {
 private struct TabBar: View {
     let current: Tab
     @ObservedObject var fold: BarFold
+    /// On an inner page the bar stays folded, and its circle goes back to the tab's main page (Krishna, 2026-12-12).
+    var sub = false
+    var onBack: () -> Void = {}
     var onSwipe: (Int) -> Void = { _ in }
     var onCircle: () -> Void = {}
     var onCircleLong: () -> Void = {}
@@ -471,16 +474,16 @@ private struct TabBar: View {
             // Floating (Krishna, 2026-12-12): the three tabs in a pill on the left, and one round button on the right:
             // + for Quick actions on Today, Settings on the other pages. Scrolling down folds the tabs into one circle;
             // the round button stays. A tap on the circle, or 5 s of stillness, opens the tabs again.
-            let folded = fold.folded
-            let on = current.inBar
+            let folded = fold.folded || sub
+            let on = current.inBar && !sub
             HStack(spacing: 0) {
                 ZStack(alignment: .leading) {
                     if folded {
                         // Folded: the current tab alone in its pill (the same pill, so it morphs); a tap opens the bar.
-                        Button { fold.set(false) } label: {
+                        Button { if sub { onBack() } else { fold.set(false) } } label: {
                             ZStack {
                                 Circle().fill(!on ? c.card : c.dark ? c.inkA(0.16) : c.ink).frame(width: 48, height: 48).matchedGeometryEffect(id: "fpill", in: pill)
-                                TabIcon(icon: on ? current.icon : "today", tint: on && !c.dark ? c.bg : c.ink, size: 24)
+                                TabIcon(icon: sub ? "back" : on ? current.icon : "today", tint: on && !c.dark ? c.bg : c.ink, size: 24)
                             }
                             .overlay(alignment: .topTrailing) {
                                 if let pip = Tab.bar.lazy.compactMap(pipFor).first {
@@ -490,7 +493,7 @@ private struct TabBar: View {
                             .frame(width: 64, height: 64).contentShape(Circle())
                         }
                         .buttonStyle(TabPress())
-                        .accessibilityLabel("Show tabs")
+                        .accessibilityLabel(sub ? "Back" : "Show tabs")
                         .accessibilityIdentifier("tab-unfold")
                         .transition(.opacity)
                     } else {
@@ -509,7 +512,7 @@ private struct TabBar: View {
                 Spacer(minLength: 12)
                 BarCircle(current: current, tap: onCircle, hold: onCircleLong)
             }
-            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14)
+            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 4) // closer to the edge (Krishna, 2026-12-12: empty space under it)
             .animation(Motion.spring(320), value: current)
             .background(alignment: .bottom) {
                 // Fades away as the bar folds, so the circles never hide the page beside them (Krishna, 2026-12-12).

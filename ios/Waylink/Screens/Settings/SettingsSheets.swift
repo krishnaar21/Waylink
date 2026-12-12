@@ -1052,7 +1052,7 @@ struct TabBarPicker: View {
 private struct BarSketch: View {
     let kind: String
     @Environment(\.w) private var c
-    private let four = ["today", "route", "wrench", "settings"]
+    private let four = ["today", "route", "bike", "settings"]
     var body: some View {
         let solid = c.dark ? c.inkA(0.16) : c.ink
         let onSolid = c.dark ? c.ink : c.bg
@@ -1060,7 +1060,7 @@ private struct BarSketch: View {
         case "float":
             HStack(spacing: 0) {
                 HStack(spacing: 0) {
-                    ForEach(Array(["today", "route", "wrench"].enumerated()), id: \.offset) { i, ic in
+                    ForEach(Array(["today", "route", "bike"].enumerated()), id: \.offset) { i, ic in
                         Ic(ic, size: 9, tint: i == 0 ? onSolid : c.ink3)
                             .frame(width: 18).frame(maxHeight: .infinity)
                             .background(Capsule().fill(i == 0 ? solid : .clear))

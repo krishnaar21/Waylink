@@ -36,10 +36,6 @@ struct RidesScreen: View {
 
     @ViewBuilder private var content: some View {
         let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle
-        let title = clip(vehicleTitle(s), 20)
-        let wk = periodStats(v.trips, from: weekStart())
-        let mo = periodStats(v.trips, from: nowMs() - 30 * 86_400_000)
-        let charts = rideCharts(v.trips)
             if let r = live.rec {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack { RecTag(); Spacer(); Ticker(start: r.start) }
@@ -71,36 +67,12 @@ struct RidesScreen: View {
                 if DummyAds.top(s) { AdBanner(slot: 1) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
             }
 
-            // All rides, with the swipeable charts.
-            let tot = v.trips.reduce(0) { $0 + $1.km }
-            let cur = page < 0 ? min(max(s.settings.rideChart, 0), 2) : page
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack {
-                        Txt("All rides", T.body.with(size: 17, weight: 600, lineHeight: 25.5), c.ink)
-                        Spacer()
-                        PageDots(current: cur)
-                    }
-                    Txt("\(v.trips.count)", T.big(64), c.ink)
-                    summary(v.trips, tot, title, f)
-                }
-                .padding(.horizontal, 20)
-                Gap(18)
-                Charts(ch: charts, f: f, page: Binding(get: { cur }, set: { p in page = p; if p != s.settings.rideChart { m.setRideChart(p) } }))
-            }
-            .padding(.vertical, 18)
-            .card(20).padding(.top, 12)
-
-            HStack(spacing: 0) {
-                Stat2(label: "This week", p: wk, f: f)
-                c.line.frame(width: 1)
-                Stat2(label: "Last 30 days", p: mo, f: f)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .card(20).padding(.top, 12)
-
-            SectionGap()
-            SectionHead("Rides") { Txt("Newest first", T.eyebrow.with(size: 14), c.ink3) }
+            if !embedded { chartsStats }
+            // Ride: the list first, the stats after; the Rides page keeps its order (Krishna, 2026-12-12).
+            if !embedded {
+                SectionGap()
+                SectionHead("Rides") { Txt("Newest first", T.eyebrow.with(size: 14), c.ink3) }
+            } else { Gap(12) }
             if v.trips.isEmpty {
                 VStack(spacing: 6) {
                     Txt("No rides yet", T.tileTitle.with(size: 20), c.ink)
@@ -120,7 +92,48 @@ struct RidesScreen: View {
                     while shown < v.trips.count { try? await Task.sleep(nanoseconds: 16_000_000); shown += 24 }
                 }
             }
+            if embedded {
+                SectionGap()
+                SectionHead("Stats")
+                chartsStats
+            }
             if DummyAds.rides(s) { Gap(14); AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) } }
+    }
+
+    /// All rides with the swipeable charts, then this week and the last 30 days.
+    @ViewBuilder private var chartsStats: some View {
+        let s = m.s, f = m.fmt(), v = s.vehicle
+        let title = clip(vehicleTitle(s), 20)
+        let wk = periodStats(v.trips, from: weekStart())
+        let mo = periodStats(v.trips, from: nowMs() - 30 * 86_400_000)
+        let charts = rideCharts(v.trips)
+        // All rides, with the swipeable charts.
+        let tot = v.trips.reduce(0) { $0 + $1.km }
+        let cur = page < 0 ? min(max(s.settings.rideChart, 0), 2) : page
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Txt("All rides", T.body.with(size: 17, weight: 600, lineHeight: 25.5), c.ink)
+                    Spacer()
+                    PageDots(current: cur)
+                }
+                Txt("\(v.trips.count)", T.big(64), c.ink)
+                summary(v.trips, tot, title, f)
+            }
+            .padding(.horizontal, 20)
+            Gap(18)
+            Charts(ch: charts, f: f, page: Binding(get: { cur }, set: { p in page = p; if p != s.settings.rideChart { m.setRideChart(p) } }))
+        }
+        .padding(.vertical, 18)
+        .card(20).padding(.top, 12)
+
+        HStack(spacing: 0) {
+            Stat2(label: "This week", p: wk, f: f)
+            c.line.frame(width: 1)
+            Stat2(label: "Last 30 days", p: mo, f: f)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .card(20).padding(.top, 12)
     }
 
     /// .rh-line: the distance underlined in the accent colour.
