@@ -495,16 +495,19 @@ private struct TabBar: View {
             .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)
         }
-        // One long, eased fade from clear to the page colour: no edge, no blur band, in light and dark.
+        // A soft blur under a long, eased fade into the page colour, like the floating bar: no hard band where the
+        // bar starts (Krishna, 2026-12-12). Full colour only right behind the icons.
         .background(alignment: .bottom) {
-            LinearGradient(stops: [
-                .init(color: c.bg.opacity(0), location: 0),
-                .init(color: c.bg.opacity(0.4), location: 0.08),
-                .init(color: c.bg.opacity(0.75), location: 0.16),
-                .init(color: c.bg.opacity(0.93), location: 0.24),
-                .init(color: c.bg, location: 0.32),
-                .init(color: c.bg, location: 1),
-            ], startPoint: .top, endPoint: .bottom)
+            Rectangle().fill(.ultraThinMaterial)
+                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.6), location: 0.4), .init(color: .black, location: 0.75)], startPoint: .top, endPoint: .bottom))
+                .overlay(LinearGradient(stops: [
+                    .init(color: c.bg.opacity(0), location: 0),
+                    .init(color: c.bg.opacity(0.35), location: 0.2),
+                    .init(color: c.bg.opacity(0.7), location: 0.4),
+                    .init(color: c.bg.opacity(0.9), location: 0.6),
+                    .init(color: c.bg.opacity(0.97), location: 0.8),
+                    .init(color: c.bg, location: 1),
+                ], startPoint: .top, endPoint: .bottom))
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
         }

@@ -603,18 +603,27 @@ internal fun TabBar(
         return
     }
     if (classic) {
-        // Classic: labels under the icons, a short line over the current tab, a hairline on top.
-        Column(modifier.fillMaxWidth()) {
-            Box(Modifier.fillMaxWidth().height(36.dp).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.985f)))))
-            Column(Modifier.fillMaxWidth().background(c.bg.copy(alpha = 0.985f))) {
-                Box(Modifier.fillMaxWidth().height(0.5.dp).background(c.inkA(0.09f)))
-                Row(
-                    Modifier.fillMaxWidth().swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe)
-                        .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 22.dp, end = 22.dp, top = 12.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                ) {
-                    Tab.entries.forEach { t -> ClassicTabItem(t, t == current, pipFor(t), Modifier.weight(1f).widthIn(max = 76.dp)) { onTab(t) } }
-                }
+        // Classic: labels under the icons, a short line over the current tab. Behind it the same soft blur and long
+        // eased fade into the page colour as the other bars, so there is no hard band on top (Krishna, 2026-12-12).
+        val (cpos, calpha) = BarFade
+        Column(
+            modifier.fillMaxWidth()
+                .then(if (haze != null) Modifier.hazeEffect(haze) {
+                    backgroundColor = c.bg
+                    blurRadius = 14.dp
+                    noiseFactor = 0f
+                    tints = listOf(HazeTint(c.bg.copy(alpha = 0.6f)))
+                    progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
+                } else Modifier)
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(cpos.size) { i -> cpos[i] to c.bg.copy(alpha = calpha[i]) })),
+        ) {
+            Spacer(Modifier.height(30.dp))
+            Row(
+                Modifier.fillMaxWidth().swipeSides(24.dp, ratio = 1.4f, maxMs = 700, blockTaps = true, onSwipe = onSwipe)
+                    .windowInsetsPadding(WindowInsets.navigationBars).padding(start = 22.dp, end = 22.dp, top = 4.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            ) {
+                Tab.entries.forEach { t -> ClassicTabItem(t, t == current, pipFor(t), Modifier.weight(1f).widthIn(max = 76.dp)) { onTab(t) } }
             }
         }
         return
