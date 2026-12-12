@@ -1013,74 +1013,84 @@ struct TabBarPicker: View {
     var body: some View {
         let raw = m.s.settings.tabBar
         let cur = raw == "float" || raw == "classic" ? raw : "pill"
-        ListCard(flat: true) {
-            ForEach(Array(TAB_BARS.enumerated()), id: \.offset) { i, t in
-                let on = t.0 == cur
-                if i > 0 { Hairline(start: 124) }
-                HStack(spacing: 12) {
-                    // The bar drawn at 60 % on a strip of page colour.
-                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(c.bg)
-                        .frame(width: 96, height: 46)
-                        .overlay {
-                            BarSketch(kind: t.0)
-                                .frame(width: 160, height: 64, alignment: .bottom)
-                                .scaleEffect(0.6)
+        // Three tiny phones side by side, each with its tab bar drawn at the bottom (Krishna's pick C, 2026-12-12).
+        HStack(alignment: .top, spacing: 10) {
+            ForEach(["pill", "float", "classic"], id: \.self) { k in
+                let name = k == "float" ? "Floating" : k == "classic" ? "Classic" : "Pill"
+                let on = k == cur
+                VStack(spacing: 8) {
+                    ZStack(alignment: .bottom) {
+                        RoundedRectangle(cornerRadius: 13 * CORNER, style: .continuous).fill(c.bg)
+                        // A hint of a page: a title, a card and a line.
+                        VStack(alignment: .leading, spacing: 7) {
+                            Capsule().fill(c.inkA(0.08)).frame(height: 8).frame(maxWidth: .infinity, alignment: .leading).scaleEffect(x: 0.6, anchor: .leading)
+                            RoundedRectangle(cornerRadius: 7, style: .continuous).fill(c.inkA(0.08)).frame(height: 30)
+                            Capsule().fill(c.inkA(0.08)).frame(height: 6).scaleEffect(x: 0.8, anchor: .leading)
+                            Spacer(minLength: 0)
                         }
-                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Txt(t.1, T.rowTitle, c.ink, maxLines: 1)
-                        Txt(t.2, T.rowSub, c.ink3, maxLines: 1)
+                        .padding(.horizontal, 8).padding(.top, 10)
+                        BarSketch(kind: k).padding(.horizontal, 8).padding(.bottom, 10)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    CheckDot(on: on)
+                    .clipShape(RoundedRectangle(cornerRadius: 13 * CORNER, style: .continuous))
+                    .padding(5)
+                    .background(c.card, in: RoundedRectangle(cornerRadius: 18 * CORNER, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18 * CORNER, style: .continuous).strokeBorder(on ? c.ink : c.line, lineWidth: on ? 2 : 1.5))
+                    .aspectRatio(0.72, contentMode: .fit)
+                    Txt(name, T.rowSub.with(weight: on ? 700 : 500), on ? c.ink : c.ink3, maxLines: 1)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
+                .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
-                .pressable(label: "\(t.1) tab bar", scale: 0.98) { m.setTabBar(t.0) }
+                .pressable(label: "\(name) tab bar", scale: 0.96) { m.setTabBar(k) }
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .padding(.bottom, 6)
     }
 }
 
+/// A tab bar in miniature: what each style looks like with the three tabs (the bar ones add Settings).
 private struct BarSketch: View {
     let kind: String
     @Environment(\.w) private var c
-    private let icons = ["today", "route", "trips", "alerts"]
+    private let four = ["today", "route", "wrench", "settings"]
     var body: some View {
+        let solid = c.dark ? c.inkA(0.16) : c.ink
+        let onSolid = c.dark ? c.ink : c.bg
         switch kind {
         case "float":
             HStack(spacing: 0) {
-                ForEach(Array(icons.enumerated()), id: \.offset) { i, ic in
-                    Ic(ic, size: 12, tint: i == 0 ? (c.dark ? c.ink : c.bg) : c.ink3)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Capsule().fill(i == 0 ? (c.dark ? c.inkA(0.16) : c.ink) : .clear))
+                HStack(spacing: 0) {
+                    ForEach(Array(["today", "route", "wrench"].enumerated()), id: \.offset) { i, ic in
+                        Ic(ic, size: 9, tint: i == 0 ? onSolid : c.ink3)
+                            .frame(width: 18).frame(maxHeight: .infinity)
+                            .background(Capsule().fill(i == 0 ? solid : .clear))
+                    }
                 }
+                .padding(2).frame(height: 20)
+                .background(c.card, in: Capsule()).overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
+                Spacer(minLength: 0)
+                Ic("plus", size: 9, tint: onSolid).frame(width: 18, height: 18).background(solid, in: Circle())
             }
-            .padding(3).frame(height: 30)
-            .background(c.card, in: Capsule()).overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
-            .padding(.horizontal, 8).padding(.bottom, 10)
         case "classic":
             HStack(alignment: .bottom, spacing: 0) {
-                ForEach(Array(icons.enumerated()), id: \.offset) { i, ic in
+                ForEach(Array(four.enumerated()), id: \.offset) { i, ic in
                     VStack(spacing: 0) {
-                        Capsule().fill(i == 0 ? c.ink : .clear).frame(width: 10, height: 2)
-                        Ic(ic, size: 12, tint: i == 0 ? c.ink : c.ink3).padding(.top, 4)
-                        Capsule().fill(i == 0 ? c.ink2 : c.inkA(0.18)).frame(width: 14, height: 3).padding(.top, 3)
+                        Capsule().fill(i == 0 ? c.ink : .clear).frame(width: 8, height: 2)
+                        Ic(ic, size: 10, tint: i == 0 ? c.ink : c.ink3).padding(.top, 3)
+                        Capsule().fill(i == 0 ? c.ink2 : c.inkA(0.18)).frame(width: 11, height: 2).padding(.top, 2)
                     }
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.horizontal, 6).padding(.bottom, 10)
         default:
             HStack(spacing: 0) {
-                ForEach(Array(icons.enumerated()), id: \.offset) { i, ic in
-                    Ic(ic, size: 12, tint: i == 0 ? c.ink : c.ink3)
+                ForEach(Array(four.enumerated()), id: \.offset) { i, ic in
+                    Ic(ic, size: 10, tint: i == 0 ? c.ink : c.ink3)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Capsule().fill(i == 0 ? c.inkA(0.08) : .clear).padding(.horizontal, 2))
+                        .background(Capsule().fill(i == 0 ? c.inkA(0.08) : .clear).padding(.horizontal, 1))
                 }
             }
-            .frame(height: 24).padding(.horizontal, 6).padding(.bottom, 12)
+            .frame(height: 18)
         }
     }
 }

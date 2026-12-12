@@ -23,6 +23,8 @@ import app.waylink.ui.components.Txt
 import app.waylink.ui.components.pressable
 import app.waylink.ui.theme.T
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.aspectRatio
+import app.waylink.ui.components.CORNER
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -219,66 +221,75 @@ fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (S
 /** The tab bar sheet: one short list, each style as a small drawn thumbnail with its name, line and a check. */
 @Composable
 internal fun TabBarPicker(cur: String, onPick: (String) -> Unit) {
+    // Three tiny phones side by side, each with its tab bar drawn at the bottom (Krishna's pick C, 2026-12-12).
     val c = W.c
-    ListCard(flat = true) {
-        TAB_BARS.forEachIndexed { i, (k, name, line) ->
+    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf("pill" to "Pill", "float" to "Floating", "classic" to "Classic").forEach { (k, name) ->
             val on = k == cur
-            if (i > 0) Hairline(124.dp)
-            Row(
-                Modifier.fillMaxWidth().semantics { selected = on }.pressable(label = "$name tab bar", scale = 0.98f) { onPick(k) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                Modifier.weight(1f).semantics { selected = on }.pressable(label = "$name tab bar", scale = 0.96f) { onPick(k) },
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // The bar drawn at 60 % on a strip of page colour.
-                Box(Modifier.size(96.dp, 46.dp).clip(RoundedCornerShape(10.dp)).background(c.bg), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.requiredSize(160.dp, 64.dp).graphicsLayer { scaleX = 0.6f; scaleY = 0.6f },
-                        contentAlignment = Alignment.BottomCenter,
-                    ) { BarSketch(k) }
+                val frame = RoundedCornerShape(18.dp * CORNER)
+                Box(
+                    Modifier.fillMaxWidth().aspectRatio(0.72f).clip(frame).background(c.card)
+                        .border(if (on) 2.dp else 1.5.dp, if (on) c.ink else c.line, frame).padding(5.dp)
+                        .clip(RoundedCornerShape(13.dp * CORNER)).background(c.bg).padding(horizontal = 8.dp, vertical = 10.dp),
+                ) {
+                    // A hint of a page: a title, a card and a line.
+                    Column {
+                        Box(Modifier.fillMaxWidth(0.6f).height(8.dp).clip(CircleShape).background(c.inkA(0.08f)))
+                        Spacer(Modifier.height(7.dp))
+                        Box(Modifier.fillMaxWidth().height(30.dp).clip(RoundedCornerShape(7.dp)).background(c.inkA(0.08f)))
+                        Spacer(Modifier.height(7.dp))
+                        Box(Modifier.fillMaxWidth(0.8f).height(6.dp).clip(CircleShape).background(c.inkA(0.08f)))
+                    }
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) { BarSketch(k) }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt(name, T.rowTitle, c.ink, maxLines = 1)
-                    Txt(line, T.rowSub, c.ink3, maxLines = 1)
-                }
-                Spacer(Modifier.width(8.dp))
-                Check(on)
+                Spacer(Modifier.height(8.dp))
+                Txt(name, T.rowSub.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium), if (on) c.ink else c.ink3, maxLines = 1)
             }
         }
     }
 }
 
+/** A tab bar in miniature: what each style looks like with the three tabs (the bar ones add Settings). */
 @Composable
 private fun BarSketch(k: String) {
     val c = W.c
-    val icons = listOf("today", "route", "trips", "alerts")
+    val solid = if (c.dark) c.inkA(0.16f) else c.ink
+    val onSolid = if (c.dark) c.ink else c.bg
+    val four = listOf("today", "route", "wrench", "settings")
     when (k) {
-        "float" -> Row(
-            Modifier.padding(horizontal = 8.dp, vertical = 10.dp).fillMaxWidth().height(30.dp).clip(CircleShape).background(c.card)
-                .border(1.dp, c.line, CircleShape).padding(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            icons.forEachIndexed { i, ic ->
-                Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(if (i == 0) (if (c.dark) c.inkA(0.16f) else c.ink) else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Ic(ic, size = 12.dp, tint = if (i == 0) (if (c.dark) c.ink else c.bg) else c.ink3)
+        "float" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.height(20.dp).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape).padding(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf("today", "route", "wrench").forEachIndexed { i, ic ->
+                    Box(Modifier.width(18.dp).fillMaxHeight().clip(CircleShape).background(if (i == 0) solid else Color.Transparent), contentAlignment = Alignment.Center) {
+                        Ic(ic, size = 9.dp, tint = if (i == 0) onSolid else c.ink3)
+                    }
                 }
             }
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(18.dp).clip(CircleShape).background(solid), contentAlignment = Alignment.Center) { Ic("plus", size = 9.dp, tint = onSolid) }
         }
-        "classic" -> Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 10.dp).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-            icons.forEachIndexed { i, ic ->
+        "classic" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+            four.forEachIndexed { i, ic ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.width(10.dp).height(2.dp).clip(CircleShape).background(if (i == 0) c.ink else Color.Transparent))
-                    Spacer(Modifier.height(4.dp))
-                    Ic(ic, size = 12.dp, tint = if (i == 0) c.ink else c.ink3)
+                    Box(Modifier.width(8.dp).height(2.dp).clip(CircleShape).background(if (i == 0) c.ink else Color.Transparent))
                     Spacer(Modifier.height(3.dp))
-                    Box(Modifier.width(14.dp).height(3.dp).clip(CircleShape).background(if (i == 0) c.ink2 else c.inkA(0.18f)))
+                    Ic(ic, size = 10.dp, tint = if (i == 0) c.ink else c.ink3)
+                    Spacer(Modifier.height(2.dp))
+                    Box(Modifier.width(11.dp).height(2.dp).clip(CircleShape).background(if (i == 0) c.ink2 else c.inkA(0.18f)))
                 }
             }
         }
-        else -> Row(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp).fillMaxWidth().height(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            icons.forEachIndexed { i, ic ->
-                Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 2.dp).clip(CircleShape).background(if (i == 0) c.inkA(0.08f) else Color.Transparent), contentAlignment = Alignment.Center) {
-                    Ic(ic, size = 12.dp, tint = if (i == 0) c.ink else c.ink3)
+        else -> Row(Modifier.fillMaxWidth().height(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            four.forEachIndexed { i, ic ->
+                Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 1.dp).clip(CircleShape).background(if (i == 0) c.inkA(0.08f) else Color.Transparent), contentAlignment = Alignment.Center) {
+                    Ic(ic, size = 10.dp, tint = if (i == 0) c.ink else c.ink3)
                 }
             }
         }
