@@ -171,14 +171,16 @@ struct ListRow<Trailing: View>: View {
     var chevron = true
     var compact = false
     var onClick: (() -> Void)? = nil
+    /// A colour for the icon tile (tinted fill, coloured icon), like iPhone Settings.
+    var tone: Color? = nil
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.w) private var c
     @Environment(\.bigRowIcons) private var big
 
     init(_ title: String, desc: String? = nil, icon: String? = nil, end: String? = nil, danger: Bool = false, chevron: Bool = true,
-         compact: Bool = false, onClick: (() -> Void)? = nil, @ViewBuilder trailing: @escaping () -> Trailing) {
+         compact: Bool = false, tone: Color? = nil, onClick: (() -> Void)? = nil, @ViewBuilder trailing: @escaping () -> Trailing) {
         self.title = title; self.desc = desc; self.icon = icon; self.end = end; self.danger = danger; self.chevron = chevron
-        self.compact = compact; self.onClick = onClick; self.trailing = trailing
+        self.compact = compact; self.tone = tone; self.onClick = onClick; self.trailing = trailing
     }
 
     var body: some View {
@@ -188,7 +190,7 @@ struct ListRow<Trailing: View>: View {
                 let tall: CGFloat = desc == nil ? 44 : compact ? 42 : 46
                 let large = big || desc != nil
                 IconTile(icon, size: large ? tall : 36, radius: large ? 13 : 10, iconSize: large ? 22 : 19,
-                         bg: danger ? c.tintRed : c.inkA(0.07), tint: danger ? c.red : c.ink)
+                         bg: danger ? c.tintRed : tone.map { $0.opacity(c.dark ? 0.16 : 0.13) } ?? c.inkA(0.07), tint: danger ? c.red : tone ?? c.ink)
                 Spacer().frame(width: 14)
             }
             VStack(alignment: .leading, spacing: 0) {
@@ -210,8 +212,8 @@ struct ListRow<Trailing: View>: View {
 
 extension ListRow where Trailing == EmptyView {
     init(_ title: String, desc: String? = nil, icon: String? = nil, end: String? = nil, danger: Bool = false, chevron: Bool = true,
-         compact: Bool = false, onClick: (() -> Void)? = nil) {
-        self.init(title, desc: desc, icon: icon, end: end, danger: danger, chevron: chevron, compact: compact, onClick: onClick) { EmptyView() }
+         compact: Bool = false, tone: Color? = nil, onClick: (() -> Void)? = nil) {
+        self.init(title, desc: desc, icon: icon, end: end, danger: danger, chevron: chevron, compact: compact, tone: tone, onClick: onClick) { EmptyView() }
     }
 }
 

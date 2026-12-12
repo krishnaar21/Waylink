@@ -70,6 +70,6 @@ final class TapTests: XCTestCase {
         riding.tap()
         need(app.staticTexts["Crash detection"].firstMatch.waitForExistence(timeout: 5), "Riding page didn't open", app)
         app.buttons["Back"].firstMatch.tap()
-        need(app.staticTexts["Look & sound"].firstMatch.waitForExistence(timeout: 5), "Back didn't return to Settings", app)
+        need(app.staticTexts["Data & region"].firstMatch.waitForExistence(timeout: 5), "Back didn't return to Settings", app)
     }
 }

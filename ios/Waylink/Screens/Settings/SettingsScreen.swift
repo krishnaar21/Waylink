@@ -85,38 +85,38 @@ struct SettingsScreen: View {
             if let sc = live.scenario { PreviewBar(kind: sc) { m.setScenario(nil) }; Gap(12) }
             ProfileCard { nav.goPage("profile") }
 
-            // Everything else opens its own page, so the top level fits about one screen. Each row shows its state.
-            SectionGap()
-            ListCard {
-                ListRow("Riding", desc: "Ride mode, speed, crash, fuel", icon: "speed", end: ridingOn(st) == 0 ? "Off" : "\(ridingOn(st)) on") { nav.goPage("set:riding") }
-                Hairline(start: 66)
-                ListRow("Phone & alerts", desc: "Calls, messages and reminders", icon: "phone", end: need == 0 ? "All set" : "\(need) needed") { nav.goPage("set:phone") }
-                Hairline(start: 66)
-                ListRow("Look & sound", desc: "Theme, sound and icons", icon: "palette", end: lookSummary(st)) { nav.goPage("set:look") }
-                Hairline(start: 66)
-                ListRow("Data & region", desc: "Country, backup and computers", icon: "folder", end: s.country.name) { nav.goPage("set:data") }
-            }
-
-            // .support-card: card, 44 heart tile in ink 7 %, bold title, ink-2 line.
-            Gap(12)
-            HStack(spacing: 14) {
-                Ic("love", size: 22, tint: c.ink)
-                    .frame(width: 44, height: 44)
-                    .background(c.inkA(0.07), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Txt("Support Waylink", T.body.with(size: 16.5, weight: 700, lineHeight: 24.75), c.ink)
-                    Txt("Chip in if it helps", T.row, c.ink2)
+            // Settings A (Krishna, 2026-12-12): like iPhone Settings. Three everyday switches up top, then the groups with
+            // coloured icon tiles and their state on the right, then Support and Help together.
+            let wine = c.dark ? Color(argb: 0xFFE4A1A8) : Color(argb: 0xFF7A2E3A)
+            let blue = c.dark ? Color(argb: 0xFF9DB6DC) : Color(argb: 0xFF3B5B8C)
+            Gap(14)
+            VStack(spacing: 0) {
+                ListCard {
+                    ListRow("Ride mode by itself", icon: "speed", tone: wine) { WSwitch(on: st.autoRide, label: "Ride mode by itself") { m.toggleSetting("autoRide") } }
+                    Hairline(start: 66)
+                    // Turning it on goes through its sheet, which explains what it does.
+                    ListRow("Crash detection", icon: "siren", tone: c.red) { WSwitch(on: st.crashDetect, label: "Crash detection") { if st.crashDetect { m.toggleSetting("crashDetect") } else { nav.openSheet("crash") } } }
+                    Hairline(start: 66)
+                    ListRow("Sound effects", icon: "volume", tone: blue) { WSwitch(on: st.sounds, label: "Sound effects") { m.toggleSetting("sounds") } }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Ic("chev", size: 18, tint: c.ink3)
+                Gap(14)
+                ListCard {
+                    ListRow("Riding", icon: "speed", end: ridingOn(st) == 0 ? "Off" : "\(ridingOn(st)) on", tone: wine) { nav.goPage("set:riding") }
+                    Hairline(start: 66)
+                    ListRow("Phone & alerts", icon: "phone", end: need == 0 ? "All set" : "\(need) needed", tone: c.sage) { nav.goPage("set:phone") }
+                    Hairline(start: 66)
+                    ListRow("Look", icon: "palette", end: lookSummary(st), tone: c.amber) { nav.goPage("set:look") }
+                    Hairline(start: 66)
+                    ListRow("Data & region", icon: "globe", end: s.country.name, tone: blue) { nav.goPage("set:data") }
+                }
+                Gap(14)
+                ListCard {
+                    ListRow("Support Waylink", icon: "love", tone: c.red) { nav.openSheet("support") }
+                    Hairline(start: 66)
+                    ListRow("Help & about", icon: "info", tone: c.sage) { nav.goPage("set:help") }
+                }
             }
-            .padding(.leading, 14).padding(.trailing, 16).padding(.vertical, 16)
-            .card(20)
-            .pressable(label: "Support Waylink") { nav.openSheet("support") }
-            Gap(12)
-            ListCard {
-                ListRow("Help & about", desc: "Questions, report a problem, version", icon: "info") { nav.goPage("set:help") }
-            }
+            .environment(\.bigRowIcons, false)
 
             if st.devUnlocked || live.scenario != nil { DevCard(unlock: unlockDev) }
 

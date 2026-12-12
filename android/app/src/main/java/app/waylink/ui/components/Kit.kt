@@ -214,6 +214,8 @@ fun ListRow(
     trailing: (@Composable () -> Unit)? = null,
     /** One type step down, for long option lists in a sheet. */
     compact: Boolean = false,
+    /** A colour for the icon tile (tinted fill, coloured icon), like iPhone Settings. */
+    tone: Color? = null,
 ) {
     val c = W.c
     Row(
@@ -227,7 +229,7 @@ fun ListRow(
             val tall = if (desc == null) 44.dp else if (compact) 42.dp else 46.dp
             IconTile(
                 icon, size = if (big) tall else 36.dp, radius = if (big) 13.dp else 10.dp, iconSize = if (big) 22.dp else 19.dp,
-                bg = if (danger) c.tintRed else c.inkA(0.07f), tint = if (danger) c.red else c.ink,
+                bg = if (danger) c.tintRed else tone?.copy(alpha = if (c.dark) 0.16f else 0.13f) ?: c.inkA(0.07f), tint = if (danger) c.red else tone ?: c.ink,
             )
             Spacer(Modifier.width(14.dp))
         }

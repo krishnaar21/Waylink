@@ -174,44 +174,40 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
         live.scenario?.let { app.waylink.ui.components.PreviewBar(it, { act.scenario(null) }); Spacer(Modifier.height(12.dp)) }
         ProfileCard(s) { act.page("profile") }
 
-        // Everything else opens its own page, so the top level fits about one screen. Each row shows its state.
-        SectionGap()
+        // Settings A (Krishna, 2026-12-12): like iPhone Settings. Three everyday switches up top, then the groups with
+        // coloured icon tiles and their state on the right, then Support and Help together.
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val tick = app.waylink.ui.route.rememberResumeTick()
         val need = androidx.compose.runtime.remember(tick, st.navSource, st.reminders) { app.waylink.ui.route.Perms.needed(ctx, s) }
-        ListCard {
-            val on = ridingOn(st)
-            ListRow("Riding", "Ride mode, speed, crash, fuel", icon = "speed", end = if (on == 0) "Off" else "$on on", onClick = { act.page("set:riding") })
-            Hairline(66.dp)
-            ListRow("Phone & alerts", "Calls, messages and reminders", icon = "phone", end = if (need == 0) "All set" else "$need needed", onClick = { act.page("set:phone") })
-            Hairline(66.dp)
-            ListRow("Look & sound", "Theme, sound and icons", icon = "palette", end = lookSummary(st), onClick = { act.page("set:look") })
-            Hairline(66.dp)
-            ListRow("Data & region", "Country, backup and computers", icon = "folder", end = s.country.name, onClick = { act.page("set:data") })
-        }
-
-        // .support-card: card, 44 dp heart tile in ink 7 %, bold title, ink-2 line.
-        Spacer(Modifier.height(12.dp))
-        Row(
-            Modifier.fillMaxWidth().card(20.dp).pressable(label = "Support Waylink") { act.sheet("support") }.padding(start = 14.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(c.inkA(0.07f)), contentAlignment = Alignment.Center) {
-                Ic("love", size = 22.dp, tint = c.ink)
+        val wine = if (c.dark) androidx.compose.ui.graphics.Color(0xFFE4A1A8) else androidx.compose.ui.graphics.Color(0xFF7A2E3A)
+        val blue = if (c.dark) androidx.compose.ui.graphics.Color(0xFF9DB6DC) else androidx.compose.ui.graphics.Color(0xFF3B5B8C)
+        Spacer(Modifier.height(14.dp))
+        androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBigRowIcons provides false) {
+            ListCard {
+                ListRow("Ride mode by itself", icon = "speed", tone = wine, trailing = { Switch(st.autoRide, "Ride mode by itself", { act.toggle("autoRide") }) })
+                Hairline(66.dp)
+                // Turning it on goes through its sheet, which asks for the call permission it needs.
+                ListRow("Crash detection", icon = "siren", tone = c.red, trailing = { Switch(st.crashDetect, "Crash detection", { if (st.crashDetect) act.toggle("crashDetect") else act.sheet("crash") }) })
+                Hairline(66.dp)
+                ListRow("Sound effects", icon = "volume", tone = blue, trailing = { Switch(st.sounds, "Sound effects", { act.toggle("sounds") }) })
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Txt("Support Waylink", T.body.copy(fontSize = 16.5.sp, lineHeight = 24.75.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), c.ink)
-                Spacer(Modifier.height(2.dp))
-                Txt("Chip in if it helps", T.row, c.ink2)
+            Spacer(Modifier.height(14.dp))
+            ListCard {
+                val on = ridingOn(st)
+                ListRow("Riding", icon = "speed", tone = wine, end = if (on == 0) "Off" else "$on on", onClick = { act.page("set:riding") })
+                Hairline(66.dp)
+                ListRow("Phone & alerts", icon = "phone", tone = c.sage, end = if (need == 0) "All set" else "$need needed", onClick = { act.page("set:phone") })
+                Hairline(66.dp)
+                ListRow("Look", icon = "palette", tone = c.amber, end = lookSummary(st), onClick = { act.page("set:look") })
+                Hairline(66.dp)
+                ListRow("Data & region", icon = "globe", tone = blue, end = s.country.name, onClick = { act.page("set:data") })
             }
-            Spacer(Modifier.width(14.dp))
-            Ic("chev", size = 18.dp, tint = c.ink3)
-        }
-
-        Spacer(Modifier.height(12.dp))
-        ListCard {
-            ListRow("Help & about", "Questions, report a problem, version", icon = "info", onClick = { act.page("set:help") })
+            Spacer(Modifier.height(14.dp))
+            ListCard {
+                ListRow("Support Waylink", icon = "love", tone = c.red, onClick = { act.sheet("support") })
+                Hairline(66.dp)
+                ListRow("Help & about", icon = "info", tone = c.sage, onClick = { act.page("set:help") })
+            }
         }
 
         if (st.devUnlocked || live.scenario != null) {
