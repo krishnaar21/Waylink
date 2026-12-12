@@ -325,7 +325,7 @@ struct PlacesCard: View {
                 }
             }
             if !places.isEmpty { Hairline(start: 66) }
-            ListRow(places.isEmpty ? "Add a place" : "Add another", desc: places.isEmpty ? "Home, work, the chai stop, or a pasted Maps link" : nil, icon: "plus") { nav.openSheet("place:new") }
+            ListRow(places.isEmpty ? "Add a place" : "Add another", desc: places.isEmpty ? "Home, work, or a pasted Maps link" : nil, icon: "plus") { nav.openSheet("place:new") }
         }
     }
 }

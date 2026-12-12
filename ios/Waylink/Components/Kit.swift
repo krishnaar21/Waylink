@@ -52,7 +52,7 @@ struct Page<Content: View>: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, bottom + 90)
+                .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, bottom + 40)
                 .offset(y: risen ? 0 : 10)
                 .readScroll("page", $y)
         }

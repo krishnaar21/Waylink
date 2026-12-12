@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -245,7 +246,7 @@ private fun HeroCard(s: AppState, live: Live, f: Fmt, v: app.waylink.core.Verdic
         v.tone == Due.SOON || reserve -> c.heroSoon
         else -> c.heroOk
     }
-    Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(colors)).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
+    Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(listOf(androidx.compose.ui.graphics.lerp(c.card, colors.first(), 0.4f), c.card))).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 14.dp)) {
         Row(Modifier.fillMaxWidth().pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
             BikeArt(Modifier.size(52.dp), 12.dp, veh.colour, veh.photo)
             Spacer(Modifier.width(12.dp))
@@ -303,8 +304,8 @@ private fun HeroLink(s: AppState, live: Live, act: TodayActions) {
         when {
             connected -> Btn("Ride", act::ride, kind = BtnKind.ACCENT, icon = "speed", small = true, compact = true)
             busy -> Btn(if (st == LinkState.CONNECTING) "Cancel" else "Stop", act::cancelLink, kind = BtnKind.LINE, small = true, compact = true)
-            known -> Btn("Connect", act::reconnect, kind = BtnKind.INK, icon = "bt", small = true, compact = true)
-            else -> Btn("Pair", act::pairNew, kind = BtnKind.INK, icon = "bt", small = true, compact = true)
+            known -> Btn("Connect", act::reconnect, kind = if (W.c.dark) BtnKind.LINE else BtnKind.INK, icon = "bt", small = true, compact = true)
+            else -> Btn("Pair", act::pairNew, kind = if (W.c.dark) BtnKind.LINE else BtnKind.INK, icon = "bt", small = true, compact = true)
         }
     }
 }
@@ -320,22 +321,26 @@ private fun Shortcuts(live: Live, act: TodayActions) {
         Triple("parking", "Parking", "parking"),
         Triple("speed", "Ride mode", "ride"),
     )
-    Row(Modifier.fillMaxWidth()) {
-        items.forEach { (icon, name, go) -> Shortcut(icon, name, Modifier.weight(1f), live = go == "rec-end") { act.open(go) } }
-        Shortcut("grid", "All", Modifier.weight(1f), ink = true, label = "All quick actions") { act.open("quick") }
+    // The first and last circles line up with the card edges above (Krishna, 2026-12-12).
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        items.forEach { (icon, name, go) -> Shortcut(icon, name, Modifier, live = go == "rec-end") { act.open(go) } }
+        Shortcut("grid", "All", Modifier, ink = true, label = "All quick actions") { act.open("quick") }
     }
 }
 
 @Composable
 private fun Shortcut(icon: String, name: String, modifier: Modifier, ink: Boolean = false, live: Boolean = false, label: String = name, onClick: () -> Unit) {
     val c = W.c
-    Column(modifier.pressable(label = label, scale = 0.94f, onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    // Dark themes: All gets a raised circle instead of a white one.
+    val solid = if (c.dark) c.inkA(0.16f) else c.ink
+    val onSolid = if (c.dark) c.ink else c.bg
+    Column(modifier.width(46.dp).pressable(label = label, scale = 0.94f, onClick = onClick).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(46.dp).clip(CircleShape).background(if (ink) c.ink else if (live) c.accent else c.inkA(0.07f)),
+            Modifier.size(46.dp).clip(CircleShape).background(if (ink) solid else if (live) c.accent else c.inkA(0.07f)),
             contentAlignment = Alignment.Center,
-        ) { Ic(icon, size = 21.dp, tint = if (ink) c.bg else if (live) c.onAccent else c.ink) }
+        ) { Ic(icon, size = 21.dp, tint = if (ink) onSolid else if (live) c.onAccent else c.ink) }
         Spacer(Modifier.height(5.dp))
-        Txt(name, T.rowSub.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = TextAlign.Center), c.ink3, maxLines = 1)
+        Txt(name, T.rowSub.copy(fontSize = 11.sp, lineHeight = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, textAlign = TextAlign.Center), c.ink3, Modifier.wrapContentWidth(unbounded = true), maxLines = 1)
     }
 }
 

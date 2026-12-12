@@ -325,25 +325,31 @@ private struct QuickBody: View {
                 }
             }
             Gap(22)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 16) {
-                ForEach(Array(rest.enumerated()), id: \.offset) { _, it in
+            // The outer circles line up with the tiles' edges above; names may run past their circle.
+            VStack(spacing: 16) {
+              ForEach(0..<2, id: \.self) { r in
+              HStack(spacing: 0) {
+                ForEach(Array(rest[(r * 4)..<(r * 4 + 4)].enumerated()), id: \.offset) { i, it in
+                    if i > 0 { Spacer(minLength: 0) }
                     VStack(spacing: 7) {
                         Circle().fill(c.inkA(0.07)).frame(width: 52, height: 52)
                             .overlay(Ic(it.0, size: 22, tint: c.ink))
                             .overlay(alignment: .topTrailing) {
                                 if it.0 == "wrench" && due { Circle().fill(c.red).frame(width: 8, height: 8).padding(2) }
                             }
-                        Txt(it.1, T.rowSub.with(size: 12, lineHeight: 15), c.ink2, maxLines: 1)
+                        Txt(it.1, T.rowSub.with(size: 12, lineHeight: 15), c.ink2, maxLines: 1).fixedSize()
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(width: 52)
                     .contentShape(Rectangle())
                     .pressable(label: it.1, scale: 0.94, action: it.2)
                     .accessibilityIdentifier(it.0 == "speed" ? "quick-ride" : "quick-\(it.0)")
                 }
+              }
+              }
             }
             // SOS isn't repeated here: the red button in Today's header is always one tap away.
             // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
-            if DummyAds.top(s) { AdBanner(slot: 4) { nav.open(DummyAds.REMOVE) }.padding(.top, 28) }
+            if DummyAds.top(s) { AdBanner(slot: 4) { nav.open(DummyAds.REMOVE) }.padding(.top, 24) }
         }
     }
 }
@@ -357,7 +363,8 @@ private struct BigAction: View {
     let action: () -> Void
     @Environment(\.w) private var c
     var body: some View {
-        let fg = live ? c.onAccent : c.bg
+        // Dark themes: a raised tile, not a white slab (Krishna, 2026-12-12).
+        let fg = live ? c.onAccent : c.dark ? c.ink : c.bg
         VStack(alignment: .leading, spacing: 0) {
             Ic(icon, size: 21, tint: fg)
                 .frame(width: 40, height: 40)
@@ -370,7 +377,7 @@ private struct BigAction: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: 116)
-        .background(live ? c.accent : c.ink, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(live ? c.accent : c.dark ? c.inkA(0.10) : c.ink, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .pressable(label: "\(title), \(desc)", scale: 0.97, action: action)
     }
 }

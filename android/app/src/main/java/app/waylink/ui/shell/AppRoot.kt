@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.clickable
+import kotlinx.coroutines.launch
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -287,18 +288,24 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         }
     }
     val haze = remember { HazeState() }
-    // Floating bar only: scrolling down shrinks it to one circle with the current tab, scrolling up (or a tap
-    // on the circle) opens it again, like iOS 26's tab bar minimize (Krishna, 2026-12-12).
+    // Floating bar only: scrolling down shrinks it to one circle with the current tab. It opens again on a tap,
+    // or by itself 5 s after the scrolling stops (Krishna, 2026-12-12), like iOS 26's tab bar minimize.
     var barMin by remember { mutableStateOf(false) }
+    val barScope = androidx.compose.runtime.rememberCoroutineScope()
     val minScroll = remember {
         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             var run = 0f
+            var reopen: kotlinx.coroutines.Job? = null
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
                 val dy = consumed.y
                 if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
                 // Count travel in one direction; a change of direction starts the count again.
                 run = if ((dy < 0) == (run < 0)) run + dy else dy
-                if (run < -60f) barMin = true else if (run > 60f) barMin = false
+                if (run < -60f) barMin = true
+                if (barMin) {
+                    reopen?.cancel()
+                    reopen = barScope.launch { kotlinx.coroutines.delay(5000); barMin = false }
+                }
                 return androidx.compose.ui.geometry.Offset.Zero
             }
         }
@@ -570,7 +577,7 @@ internal fun TabBar(
                     // Full bar: the tabs fade out over the first half of the fold.
                     if (m < 0.5f) Row(
                         Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(full).fillMaxHeight().graphicsLayer { alpha = 1f - m * 2f }
-                            .swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe).padding(horizontal = 7.dp),
+                            .swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe).padding(horizontal = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -582,8 +589,8 @@ internal fun TabBar(
                             .clickable(onClickLabel = "Show tabs", role = Role.Button, onClick = onExpand),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Box(Modifier.size(50.dp).clip(CircleShape).background(c.ink), contentAlignment = Alignment.Center) {
-                            Ic(current.icon, size = 24.dp, tint = c.bg)
+                        Box(Modifier.size(48.dp).clip(CircleShape).background(if (c.dark) c.inkA(0.16f) else c.ink), contentAlignment = Alignment.Center) {
+                            Ic(current.icon, size = 24.dp, tint = if (c.dark) c.ink else c.bg)
                         }
                         val pip = Tab.entries.firstNotNullOfOrNull { pipFor(it) }
                         if (pip != null) Box(
@@ -666,7 +673,8 @@ private fun FloatTabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.
     val pressed by src.collectIsPressedAsState()
     val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.88f else 1f, tween(250, easing = app.waylink.ui.theme.Spring), label = "ftabk")
     val pill by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(300, easing = app.waylink.ui.theme.Spring), label = "ftabpill")
-    val tint by androidx.compose.animation.animateColorAsState(if (on) c.bg else c.ink3, tween(200), label = "ftabc")
+    // Dark themes: a raised pill, not a white one (Krishna, 2026-12-12).
+    val tint by androidx.compose.animation.animateColorAsState(if (on) (if (c.dark) c.ink else c.bg) else c.ink3, tween(200), label = "ftabc")
     Box(
         modifier.height(50.dp).semantics { selected = on }
             .clickable(src, indication = null, role = Role.Tab, onClickLabel = null, onClick = onClick)
@@ -675,14 +683,15 @@ private fun FloatTabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.
     ) {
         // The current tab sits in a solid ink pill with the icon in the page colour: easy to spot at a glance.
         Box(
-            Modifier.widthIn(max = 62.dp).fillMaxWidth().height(48.dp)
+            // Fills its slot, so the first and last pills sit 8 from the bar's edge, as from its top and bottom.
+            Modifier.fillMaxWidth().height(48.dp)
                 .graphicsLayer { alpha = pill; scaleX = 0.75f + 0.25f * pill; scaleY = 0.75f + 0.25f * pill }
-                .clip(RoundedCornerShape(24.dp)).background(c.ink),
+                .clip(RoundedCornerShape(24.dp)).background(if (c.dark) c.inkA(0.16f) else c.ink),
         )
         Box {
             Ic(t.icon, size = 24.dp, tint = tint, modifier = Modifier.graphicsLayer { scaleX = k; scaleY = k })
             if (pip != null) Box(
-                Modifier.offset(x = 17.dp, y = (-2).dp).size(10.dp).clip(CircleShape).background(if (on) c.ink else c.card).padding(2.dp).clip(CircleShape).background(pip),
+                Modifier.offset(x = 17.dp, y = (-2).dp).size(10.dp).clip(CircleShape).background(if (on && !c.dark) c.ink else c.card).padding(2.dp).clip(CircleShape).background(pip),
             )
         }
     }
@@ -773,8 +782,6 @@ private fun SosSheet(s: AppState, @Suppress("UNUSED_PARAMETER") live: Live, near
     val p = s.profile
     fun open(i: Intent) = runCatching { ctx.startActivity(i) }
     fun dial(n: String) = open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n.replace(" ", "")))))
-    Spacer(Modifier.height(8.dp))
-    Txt("Tap to call, or dial the number yourself.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
     Spacer(Modifier.height(16.dp))
     @Composable
     fun tel(n: String, t: String, d: String, ic: String) = ListRow(t, d, ic, chevron = false, onClick = { dial(n) }, trailing = {

@@ -605,7 +605,7 @@ fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit
             })
         }
         if (places.isNotEmpty()) Hairline(66.dp)
-        ListRow(if (places.isEmpty()) "Add a place" else "Add another", if (places.isEmpty()) "Home, work, the chai stop, or a pasted Maps link" else null, icon = "plus", onClick = { openSheet("place:new") })
+        ListRow(if (places.isEmpty()) "Add a place" else "Add another", if (places.isEmpty()) "Home, work, or a pasted Maps link" else null, icon = "plus", onClick = { openSheet("place:new") })
     }
 }
 

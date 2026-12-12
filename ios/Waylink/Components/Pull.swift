@@ -92,25 +92,34 @@ private struct Wheel: View {
     }
 }
 
-/// Floating tab bar only: pages report how they scroll, and the bar folds to one circle on the way down and opens
-/// again on the way up or at the top, like iOS 26's tab bar minimize (Krishna, 2026-12-12).
+/// Floating tab bar only: pages report how they scroll, and the bar folds to one circle on the way down. It opens
+/// again on a tap, or by itself 5 s after the scrolling stops (Krishna, 2026-12-12), like iOS 26's tab bar minimize.
 @MainActor
 final class BarFold: ObservableObject {
     @Published var folded = false
     private var run: CGFloat = 0
     private var last: CGFloat = 0
+    private var reopen: Task<Void, Never>?
 
     func report(_ y: CGFloat) {
         let dy = y - last
         last = y
-        if y <= 4 { set(false); run = 0; return }
         if dy == 0 { return }
         // Count travel in one direction; a change of direction starts the count again.
         run = (dy > 0) == (run > 0) ? run + dy : dy
-        if run > 40 { set(true) } else if run < -40 { set(false) }
+        if run > 40 && y > 4 { set(true) }
+        if folded {
+            reopen?.cancel()
+            reopen = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard !Task.isCancelled else { return }
+                self?.set(false)
+            }
+        }
     }
 
     func set(_ on: Bool) {
+        if !on { reopen?.cancel(); reopen = nil }
         guard on != folded else { return }
         withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { folded = on }
     }

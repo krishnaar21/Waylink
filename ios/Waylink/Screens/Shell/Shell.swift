@@ -444,8 +444,8 @@ private struct TabBar: View {
                     // Folded: the current tab alone in its ink pill (the same pill, so it morphs); a tap opens the bar.
                     Button { fold.set(false) } label: {
                         ZStack {
-                            Circle().fill(c.ink).frame(width: 50, height: 50).matchedGeometryEffect(id: "fpill", in: pill)
-                            TabIcon(icon: current.icon, tint: c.bg, size: 24)
+                            Circle().fill(c.dark ? c.inkA(0.16) : c.ink).frame(width: 48, height: 48).matchedGeometryEffect(id: "fpill", in: pill)
+                            TabIcon(icon: current.icon, tint: c.dark ? c.ink : c.bg, size: 24)
                         }
                         .overlay(alignment: .topTrailing) {
                             if let pip = Tab.allCases.lazy.compactMap(pipFor).first {
@@ -462,7 +462,7 @@ private struct TabBar: View {
                     HStack(spacing: 0) {
                         ForEach(Tab.allCases) { t in FloatTabItem(t: t, on: t == current, pip: pipFor(t), pill: pill) { onTab(t) } }
                     }
-                    .padding(.horizontal, 7)
+                    .padding(.horizontal, 8)
                     .transition(.opacity)
                 }
             }
@@ -524,13 +524,15 @@ private struct FloatTabItem: View {
         Button(action: action) {
             ZStack {
                 if on {
-                    Capsule().fill(c.ink).frame(maxWidth: 62).frame(height: 48)
+                    // Fills its slot, so the first and last pills sit 8 from the bar's edge, as from its top and bottom.
+                    // Dark themes: a raised pill, not a white one (Krishna, 2026-12-12).
+                    Capsule().fill(c.dark ? c.inkA(0.16) : c.ink).frame(height: 48)
                         .matchedGeometryEffect(id: "fpill", in: pill)
                 }
-                TabIcon(icon: t.icon, tint: on ? c.bg : c.ink3, size: 24)
+                TabIcon(icon: t.icon, tint: on ? (c.dark ? c.ink : c.bg) : c.ink3, size: 24)
                     .overlay(alignment: .topLeading) {
                         if let pip {
-                            Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(on ? c.ink : c.card))
+                            Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(on && !c.dark ? c.ink : c.card))
                                 .offset(x: 17, y: -2)
                         }
                     }
@@ -685,8 +687,6 @@ private struct SosSheet: View {
 
     var body: some View {
         let co = s.country, p = s.profile
-        Gap(8)
-        Txt("Tap to call.", T.sheetLead, c.ink2).noteInset()
         Gap(16)
         ListCard(flat: true) {
             tel(co.amb, "Ambulance", "Medical emergency", "ambulance"); Hairline(start: 66)

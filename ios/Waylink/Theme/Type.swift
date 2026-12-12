@@ -102,7 +102,7 @@ enum Fonts {
 
 enum T {
     /// Page titles: "Friday", "Settings".
-    static let title = TStyle(face: .display, size: 30, lineHeight: 33.6)
+    static let title = TStyle(face: .display, size: 27, lineHeight: 30.5)
     static let onbTitle = title.with(size: 32, lineHeight: 35.8)
     static let slideTitle = title.with(size: 28, lineHeight: 32.2)
     static let sheetTitle = title.with(size: 24, lineHeight: 25.2)

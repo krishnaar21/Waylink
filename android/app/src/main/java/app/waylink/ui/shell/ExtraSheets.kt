@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -243,32 +244,34 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
     )
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         rest.chunked(4).forEach { row ->
-            Row {
+            // The outer circles line up with the tiles' edges above; names may run past their circle.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 row.forEach { (icon, name, go) ->
-                    Column(Modifier.weight(1f).pressable(label = name, scale = 0.94f, onClick = go), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(52.dp).pressable(label = name, scale = 0.94f, onClick = go), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box {
                             Box(Modifier.size(52.dp).clip(CircleShape).background(c.inkA(0.07f)), contentAlignment = Alignment.Center) { Ic(icon, size = 22.dp, tint = c.ink) }
                             if (icon == "wrench" && due > 0) Box(Modifier.align(Alignment.TopEnd).padding(2.dp).size(8.dp).clip(CircleShape).background(c.red))
                         }
                         Spacer(Modifier.height(7.dp))
-                        Txt(name, T.rowSub.copy(fontSize = 12.sp, lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), c.ink2, maxLines = 1)
+                        Txt(name, T.rowSub.copy(fontSize = 12.sp, lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), c.ink2, Modifier.wrapContentWidth(unbounded = true), maxLines = 1)
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                repeat(4 - row.size) { Spacer(Modifier.width(52.dp)) }
             }
         }
     }
     // SOS isn't repeated here: the red button in Today's header is always one tap away.
     // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
-    if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 28.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
+    if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 24.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
 }
 
 /** A big ink tile for the most used actions; while a ride records, the accent colour shows it's live. */
 @Composable
 private fun BigAction(icon: String, title: String, desc: String, modifier: Modifier, live: Boolean = false, onClick: () -> Unit) {
     val c = W.c
-    val bg = if (live) c.accent else c.ink
-    val fg = if (live) c.onAccent else c.bg
+    // Dark themes: a raised tile, not a white slab (Krishna, 2026-12-12).
+    val bg = if (live) c.accent else if (c.dark) c.inkA(0.10f) else c.ink
+    val fg = if (live) c.onAccent else if (c.dark) c.ink else c.bg
     Column(
         modifier.height(116.dp).clip(RoundedCornerShape(22.dp)).background(bg).pressable(label = "$title, $desc", scale = 0.97f, onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,

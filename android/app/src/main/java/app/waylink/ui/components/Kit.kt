@@ -85,7 +85,7 @@ fun Page(bottom: Dp, content: @Composable ColumnScope.() -> Unit) {
             Column(
                 Modifier.fillMaxSize().imePadding().rise().verticalScroll(scroll, enabled = scroll.maxValue > app.waylink.ui.components.nearFitPx())
                     .windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottom + 90.dp), // .view: 150 below, less the tab bar
+                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottom + 40.dp), // room for the tab bar and a little air; more read as empty space (Krishna, 2026-12-12)
                 content = content,
             )
         }

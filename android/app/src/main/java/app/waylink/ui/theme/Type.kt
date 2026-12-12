@@ -69,7 +69,7 @@ private val tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeight
 
 object T {
     /** Page titles: "Friday", "Settings". */
-    val title get() = TextStyle(fontFamily = Display, fontWeight = Fonts.dw, fontSize = 30.sp, letterSpacing = Fonts.dls, lineHeight = 33.6.sp)
+    val title get() = TextStyle(fontFamily = Display, fontWeight = Fonts.dw, fontSize = 27.sp, letterSpacing = Fonts.dls, lineHeight = 30.5.sp)
     /** Onboarding step titles. */
     val onbTitle get() = title.copy(fontSize = 32.sp, lineHeight = 35.8.sp)
     val slideTitle get() = title.copy(fontSize = 28.sp, lineHeight = 32.2.sp)

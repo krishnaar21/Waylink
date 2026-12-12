@@ -191,7 +191,7 @@ private struct HeroCard: View {
         }
         .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+        .background(LinearGradient(colors: [Color.lerp(c.card, colors.first ?? c.card, 0.4), c.card], startPoint: .top, endPoint: .bottom))
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .card(24, color: .clear)
     }
@@ -229,8 +229,8 @@ private struct HeroLink: View {
             .pressable(label: "Bike link details") { nav.openSheet("pair") }
             if connected { Btn("Ride", kind: .accent, icon: "speed", small: true, compact: true) { m.openRideMode(true) } }
             else if busy { Btn(st == .connecting ? "Cancel" : "Stop", kind: .line, small: true, compact: true) { m.disconnect() } }
-            else if known { Btn("Connect", kind: .ink, icon: "bt", small: true, compact: true) { m.reconnect() } }
-            else { Btn("Pair", kind: .ink, icon: "bt", small: true, compact: true) { nav.openSheet("pair-intro") } }
+            else if known { Btn("Connect", kind: c.dark ? .line : .ink, icon: "bt", small: true, compact: true) { m.reconnect() } }
+            else { Btn("Pair", kind: c.dark ? .line : .ink, icon: "bt", small: true, compact: true) { nav.openSheet("pair-intro") } }
         }
         .padding(.top, 12)
         .onChange(of: busy, initial: true) { _, b in
@@ -254,16 +254,19 @@ private struct Shortcuts: View {
             ("speed", "Ride mode", "ride"),
             ("grid", "All", "quick"),
         ]
+        // The first and last circles line up with the card edges above; in dark themes All is raised, not white.
+        let solid = c.dark ? c.inkA(0.16) : c.ink, onSolid = c.dark ? c.ink : c.bg
         HStack(spacing: 0) {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, it in
+            ForEach(Array(items.enumerated()), id: \.offset) { i, it in
                 let (icon, name, go) = it
                 let ink = go == "quick", live = go == "rec-end"
+                if i > 0 { Spacer(minLength: 0) }
                 VStack(spacing: 5) {
-                    Circle().fill(ink ? c.ink : live ? c.accent : c.inkA(0.07)).frame(width: 46, height: 46)
-                        .overlay(Ic(icon, size: 21, tint: ink ? c.bg : live ? c.onAccent : c.ink))
-                    Txt(name, T.rowSub.with(size: 11, weight: 500), c.ink3, maxLines: 1)
+                    Circle().fill(ink ? solid : live ? c.accent : c.inkA(0.07)).frame(width: 46, height: 46)
+                        .overlay(Ic(icon, size: 21, tint: ink ? onSolid : live ? c.onAccent : c.ink))
+                    Txt(name, T.rowSub.with(size: 11, weight: 500), c.ink3, maxLines: 1).fixedSize()
                 }
-                .frame(maxWidth: .infinity)
+                .frame(width: 46)
                 .padding(.vertical, 2)
                 .contentShape(Rectangle())
                 .pressable(label: ink ? "All quick actions" : name, scale: 0.94) { nav.openKey(go) }
