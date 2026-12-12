@@ -302,6 +302,8 @@ private struct PermsBody: View {
 
 /// Saved places on the Route tab: tap one to navigate there or edit it.
 struct PlacesCard: View {
+    /// Rows that join the same card after "Add a place" (How this works, Try it without riding).
+    var extra: AnyView? = nil
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
@@ -326,6 +328,7 @@ struct PlacesCard: View {
             }
             if !places.isEmpty { Hairline(start: 66) }
             ListRow(places.isEmpty ? "Add a place" : "Add another", desc: places.isEmpty ? "Home, work, or a pasted Maps link" : nil, icon: "plus") { nav.openSheet("place:new") }
+            if let extra { extra }
         }
     }
 }

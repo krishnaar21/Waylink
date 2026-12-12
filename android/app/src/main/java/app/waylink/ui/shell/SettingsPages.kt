@@ -22,6 +22,8 @@ import app.waylink.ui.components.Ic
 import app.waylink.ui.components.Txt
 import app.waylink.ui.components.pressable
 import app.waylink.ui.theme.T
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
@@ -214,31 +216,33 @@ fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (S
     }
 }
 
-/** The tab bar sheet: one card per style, the bar drawn on a strip of page, then its name, line and a check. */
+/** The tab bar sheet: one short list, each style as a small drawn thumbnail with its name, line and a check. */
 @Composable
 internal fun TabBarPicker(cur: String, onPick: (String) -> Unit) {
     val c = W.c
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        TAB_BARS.forEach { (k, name, line) ->
+    ListCard(flat = true) {
+        TAB_BARS.forEachIndexed { i, (k, name, line) ->
             val on = k == cur
-            val shape = RoundedCornerShape(16.dp)
-            Column(
-                Modifier.fillMaxWidth().clip(shape).background(c.raised)
-                    .border(if (on) 2.dp else 1.dp, if (on) c.ink else c.line, shape)
-                    .semantics { selected = on }.pressable(label = "$name tab bar", scale = 0.98f) { onPick(k) }
-                    .padding(12.dp),
+            if (i > 0) Hairline(124.dp)
+            Row(
+                Modifier.fillMaxWidth().semantics { selected = on }.pressable(label = "$name tab bar", scale = 0.98f) { onPick(k) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(11.dp)).background(c.bg), contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.width(220.dp)) { BarSketch(k) }
+                // The bar drawn at 60 % on a strip of page colour.
+                Box(Modifier.size(96.dp, 46.dp).clip(RoundedCornerShape(10.dp)).background(c.bg), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.requiredSize(160.dp, 64.dp).graphicsLayer { scaleX = 0.6f; scaleY = 0.6f },
+                        contentAlignment = Alignment.BottomCenter,
+                    ) { BarSketch(k) }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Txt(name, T.rowTitle, c.ink, maxLines = 1)
-                        Txt(line, T.rowSub, c.ink3, maxLines = 1)
-                    }
-                    Check(on)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(name, T.rowTitle, c.ink, maxLines = 1)
+                    Txt(line, T.rowSub, c.ink3, maxLines = 1)
                 }
+                Spacer(Modifier.width(8.dp))
+                Check(on)
             }
         }
     }

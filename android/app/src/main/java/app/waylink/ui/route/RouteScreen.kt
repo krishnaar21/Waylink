@@ -243,24 +243,21 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
 
         SectionGap()
         SectionHead("Saved places")
-        PlacesCard(s, vm::toast, openSheet)
-
-        SectionGap()
-        LiveTurnsCard(s, openSheet)
-        Spacer(Modifier.height(12.dp))
-        // The steps live in a sheet; a single row keeps the page short.
-        ListCard { ListRow("How this works", "Plan, rehearse, then ride", icon = "info", onClick = { openSheet("route-howto") }) }
-
-
+        // Places, how it works and trying it out share one card (Krishna, 2026-12-12: three cards in a row was too many).
         // Rehearse and Test one turn are for trying things at home, so they fold into one row.
-        SectionGap()
         var trying by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
         val turnDeg by androidx.compose.animation.core.animateFloatAsState(if (trying) 90f else 0f, label = "try")
-        ListCard {
+        PlacesCard(s, vm::toast, openSheet) {
+            Hairline(76.dp)
+            ListRow("How this works", "Plan, rehearse, then ride", icon = "info", onClick = { openSheet("route-howto") })
+            Hairline(76.dp)
             ListRow("Try it without riding", "Rehearse a route or test one turn", icon = "play", chevron = false, onClick = { trying = !trying }, trailing = {
                 Ic("chev", size = 15.dp, tint = c.ink3, modifier = Modifier.graphicsLayer { rotationZ = turnDeg })
             })
         }
+
+        SectionGap()
+        LiveTurnsCard(s, openSheet)
         androidx.compose.animation.AnimatedVisibility(trying, enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
         Column {
         Spacer(Modifier.height(16.dp))

@@ -161,9 +161,9 @@ private struct SpecsBody: View {
 
 /// Tab bar styles: key, name, line (Android TAB_BARS).
 let TAB_BARS = [
-    ("pill", "Pill", "Icons on the page, a soft pill on the current tab"),
-    ("float", "Floating", "A bar at card width, the current tab in ink"),
-    ("classic", "Classic", "Labels under the icons"),
+    ("pill", "Pill", "A soft pill on the current tab"),
+    ("float", "Floating", "A bar at card width that folds"),
+    ("classic", "Classic", "Icons with names"),
 ]
 
 private struct TabBarBody: View {
@@ -1006,33 +1006,35 @@ private struct ProfMedical: View {
     }
 }
 
-/// The tab bar sheet: one card per style, the bar drawn on a strip of page, then its name, line and a check.
+/// The tab bar sheet: one short list, each style as a small drawn thumbnail with its name, line and a check.
 struct TabBarPicker: View {
     @EnvironmentObject var m: AppModel
     @Environment(\.w) private var c
     var body: some View {
         let raw = m.s.settings.tabBar
         let cur = raw == "float" || raw == "classic" ? raw : "pill"
-        VStack(spacing: 10) {
-            ForEach(TAB_BARS, id: \.0) { t in
+        ListCard(flat: true) {
+            ForEach(Array(TAB_BARS.enumerated()), id: \.offset) { i, t in
                 let on = t.0 == cur
-                VStack(alignment: .leading, spacing: 12) {
-                    RoundedRectangle(cornerRadius: 11, style: .continuous).fill(c.bg)
-                        .frame(height: 64)
-                        .overlay(alignment: .bottom) { BarSketch(kind: t.0).frame(width: 220) }
-                    HStack {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Txt(t.1, T.rowTitle, c.ink, maxLines: 1)
-                            Txt(t.2, T.rowSub, c.ink3, maxLines: 1)
+                if i > 0 { Hairline(start: 124) }
+                HStack(spacing: 12) {
+                    // The bar drawn at 60 % on a strip of page colour.
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(c.bg)
+                        .frame(width: 96, height: 46)
+                        .overlay {
+                            BarSketch(kind: t.0)
+                                .frame(width: 160, height: 64, alignment: .bottom)
+                                .scaleEffect(0.6)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        CheckDot(on: on)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Txt(t.1, T.rowTitle, c.ink, maxLines: 1)
+                        Txt(t.2, T.rowSub, c.ink3, maxLines: 1)
                     }
-                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    CheckDot(on: on)
                 }
-                .padding(12)
-                .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(on ? c.ink : c.line, lineWidth: on ? 2 : 1))
+                .padding(.horizontal, 16).padding(.vertical, 12)
                 .contentShape(Rectangle())
                 .pressable(label: "\(t.1) tab bar", scale: 0.98) { m.setTabBar(t.0) }
                 .accessibilityAddTraits(on ? .isSelected : [])

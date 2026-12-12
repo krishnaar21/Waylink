@@ -586,7 +586,7 @@ fun LiveTurnsCard(s: AppState, openSheet: (String) -> Unit) {
 
 /** Saved places on the Route tab: tap one to navigate there or edit it. */
 @Composable
-fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit) {
+fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit, extra: @Composable () -> Unit = {}) {
     val c = W.c
     val ctx = LocalContext.current
     val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
@@ -606,6 +606,7 @@ fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit
         }
         if (places.isNotEmpty()) Hairline(66.dp)
         ListRow(if (places.isEmpty()) "Add a place" else "Add another", if (places.isEmpty()) "Home, work, or a pasted Maps link" else null, icon = "plus", onClick = { openSheet("place:new") })
+        extra()
     }
 }
 

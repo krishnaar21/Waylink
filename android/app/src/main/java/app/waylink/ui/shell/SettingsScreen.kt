@@ -108,9 +108,9 @@ val RIDE_CHARTS = listOf("Calendar", "Km per week", "Km by weekday")
 
 /** Tab bar styles: key, name, line. */
 val TAB_BARS = listOf(
-    Triple("pill", "Pill", "Icons on the page, a soft pill on the current tab"),
-    Triple("float", "Floating", "A bar at card width, the current tab in ink"),
-    Triple("classic", "Classic", "Labels under the icons"),
+    Triple("pill", "Pill", "A soft pill on the current tab"),
+    Triple("float", "Floating", "A bar at card width that folds"),
+    Triple("classic", "Classic", "Icons with names"),
 )
 fun tabBarStyle(st: app.waylink.core.Settings): String = if (st.classicTabBar) "classic" else if (st.floatTabBar) "float" else "pill"
 

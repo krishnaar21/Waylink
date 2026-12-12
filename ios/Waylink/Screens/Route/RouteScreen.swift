@@ -114,21 +114,18 @@ private struct Planner: View {
 
             SectionGap()
             SectionHead("Saved places")
-            PlacesCard()
-
-            SectionGap()
-            // The steps live in a sheet; a single row keeps the page short.
-            ListCard { ListRow("How this works", desc: "Plan, rehearse, then ride", icon: "info") { nav.openSheet("route-howto") } }
-
+            // Places, how it works and trying it out share one card (Krishna, 2026-12-12: three cards in a row was too many).
             // Rehearse and Test one turn are for trying things at home, so they fold into one row.
-            SectionGap()
-            ListCard {
+            PlacesCard(extra: AnyView(VStack(spacing: 0) {
+                Hairline(start: 76)
+                ListRow("How this works", desc: "Plan, rehearse, then ride", icon: "info") { nav.openSheet("route-howto") }
+                Hairline(start: 76)
                 ListRow("Try it without riding", desc: "Rehearse a route or test one turn", icon: "play", chevron: false, onClick: {
                     withAnimation(Motion.spring(400)) { trying.toggle() }
                 }) {
                     Ic("chev", size: 15, tint: c.ink3).rotationEffect(.degrees(trying ? 90 : 0))
                 }
-            }
+            }))
             if trying {
                 VStack(alignment: .leading, spacing: 0) {
                     Gap(16)

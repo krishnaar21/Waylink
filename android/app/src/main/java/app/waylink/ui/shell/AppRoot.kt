@@ -542,16 +542,17 @@ internal fun TabBar(
         // Floating: a pill bar at card width (20 in from each side), icons only, the current tab in a solid ink
         // pill. Behind it a short progressive blur, so content scrolling under it doesn't distract (Krishna, 2026-12-12).
         Box(modifier.fillMaxWidth()) {
-            Box(
-                Modifier.matchParentSize()
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(BarFade.first.size) { i -> BarFade.first[i] to c.bg.copy(alpha = BarFade.second[i]) })),
-            )
-            val shape = RoundedCornerShape(32.dp)
             // 0 = full bar, 1 = one circle. A soft spring, so the bar folds into the current tab like iOS.
             val m by androidx.compose.animation.core.animateFloatAsState(
                 if (minimized) 1f else 0f,
                 androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "barmin",
             )
+            // The page-colour ground fades away as the bar folds, so the circle never hides the page beside it (Krishna, 2026-12-12).
+            Box(
+                Modifier.matchParentSize().graphicsLayer { alpha = 1f - m }
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(BarFade.first.size) { i -> BarFade.first[i] to c.bg.copy(alpha = BarFade.second[i]) })),
+            )
+            val shape = RoundedCornerShape(32.dp)
             androidx.compose.foundation.layout.BoxWithConstraints(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 14.dp),

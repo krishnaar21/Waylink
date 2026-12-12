@@ -475,7 +475,9 @@ private struct TabBar: View {
             .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)
             .background(alignment: .bottom) {
+                // Fades away as the bar folds, so the circle never hides the page beside it (Krishna, 2026-12-12).
                 BarBackdrop()
+                    .opacity(folded ? 0 : 1)
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }
