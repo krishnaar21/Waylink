@@ -160,6 +160,7 @@ private struct MainView: View {
     @Environment(\.w) private var c
     @State private var wasSlow = true
     @State private var tapTab: Tab? = nil
+    @StateObject private var fold = BarFold()
     /// The home indicator's room, read by SwiftUI itself. Asking UIKit for the window's insets while SwiftUI draws
     /// froze every redraw after launch (taps landed, the screen never changed).
     @State private var safeBottom: CGFloat = 0
@@ -175,8 +176,10 @@ private struct MainView: View {
                 ZStack {
                     screen(key).id(key).transition(nav.pushed ? .pushIn : .fadeIn)
                 }
+                .environment(\.barFold, s.settings.tabBar == "float" ? fold : nil)
             }
-            VStack { Spacer(); TabBar(current: tapTab ?? shownTab, onSwipe: { dir in
+            .onChange(of: key) { _, _ in fold.set(false) }
+            VStack { Spacer(); TabBar(current: tapTab ?? shownTab, fold: fold, onSwipe: { dir in
                 if let t = Tab.allCases.getOrNull(shownTab.index + dir) { m.uiSwipe(dir); select(t) }
             }) { t in
                 if t != shownTab { select(t) } else if nav.page != nil { nav.goPage(nil) }
@@ -411,6 +414,7 @@ private struct HelpBody: View {
 /// "classic": icons with labels and a short line over the current tab. Settings › Look chooses.
 private struct TabBar: View {
     let current: Tab
+    @ObservedObject var fold: BarFold
     var onSwipe: (Int) -> Void = { _ in }
     let onTab: (Tab) -> Void
     @EnvironmentObject var m: AppModel
@@ -434,13 +438,39 @@ private struct TabBar: View {
         if m.s.settings.tabBar == "float" {
             // Floating: a pill bar at card width, icons only, the current tab in a solid ink pill.
             // Behind it a short progressive blur, so content scrolling under it doesn't distract (Krishna, 2026-12-12).
-            HStack(spacing: 0) {
-                ForEach(Tab.allCases) { t in FloatTabItem(t: t, on: t == current, pip: pipFor(t), pill: pill) { onTab(t) } }
+            let folded = fold.folded
+            ZStack(alignment: .leading) {
+                if folded {
+                    // Folded: the current tab alone in its ink pill (the same pill, so it morphs); a tap opens the bar.
+                    Button { fold.set(false) } label: {
+                        ZStack {
+                            Circle().fill(c.ink).frame(width: 50, height: 50).matchedGeometryEffect(id: "fpill", in: pill)
+                            TabIcon(icon: current.icon, tint: c.bg, size: 24)
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if let pip = Tab.allCases.lazy.compactMap(pipFor).first {
+                                Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(c.card)).offset(x: -1, y: 1)
+                            }
+                        }
+                        .frame(width: 64, height: 64).contentShape(Circle())
+                    }
+                    .buttonStyle(TabPress())
+                    .accessibilityLabel("Show tabs")
+                    .accessibilityIdentifier("tab-unfold")
+                    .transition(.opacity)
+                } else {
+                    HStack(spacing: 0) {
+                        ForEach(Tab.allCases) { t in FloatTabItem(t: t, on: t == current, pip: pipFor(t), pill: pill) { onTab(t) } }
+                    }
+                    .padding(.horizontal, 7)
+                    .transition(.opacity)
+                }
             }
-            .padding(.horizontal, 7).frame(height: 64).frame(maxWidth: .infinity)
+            .frame(height: 64).frame(maxWidth: folded ? 64 : .infinity, alignment: .leading)
             .background(c.card, in: Capsule())
             .overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
             .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 14, y: 6)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 14)
             .swipeSides(minDx: 36, ratio: 1.4, maxMs: 700, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)

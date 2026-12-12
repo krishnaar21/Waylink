@@ -82,16 +82,18 @@ class ScreenshotTest {
 
 
     /** The floating tab bar (icons only, the current tab in ink) over Today, light and dark, phone height. */
-    private fun floatShot(name: String, theme: String) = captureRoboImage("build/shots/navbar-float-$name.png") {
+    private fun floatShot(name: String, theme: String, min: Boolean = false) = captureRoboImage("build/shots/navbar-float-$name.png") {
         WaylinkTheme(theme, sample.settings.accent) {
             Box(Modifier.fillMaxWidth().height(844.dp).background(W.c.bg).grain()) {
                 TodayScreen(sample, live, noop(), 80.dp)
-                TabBar(Tab.TODAY, sample, live, Modifier.align(Alignment.BottomCenter), floating = true) {}
+                TabBar(Tab.TODAY, sample, live, Modifier.align(Alignment.BottomCenter), floating = true, minimized = min) {}
             }
         }
     }
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatToday() = floatShot("today", "auto")
     @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatTodayDark() = floatShot("today-dark", "sketchdark")
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatMin() = floatShot("min", "auto", min = true)
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatMinDark() = floatShot("min-dark", "sketchdark", min = true)
 
     /** The Quick actions sheet body on the sheet colour. */
     @Test fun quickSheet() = shot("quick-sheet") {

@@ -44,6 +44,7 @@ struct Page<Content: View>: View {
     @State private var risen = false
     @Environment(\.w) private var c
     @Environment(\.pull) private var pull
+    @Environment(\.barFold) private var fold
 
     init(bottom: CGFloat, @ViewBuilder content: @escaping () -> Content) { self.bottom = bottom; self.content = content }
 
@@ -61,7 +62,7 @@ struct Page<Content: View>: View {
         .scrollDismissesKeyboard(.interactively)
         .overlayPreferenceValue(StickyKey.self) { head in StickyBar(head: head, stuck: y > 6) }
         .onAppear { withAnimation(Motion.spring(550)) { risen = true } }
-        .onChange(of: y) { _, v in pull?.report(-v) }
+        .onChange(of: y) { _, v in pull?.report(-v); fold?.report(v) }
     }
 }
 

@@ -6,6 +6,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.clickable
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -284,9 +287,26 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         }
     }
     val haze = remember { HazeState() }
+    // Floating bar only: scrolling down shrinks it to one circle with the current tab, scrolling up (or a tap
+    // on the circle) opens it again, like iOS 26's tab bar minimize (Krishna, 2026-12-12).
+    var barMin by remember { mutableStateOf(false) }
+    val minScroll = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            var run = 0f
+            override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+                val dy = consumed.y
+                if (dy == 0f) return androidx.compose.ui.geometry.Offset.Zero
+                // Count travel in one direction; a change of direction starts the count again.
+                run = if ((dy < 0) == (run < 0)) run + dy else dy
+                if (run < -60f) barMin = true else if (run > 60f) barMin = false
+                return androidx.compose.ui.geometry.Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(tab, page) { barMin = false }
     Box(Modifier.fillMaxSize()) {
         // The screens are the haze source: the floating tab bar blurs whatever scrolls under it.
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize().hazeSource(haze).then(if (s.settings.floatTabBar && !s.settings.classicTabBar) Modifier.nestedScroll(minScroll) else Modifier)) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
         AnimatedContent(
@@ -379,7 +399,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // screen never holds back the feedback under the finger.
         var tapTab by remember { mutableStateOf<Tab?>(null) }
         LaunchedEffect(tapTab) { tapTab?.let { androidx.compose.runtime.withFrameNanos { }; page = null; tab = it; tapTab = null } }
-        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, onSwipe = { dir ->
+        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin, onExpand = { barMin = false }, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
             Tab.entries.getOrNull(shownTab.ordinal + dir)?.let { vm.uiSwipe(dir); tapTab = it }
         }) {
@@ -501,7 +521,8 @@ private val BarFade = floatArrayOf(0f, 0.18f, 0.36f, 0.52f, 0.68f, 1f) to floatA
 @Composable
 internal fun TabBar(
     current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar,
-    floating: Boolean = !classic && s.settings.floatTabBar, haze: HazeState? = null, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit,
+    floating: Boolean = !classic && s.settings.floatTabBar, haze: HazeState? = null,
+    minimized: Boolean = false, onExpand: () -> Unit = {}, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit,
 ) {
     val c = W.c
     val v = s.vehicle
@@ -530,16 +551,46 @@ internal fun TabBar(
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.5f), c.bg.copy(alpha = 0.85f)))),
             )
             val shape = RoundedCornerShape(32.dp)
-            Row(
-                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 14.dp).fillMaxWidth().height(64.dp)
-                    .shadow(if (c.dark) 0.dp else 14.dp, shape, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f))
-                    .clip(shape).background(c.card).border(1.dp, c.line, shape)
-                    .swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe).padding(horizontal = 7.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            // 0 = full bar, 1 = one circle. A soft spring, so the bar folds into the current tab like iOS.
+            val m by androidx.compose.animation.core.animateFloatAsState(
+                if (minimized) 1f else 0f,
+                androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "barmin",
+            )
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 20.dp, end = 20.dp, top = 26.dp, bottom = 14.dp),
             ) {
-                Tab.entries.forEach { t -> FloatTabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
+                val full = maxWidth
+                val w = full - (full - 64.dp) * m
+                Box(
+                    Modifier.width(w).height(64.dp)
+                        .shadow(if (c.dark) 0.dp else 14.dp, shape, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f))
+                        .clip(shape).background(c.card).border(1.dp, c.line, shape),
+                ) {
+                    // Full bar: the tabs fade out over the first half of the fold.
+                    if (m < 0.5f) Row(
+                        Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(full).fillMaxHeight().graphicsLayer { alpha = 1f - m * 2f }
+                            .swipeSides(36.dp, ratio = 1.4f, maxMs = 700, onSwipe = onSwipe).padding(horizontal = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Tab.entries.forEach { t -> FloatTabItem(t, t == current, pipFor(t), Modifier.weight(1f)) { onTab(t) } }
+                    }
+                    // Folded: the current tab alone in its ink pill; a tap opens the bar again.
+                    if (m > 0.5f) Box(
+                        Modifier.fillMaxSize().graphicsLayer { alpha = (m - 0.5f) * 2f }
+                            .clickable(onClickLabel = "Show tabs", role = Role.Button, onClick = onExpand),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(Modifier.size(50.dp).clip(CircleShape).background(c.ink), contentAlignment = Alignment.Center) {
+                            Ic(current.icon, size = 24.dp, tint = c.bg)
+                        }
+                        val pip = Tab.entries.firstNotNullOfOrNull { pipFor(it) }
+                        if (pip != null) Box(
+                            Modifier.align(Alignment.TopEnd).offset(x = (-9).dp, y = 9.dp).size(10.dp).clip(CircleShape).background(c.card).padding(2.dp).clip(CircleShape).background(pip),
+                        )
+                    }
+                }
             }
         }
         return

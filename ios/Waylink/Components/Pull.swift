@@ -91,3 +91,32 @@ private struct Wheel: View {
         }
     }
 }
+
+/// Floating tab bar only: pages report how they scroll, and the bar folds to one circle on the way down and opens
+/// again on the way up or at the top, like iOS 26's tab bar minimize (Krishna, 2026-12-12).
+@MainActor
+final class BarFold: ObservableObject {
+    @Published var folded = false
+    private var run: CGFloat = 0
+    private var last: CGFloat = 0
+
+    func report(_ y: CGFloat) {
+        let dy = y - last
+        last = y
+        if y <= 4 { set(false); run = 0; return }
+        if dy == 0 { return }
+        // Count travel in one direction; a change of direction starts the count again.
+        run = (dy > 0) == (run > 0) ? run + dy : dy
+        if run > 40 { set(true) } else if run < -40 { set(false) }
+    }
+
+    func set(_ on: Bool) {
+        guard on != folded else { return }
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { folded = on }
+    }
+}
+
+private struct BarFoldKey: EnvironmentKey { static let defaultValue: BarFold? = nil }
+extension EnvironmentValues {
+    var barFold: BarFold? { get { self[BarFoldKey.self] } set { self[BarFoldKey.self] = newValue } }
+}
