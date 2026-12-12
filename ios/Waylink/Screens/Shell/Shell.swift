@@ -475,10 +475,7 @@ private struct TabBar: View {
             .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)
             .background(alignment: .bottom) {
-                Rectangle().fill(.ultraThinMaterial)
-                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.6), location: 0.35), .init(color: .black, location: 0.7)], startPoint: .top, endPoint: .bottom))
-                    // The page colour does most of the work, so the blur blends into the page instead of reading as a grey band.
-                    .overlay(LinearGradient(colors: [c.bg.opacity(0), c.bg.opacity(0.78), c.bg.opacity(0.96)], startPoint: .top, endPoint: .bottom))
+                BarBackdrop()
                     .ignoresSafeArea(edges: .bottom)
                     .allowsHitTesting(false)
             }
@@ -495,19 +492,10 @@ private struct TabBar: View {
             .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
             .animation(Motion.spring(320), value: current)
         }
-        // A soft blur under a long, eased fade into the page colour, like the floating bar: no hard band where the
-        // bar starts (Krishna, 2026-12-12). Full colour only right behind the icons.
+        // Only the exact page colour and its paper grain, faded in along a long ease: no blur or material tint, which
+        // read as a grey band, like a screen leak (Krishna, 2026-12-12).
         .background(alignment: .bottom) {
-            Rectangle().fill(.ultraThinMaterial)
-                .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.6), location: 0.4), .init(color: .black, location: 0.75)], startPoint: .top, endPoint: .bottom))
-                .overlay(LinearGradient(stops: [
-                    .init(color: c.bg.opacity(0), location: 0),
-                    .init(color: c.bg.opacity(0.35), location: 0.2),
-                    .init(color: c.bg.opacity(0.7), location: 0.4),
-                    .init(color: c.bg.opacity(0.9), location: 0.6),
-                    .init(color: c.bg.opacity(0.97), location: 0.8),
-                    .init(color: c.bg, location: 1),
-                ], startPoint: .top, endPoint: .bottom))
+            BarBackdrop()
             .ignoresSafeArea(edges: .bottom)
             .allowsHitTesting(false)
         }
@@ -739,4 +727,21 @@ struct Lead: View {
     @Environment(\.w) private var c
     init(_ text: String, size: CGFloat? = nil, faint: Bool = false) { self.text = text; self.size = size; self.faint = faint }
     var body: some View { Txt(text, size.map { T.sheetLead.with(size: $0) } ?? T.sheetLead, faint ? c.ink3 : c.ink2).noteInset() }
+}
+
+/// Behind every tab bar: the page colour and its grain, faded in from clear along a long ease. Nothing else, so the
+/// bar's ground is the page itself and no band shows over an empty page (Krishna, 2026-12-12).
+private struct BarBackdrop: View {
+    @Environment(\.w) private var c
+    var body: some View {
+        ZStack { c.bg; Grain() }
+            .mask(LinearGradient(stops: [
+                .init(color: .black.opacity(0), location: 0),
+                .init(color: .black.opacity(0.35), location: 0.18),
+                .init(color: .black.opacity(0.7), location: 0.36),
+                .init(color: .black.opacity(0.9), location: 0.52),
+                .init(color: .black.opacity(0.97), location: 0.68),
+                .init(color: .black, location: 1),
+            ], startPoint: .top, endPoint: .bottom))
+    }
 }

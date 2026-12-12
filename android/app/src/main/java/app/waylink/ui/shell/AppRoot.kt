@@ -18,11 +18,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.animation.AnimatedContent
-import dev.chrisbanes.haze.HazeProgressive
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeTint
-import dev.chrisbanes.haze.hazeEffect
-import dev.chrisbanes.haze.hazeSource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInHorizontally
@@ -287,7 +282,6 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
             vm.toast(if (on) "Developer tools are on, at the end of Settings." else "Developer tools are hidden.")
         }
     }
-    val haze = remember { HazeState() }
     // Floating bar only: scrolling down shrinks it to one circle with the current tab. It opens again on a tap,
     // or by itself 5 s after the scrolling stops (Krishna, 2026-12-12), like iOS 26's tab bar minimize.
     var barMin by remember { mutableStateOf(false) }
@@ -312,8 +306,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
     }
     LaunchedEffect(tab, page) { barMin = false }
     Box(Modifier.fillMaxSize()) {
-        // The screens are the haze source: the floating tab bar blurs whatever scrolls under it.
-        Box(Modifier.fillMaxSize().hazeSource(haze).then(if (s.settings.floatTabBar && !s.settings.classicTabBar) Modifier.nestedScroll(minScroll) else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if (s.settings.floatTabBar && !s.settings.classicTabBar) Modifier.nestedScroll(minScroll) else Modifier)) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
         AnimatedContent(
@@ -406,7 +399,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // screen never holds back the feedback under the finger.
         var tapTab by remember { mutableStateOf<Tab?>(null) }
         LaunchedEffect(tapTab) { tapTab?.let { androidx.compose.runtime.withFrameNanos { }; page = null; tab = it; tapTab = null } }
-        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin, onExpand = { barMin = false }, onSwipe = { dir ->
+        TabBar(tapTab ?: shownTab, s, live, Modifier.align(Alignment.BottomCenter), minimized = barMin, onExpand = { barMin = false }, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
             Tab.entries.getOrNull(shownTab.ordinal + dir)?.let { vm.uiSwipe(dir); tapTab = it }
         }) {
@@ -528,7 +521,7 @@ private val BarFade = floatArrayOf(0f, 0.18f, 0.36f, 0.52f, 0.68f, 1f) to floatA
 @Composable
 internal fun TabBar(
     current: Tab, s: AppState, live: Live, modifier: Modifier, classic: Boolean = s.settings.classicTabBar,
-    floating: Boolean = !classic && s.settings.floatTabBar, haze: HazeState? = null,
+    floating: Boolean = !classic && s.settings.floatTabBar,
     minimized: Boolean = false, onExpand: () -> Unit = {}, onSwipe: (Int) -> Unit = {}, onTab: (Tab) -> Unit,
 ) {
     val c = W.c
@@ -548,14 +541,7 @@ internal fun TabBar(
         Box(modifier.fillMaxWidth()) {
             Box(
                 Modifier.matchParentSize()
-                    .then(if (haze != null) Modifier.hazeEffect(haze) {
-                        backgroundColor = c.bg
-                        blurRadius = 14.dp
-                        noiseFactor = 0f
-                        tints = listOf(HazeTint(c.bg.copy(alpha = 0.6f)))
-                        progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
-                    } else Modifier)
-                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg.copy(alpha = 0.78f), c.bg.copy(alpha = 0.96f)))),
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(BarFade.first.size) { i -> BarFade.first[i] to c.bg.copy(alpha = BarFade.second[i]) })),
             )
             val shape = RoundedCornerShape(32.dp)
             // 0 = full bar, 1 = one circle. A soft spring, so the bar folds into the current tab like iOS.
@@ -603,18 +589,11 @@ internal fun TabBar(
         return
     }
     if (classic) {
-        // Classic: labels under the icons, a short line over the current tab. Behind it the same soft blur and long
-        // eased fade into the page colour as the other bars, so there is no hard band on top (Krishna, 2026-12-12).
+        // Classic: labels under the icons, a short line over the current tab. Behind it only a long eased fade in the
+        // exact page colour, under the paper grain: no blur or tint, so no grey band that reads as a screen leak (Krishna, 2026-12-12).
         val (cpos, calpha) = BarFade
         Column(
             modifier.fillMaxWidth()
-                .then(if (haze != null) Modifier.hazeEffect(haze) {
-                    backgroundColor = c.bg
-                    blurRadius = 14.dp
-                    noiseFactor = 0f
-                    tints = listOf(HazeTint(c.bg.copy(alpha = 0.6f)))
-                    progressive = HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f)
-                } else Modifier)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(*Array(cpos.size) { i -> cpos[i] to c.bg.copy(alpha = calpha[i]) })),
         ) {
             Spacer(Modifier.height(30.dp))
