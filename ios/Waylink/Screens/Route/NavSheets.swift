@@ -52,7 +52,7 @@ struct SheetEyebrow: View {
     let text: String
     @Environment(\.w) private var c
     init(_ text: String) { self.text = text }
-    var body: some View { Txt(text, T.eyebrow, c.ink3).padding(.leading, 4).padding(.bottom, 8) }
+    var body: some View { Txt(text, T.eyebrow, c.ink3).padding(.leading, 16).padding(.bottom, 8) }
 }
 
 /// A coloured dot and a line of status.

@@ -154,9 +154,10 @@ fun Sheet(
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.width(36.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.segOff))
                     }
+                    // Title starts where card content starts (24 sheet inset + 16 inside the card corner), Krishna 2026-12-12.
                     // .sheet-head: min 42 tall, padding 2 16 8 24 (16 with a back button), 10 apart; title 24/1.1; sub 15 ink-3 right under it
                     Row(
-                        Modifier.fillMaxWidth().padding(start = if (onBack != null) 16.dp else 24.dp, end = 16.dp, top = 2.dp, bottom = 10.dp).heightIn(min = 42.dp),
+                        Modifier.fillMaxWidth().padding(start = if (onBack != null) 24.dp else 40.dp, end = 24.dp, top = 2.dp, bottom = 10.dp).heightIn(min = 42.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onBack != null) {

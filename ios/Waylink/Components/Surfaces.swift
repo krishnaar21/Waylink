@@ -75,7 +75,7 @@ struct SheetFrame<Content: View>: View {
                 CircleBtn("x", "Close", size: 36, flat: true, iconSize: 17, action: onClose)
             }
             .frame(minHeight: 42)
-            .padding(.leading, onBack != nil ? 16 : 24).padding(.trailing, 16).padding(.top, 2).padding(.bottom, 10)
+            .padding(.leading, onBack != nil ? 24 : 40).padding(.trailing, 24).padding(.top, 2).padding(.bottom, 10)  // title starts where card content starts (Krishna, 2026-12-12)
             (y > 0 ? c.line : Color.clear).frame(height: 1)
         }
         .contentShape(Rectangle())

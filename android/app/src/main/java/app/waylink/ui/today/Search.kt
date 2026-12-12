@@ -197,5 +197,5 @@ fun SearchPage(s: AppState, onClose: () -> Unit, go: (String) -> Unit) {
 
 @Composable
 private fun Label(text: String) {
-    Txt(text, T.eyebrow, W.c.ink3, Modifier.padding(start = 6.dp, top = 16.dp, bottom = 8.dp).semantics { heading() })
+    Txt(text, T.eyebrow, W.c.ink3, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() })
 }

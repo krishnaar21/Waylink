@@ -110,6 +110,6 @@ private struct SearchLabel: View {
     @Environment(\.w) private var c
     init(_ text: String) { self.text = text }
     var body: some View {
-        Txt(text, T.eyebrow, c.ink3).padding(.leading, 6).padding(.top, 16).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+        Txt(text, T.eyebrow, c.ink3).padding(.leading, 16).padding(.top, 16).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
     }
 }

@@ -158,7 +158,7 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
             Spacer(Modifier.height(12.dp))
             HowToSteps(src.name)
             Spacer(Modifier.height(20.dp))
-            Txt("On your bike", T.eyebrow, W.c.ink3, Modifier.padding(start = 4.dp, bottom = 8.dp))
+            Txt("On your bike", T.eyebrow, W.c.ink3, Modifier.padding(start = 16.dp, bottom = 8.dp))
             ClusterSample("turn", street = s.settings.streetNames)
             Hint("A sample. The exact look differs by model.")
         }
