@@ -103,6 +103,7 @@ private struct BikeCard: View {
 
     var body: some View {
         let s = m.s, veh = s.vehicle, f = m.fmt(), cur = s.country.cur
+        VStack(spacing: 0) {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -124,11 +125,13 @@ private struct BikeCard: View {
             let parts = lifetimeParts(veh: veh, fs: fs, f: f, cur: cur)
             sentence(parts, ink: c.ink, grey: c.ink3).lineSpacing(3).padding(.top, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Tray()
         }
-        .padding(.horizontal, 16).padding(.top, 16)
+        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .card(24)
+        // The tray runs flush to the card's sides and bottom, square on top (r35).
+        Tray()
+        }
+        .card(20)
     }
 }
 
@@ -216,9 +219,9 @@ private struct Tray: View {
             }
         }
         .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 14)
+        .frame(maxWidth: .infinity)
         .background(c.inkA(0.045))
-        .overlay(alignment: .top) { Hairline() }
-        .padding(.horizontal, -16).padding(.top, 14)
+        .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
     }
 }
 
@@ -385,7 +388,7 @@ private struct NeedsYou: View {
             if rows.isEmpty && missed.isEmpty { Txt("Nothing needs you right now.", T.row, c.ink3).padding(.vertical, 6) }
         }
         .padding(16)
-        .card(24)
+        .card(20)
     }
 }
 
@@ -468,7 +471,7 @@ private struct WeekCard: View {
             .padding(.top, 12)
         }
         .padding(16)
-        .card(24)
+        .card(20)
         .contentShape(Rectangle())
     }
 }
@@ -575,7 +578,7 @@ private struct Readings: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 16).padding(.bottom, 6)
-        .card(24)
+        .card(20)
     }
 }
 

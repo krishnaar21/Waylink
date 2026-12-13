@@ -172,7 +172,8 @@ private struct GloveBody: View {
         let slots: [(String, String)] = [("\(v.id):rc", title), ("\(v.id):insurance", title), ("\(v.id):puc", title), ("rider:licence", "You"), ("\(v.id):other", title)]
         // Needs you first (Krishna's pick, 2026-12-13): a paper ending within 30 days, or expired, leads with its own card.
         let hot = slots.first { sw in s.glove.first { $0.slot == sw.0 }?.expiry.map { $0 - now < 30 * DAY_MS } ?? false }
-        let rest = slots.filter { $0.0 != hot?.0 }
+        let rest = slots.filter { sw in sw.0 != hot?.0 && s.glove.contains { $0.slot == sw.0 } }
+        let missing = slots.first { sw in !s.glove.contains { $0.slot == sw.0 } }
         VStack(alignment: .leading, spacing: 0) {
             Gap(16)
             if let hot, let d = s.glove.first(where: { $0.slot == hot.0 }), let e = d.expiry {
@@ -190,15 +191,16 @@ private struct GloveBody: View {
                     }
                     .frame(height: 6).padding(.top, 12)
                     HStack(spacing: 8) {
-                        Btn("Update", fill: true) { nav.open("doc:\(hot.0)") }
-                        Btn("View copy", kind: .line, fill: true) { nav.open("doc:\(hot.0)") }
+                        Btn("Renew", fill: true) { nav.open("doc:\(hot.0)") }
+                        Btn("View copy", kind: .soft, fill: true) { nav.open("doc:\(hot.0)") }
                     }
                     .padding(.top, 14)
                 }
                 .padding(16)
-                .card(24)
+                .card(20)
                 Gap(12)
             }
+            if !rest.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle(hot == nil ? "Your papers" : "All good")
                 ForEach(Array(rest.enumerated()), id: \.offset) { i, sw in
@@ -221,7 +223,19 @@ private struct GloveBody: View {
                 }
             }
             .padding(16)
-            .card(24)
+            .card(20)
+            }
+            // Papers not added yet: one dashed button (r35).
+            if let missing {
+                HStack(spacing: 6) {
+                    Ic("plus", size: 16, tint: c.ink3)
+                    Txt("Add a paper", T.rowTitle.with(size: 14.5), c.ink3)
+                }
+                .frame(maxWidth: .infinity).frame(height: 52)
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(c.inkA(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                .padding(.top, 12)
+                .pressable(label: "Add a paper", scale: 0.98) { nav.open("doc:\(missing.0)") }
+            }
             Txt("Offline copies of your papers, for a quick check.", T.note, c.ink3).padding(.top, 12).noteInset()
         }
     }
@@ -365,7 +379,7 @@ private struct QuickBody: View {
                 QGrid(tiles: bike)
             }
             .padding(16)
-            .card(24)
+            .card(20)
             Txt("Fuel, Record, Park and Ride mode are on Today.", T.note, c.ink3).padding(.top, 12).noteInset()
             if DummyAds.top(s) { AdBanner(slot: 4) { nav.open(DummyAds.REMOVE) }.padding(.top, 24) }
         }

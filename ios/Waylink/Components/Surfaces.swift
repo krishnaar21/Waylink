@@ -38,7 +38,8 @@ struct SheetFrame<Content: View>: View {
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 0) { content() }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 24).padding(.bottom, 24)
+                            // r35 sheets: 22 at the sides, no extra room under the last card (Krishna, 2026-12-13).
+                            .padding(.horizontal, 22).padding(.bottom, 8)
                             .background(GeometryReader { h in Color.clear.preference(key: SheetHKey.self, value: h.size.height) })
                             .readScroll("sheet", $y)
                     }
@@ -49,9 +50,9 @@ struct SheetFrame<Content: View>: View {
                     .frame(height: max(0, min(contentH, maxH - 80)))
                     .onPreferenceChange(SheetHKey.self) { contentH = $0 }
                 }
-                .environment(\.cardBase, c.sheet)
-                .padding(.bottom, g.safeAreaInsets.bottom)
-                .background(c.sheet)
+                .environment(\.cardBase, c.dark ? c.sheet : c.bg)
+                .padding(.bottom, max(g.safeAreaInsets.bottom, 16))
+                .background(c.dark ? c.sheet : c.bg)
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 24)
                 .contentShape(Rectangle())

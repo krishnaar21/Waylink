@@ -68,118 +68,135 @@ private struct Planner: View {
         let q = dest.trimmed
         let mine = q.count >= 2 && !picked ? Array(s.places.filter { $0.name.localizedCaseInsensitiveContains(q) || $0.address.localizedCaseInsensitiveContains(q) }.prefix(3)) : []
         Page(bottom: TABBAR_H) {
-            if rides { PageHead("Ride", sub: "Plan a route or look back") } else { PageHead("Route", sub: "Turns on your bike") }
+            if rides {
+                PageHead("Ride", sub: "Plan, ride, look back") { CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") } }
+            } else { PageHead("Route", sub: "Turns on your bike") }
             if let a = m.arrival { ArrivedCard(a: a) { withAnimation(Motion.spring(380)) { m.arrival = nil } }; Gap(16) }
             AttentionChip { nav.openKey($0) }
-            Gap(6)
-            SectionHead("Where to?")
-            // .sec-note: tucked 6 up under the heading, inset like it, 12 above the card
-            Txt("Waylink plans the route with Apple Maps and sends each turn to your bike.", T.row.with(lineHeight: 20.3), c.ink3)
-                .offset(y: -6).padding(.horizontal, 14)
-            Gap(6)
+            Gap(live.link == .connected ? 0 : 12)
+            // The plan card (r35 Ride 2): search with Paste link, saved places as chips, then Ride with Waylink and a map button.
             VStack(alignment: .leading, spacing: 0) {
-                Txt("Destination", T.eyebrow, c.ink3)
-                Gap(8)
-                Input($dest, placeholder: "Search, or paste a Maps link", label: "Destination", caps: .words, maxLength: 600, onDone: rideWaylink)
-                    .onChange(of: dest) { _, x in
-                        if let pf = pickFor, x.trimmed != pf { pickLat = nil; pickLng = nil; pickFor = nil }
+                HStack(spacing: 12) {
+                    Magnifier(color: c.ink3)
+                    TextField("", text: $dest, prompt: Text("Where to?").foregroundColor(c.ink3))
+                        .font(.system(size: 16.5, weight: .medium)).foregroundStyle(c.ink)
+                        .textInputAutocapitalization(.words).submitLabel(.go)
+                        .onSubmit(rideWaylink)
+                        .accessibilityLabel("Destination")
+                    if dest.isEmpty {
+                        Txt("Paste link", T.rowSub.with(size: 12.5, weight: 600), c.ink2, maxLines: 1)
+                            .padding(.horizontal, 11).frame(height: 32)
+                            .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .pressable(label: "Paste a Maps link", scale: 0.94) {
+                                if let t = UIPasteboard.general.string?.trimmed, !t.isEmpty { dest = String(t.prefix(600)) } else { m.toast("Nothing to paste.") }
+                            }
+                    } else {
+                        Ic("x", size: 14, tint: c.ink3).frame(width: 32, height: 32)
+                            .pressable(label: "Clear", scale: 0.9) { dest = ""; hits = [] }
                     }
+                }
+                .padding(.leading, 16).padding(.trailing, 8).frame(height: 52)
+                .background(c.inkA(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .onChange(of: dest) { _, x in
+                    if let pf = pickFor, x.trimmed != pf { pickLat = nil; pickLng = nil; pickFor = nil }
+                }
                 // Saved places that match come first, then search results.
                 if !mine.isEmpty || !hits.isEmpty {
-                    Gap(10)
-                    ListCard(flat: true) {
+                    VStack(spacing: 0) {
                         ForEach(Array(mine.enumerated()), id: \.element.id) { i, p in
-                            if i > 0 { Hairline(start: 66) }
+                            if i > 0 { Hairline(start: 52) }
                             ListRow(p.name, desc: p.address.isBlank ? nil : p.address, icon: p.kind == "home" ? "home" : "pin", chevron: false, compact: true) {
                                 dest = p.address.ifBlank(p.name); hits = []
                                 if let la = p.lat, let ln = p.lng { pickLat = la; pickLng = ln; pickFor = dest.trimmed }
                             }
                         }
                         ForEach(Array(hits.enumerated()), id: \.offset) { i, h in
-                            if i > 0 || !mine.isEmpty { Hairline(start: 66) }
+                            if i > 0 || !mine.isEmpty { Hairline(start: 52) }
                             ListRow(h.title, desc: h.detail.isEmpty ? nil : h.detail, icon: "pin", chevron: false, compact: true) {
                                 pickFor = h.label; pickLat = h.lat; pickLng = h.lng; dest = h.label; hits = []
                             }
                         }
                     }
+                    .padding(.top, 6).padding(.horizontal, -16)
                 } else if searching {
                     Txt("Searching…", T.rowSub, c.ink3).padding(.top, 10).padding(.leading, 4)
                 } else if let empty, !picked, q.count >= 3 {
                     Txt(empty, T.rowSub, c.ink3).padding(.top, 10).padding(.leading, 4)
                 }
-                Gap(12)
-                // A picked place navigates straight there; typed words open the maps app's search so the rider picks the right one.
-                Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
-                    .opacity(m.planning ? 0.6 : 1)
-            }
-            .padding(.horizontal, 20).padding(.vertical, 18)
-            .card(20)
-
-            SectionGap()
-            SectionHead("Saved places")
-            // Places, how it works and trying it out share one card (Krishna, 2026-12-12: three cards in a row was too many).
-            // Rehearse and Test one turn are for trying things at home, so they fold into one row.
-            PlacesCard(extra: AnyView(VStack(spacing: 0) {
-                Hairline(start: 76)
-                ListRow("How this works", desc: "Plan, rehearse, then ride", icon: "info") { nav.openSheet("route-howto") }
-                Hairline(start: 76)
-                ListRow("Try it without riding", desc: "Rehearse a route or test one turn", icon: "play", chevron: false, onClick: {
-                    withAnimation(Motion.spring(400)) { trying.toggle() }
-                }) {
-                    Ic("chev", size: 15, tint: c.ink3).rotationEffect(.degrees(trying ? 90 : 0))
+                // Saved places as chips: tap to fill, hold to edit; + adds one.
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(placesSorted(s.places), id: \.id) { p in
+                            HStack(spacing: 6) {
+                                Ic(p.kind == "home" ? "home" : p.kind == "work" ? "flag" : "pin", size: 15, tint: c.ink2)
+                                Txt(p.name, T.rowSub.with(size: 13.5, weight: 550), c.ink2, maxLines: 1)
+                            }
+                            .padding(.horizontal, 12).frame(height: 36)
+                            .background(c.inkA(0.05), in: Capsule())
+                            .pressable(label: p.name, scale: 0.95) {
+                                dest = p.address.ifBlank(p.name); hits = []
+                                if let la = p.lat, let ln = p.lng { pickLat = la; pickLng = ln; pickFor = dest.trimmed }
+                            }
+                            .onLongPressGesture { nav.openSheet("place-open:\(p.id)") }
+                        }
+                        HStack(spacing: 6) {
+                            Ic("plus", size: 15, tint: c.ink2)
+                            if s.places.isEmpty { Txt("Save a place", T.rowSub.with(size: 13.5, weight: 550), c.ink2, maxLines: 1) }
+                        }
+                        .padding(.horizontal, s.places.isEmpty ? 12 : 10).frame(minWidth: 36).frame(height: 36)
+                        .background(c.inkA(0.05), in: Capsule())
+                        .pressable(label: "Add a place", scale: 0.95) { nav.openSheet("place:new") }
+                    }
                 }
-            }))
+                .padding(.top, 14)
+                HStack(spacing: 10) {
+                    Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
+                        .opacity(m.planning ? 0.6 : 1)
+                    Ic("map", size: 20, tint: c.ink)
+                        .frame(width: 52, height: 52)
+                        .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .pressable(label: "Open in \(MapsApp.name)", scale: 0.94) { openMaps() }
+                }
+                .padding(.top, 14)
+            }
+            .padding(16)
+            .card(20)
+            Gap(12)
+            if rides { RidesScreen(embedded: true) }
+            // Turns on the bike: trying it at home (r35).
+            Gap(12)
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle("Turns on the bike").padding(.horizontal, 16)
+                ListRow("Rehearse a route", icon: "route", compact: true) { withAnimation(Motion.spring(400)) { trying.toggle() } }
+                Hairline().padding(.horizontal, 16)
+                ListRow("Test one turn", icon: "turnRight", compact: true) { nav.openSheet("turn-test") }
+                Hairline().padding(.horizontal, 16)
+                ListRow("How this works", icon: "info", compact: true) { nav.openSheet("route-howto") }
+            }
+            .padding(.top, 16).padding(.bottom, 4)
+            .card(20)
             if trying {
                 VStack(alignment: .leading, spacing: 0) {
-                    Gap(16)
-                    SectionHead("Rehearse a route", help: { nav.help("rehearse") })
+                    Gap(12)
                     VStack(alignment: .leading, spacing: 0) {
-                        Txt(Rehearsal.NAME, T.title.with(size: 24, lineHeight: 36), c.ink)
-                        Gap(8)
-                        Txt("\(f.num(Rehearsal.totalMeters / 1000, 1)) km · \(Rehearsal.STEPS.count) turns · NH 44", T.row, c.ink2)
-                        Gap(16)
+                        CardTitle("Rehearse a route") { LinkText("Help") { nav.help("rehearse") } }
+                        Txt(Rehearsal.NAME, T.title.with(size: 22, lineHeight: 28), c.ink)
+                        Gap(6)
+                        Txt("\(f.num(Rehearsal.totalMeters / 1000, 1)) km · \(Rehearsal.STEPS.count) turns · NH 44", T.rowSub, c.ink3)
+                        Gap(14)
                         HStack(spacing: 8) {
                             ForEach(Array(Rehearsal.STEPS.enumerated()), id: \.offset) { _, st in
                                 TurnArrow(glyph: Maneuvers.of(st.maneuver).glyph, faint: 0.25, sw: 9).frame(width: 24, height: 30)
                             }
                         }
-                        Gap(16)
+                        Gap(14)
                         Btn("Start rehearsal", kind: .accent, icon: "play", fill: true) { m.startRehearsal() }
                     }
-                    .padding(.horizontal, 20).padding(.vertical, 18)
-                    .card(20)
-
-                    Gap(20)
-                    SectionHead("Test one turn", help: { nav.help("testturn") })
-                    let t = live.turn
-                    let sel = Maneuvers.of(t.maneuver)
-                    let rb = sel.glyph.hasPrefix("roundabout")
-                    // .tt-card: 12 padding, 12 gap; 48 arrow tile in ink 6 %, title 16 semibold, "Change" 14 semibold
-                    VStack(spacing: 12) {
-                        HStack(spacing: 12) {
-                            TurnArrow(glyph: sel.glyph, exit: rb ? t.exit : 0, faint: 0.3, sw: 9).frame(width: 30, height: 30)
-                                .frame(width: 48, height: 48)
-                                .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Txt(sel.label, T.body.with(weight: 600), c.ink, maxLines: 1)
-                                Txt("\(f.num(t.m)) m" + (rb ? " · exit \(t.exit)" : "") + (t.street.isBlank ? "" : " · \(t.street)"), T.rowSub, c.ink3, maxLines: 1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            HStack(spacing: 2) {
-                                Txt("Change", T.row.with(weight: 600), c.ink2)
-                                Ic("chev", size: 15, tint: c.ink2)
-                            }
-                        }
-                        .pressable(label: "Change the turn") { nav.openSheet("turn-test") }
-                        Btn("Send to bike", kind: .accent, fill: true) { m.sendTurn() }
-                    }
-                    .padding(12)
+                    .padding(16)
                     .card(20)
                 }
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
-
-            if rides { RidesScreen(embedded: true) }
             if s.settings.devFrames { FrameCard(live: live) }
         }
         .task(id: dest) { await suggest() }
@@ -210,6 +227,14 @@ private struct Planner: View {
         hits = r.hits
         empty = !r.hits.isEmpty ? nil : r.failed ? "Can’t search right now. \(MapsApp.name) can still search it." : "No matches here. \(MapsApp.name) can search it."
         searching = false
+    }
+}
+
+private func placesSorted(_ ps: [Place]) -> [Place] {
+    let order = ["home": 0, "work": 1]
+    return ps.sorted { a, b in
+        let oa = order[a.kind] ?? 2, ob = order[b.kind] ?? 2
+        return oa != ob ? oa < ob : a.added > b.added
     }
 }
 
@@ -314,7 +339,7 @@ private struct EnRoute: View {
                 }
             }
             .padding(22)
-            .card(24)
+            .card(20)
             .onAppear { if blink { withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { dim = true } } }
             .onChange(of: blink) { _, b in
                 if b { withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { dim = true } }

@@ -19,6 +19,7 @@ struct BikeScreen: View {
         Page(bottom: TABBAR_H) {
             PageHead("Bike", sub: "Care, fuel and papers")
             // The bike card.
+            VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -46,18 +47,20 @@ struct BikeScreen: View {
                         : e - now < 45 * DAY_MS ? [(" Insurance ends in ", false), ("\(Int((Double(e - now) / Double(DAY_MS)).rounded(.up))) days", true), (".", false)] : [] } ?? [])
                 sentence(parts, ink: c.ink, grey: c.ink3).lineSpacing(3).padding(.top, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                VStack(spacing: 0) {
-                    ListRow("Odometer", icon: "gauge", end: "\(f.num(v.odo.rounded(.down))) km") { nav.openSheet("odo") }
-                    Hairline()
-                    ListRow("Bluetooth", icon: "bt", end: conn) { nav.openSheet("pair") }
-                }
-                .padding(.horizontal, 4).padding(.vertical, 4)
-                .background(c.inkA(0.045))
-                .overlay(alignment: .top) { Hairline() }
-                .padding(.horizontal, -16).padding(.top, 14)
             }
-            .padding(.horizontal, 16).padding(.top, 16)
-            .card(24)
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+            // Odometer and Bluetooth in a tray flush to the card's sides and bottom (r35).
+            VStack(spacing: 0) {
+                ListRow("Odometer", icon: "gauge", end: "\(f.num(v.odo.rounded(.down))) km") { nav.openSheet("odo") }
+                Hairline().padding(.horizontal, 16)
+                ListRow("Bluetooth", icon: "bt", end: conn) { nav.openSheet("pair") }
+            }
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity)
+            .background(c.inkA(0.045))
+            .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+            }
+            .card(20)
 
             // Care: the two nearest jobs with how much of their interval is used.
             if !list.isEmpty {
@@ -65,7 +68,7 @@ struct BikeScreen: View {
                 VStack(alignment: .leading, spacing: 0) {
                     CardTitle("Care") { LinkText("Logbook") { nav.goPage("logbook") } }
                     ForEach(Array(list.prefix(2).enumerated()), id: \.element.item.id) { i, r in
-                        if i > 0 { Hairline().padding(.vertical, 10) }
+                        if i > 0 { Hairline().padding(.vertical, 12) }
                         let (val, unit) = dueText(r.st, f)
                         let tone = r.st.status == .OVERDUE ? c.red : r.st.status == .SOON ? c.amber : c.ink
                         VStack(alignment: .leading, spacing: 0) {
@@ -81,13 +84,14 @@ struct BikeScreen: View {
                                 }
                             }
                             .frame(height: 6).padding(.top, 8)
+                            Txt(r.item.everyKm > 0 ? "Every \(f.num(r.item.everyKm)) km" : r.item.everyDays > 0 ? "Every \(r.item.everyDays) days" : "Once", T.rowSub.with(size: 12.5), c.ink3).padding(.top, 8)
                         }
                         .contentShape(Rectangle())
                         .pressable(label: "\(r.item.name)", scale: 0.99) { nav.openSheet("svc:\(r.item.id)") }
                     }
                 }
                 .padding(16)
-                .card(24)
+                .card(20)
             }
 
             // Fuel: mileage with its trend over the last tanks.
@@ -105,7 +109,7 @@ struct BikeScreen: View {
                 }
             }
             .padding(16)
-            .card(24)
+            .card(20)
             .contentShape(Rectangle())
             .pressable(label: "Fuel", scale: 0.99) { nav.goPage("fuel") }
 
@@ -134,7 +138,7 @@ struct BikeScreen: View {
                     }
                 }
                 .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 6)
-                .card(24)
+                .card(20)
             }
         }
     }

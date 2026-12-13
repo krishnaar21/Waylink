@@ -42,3 +42,37 @@ struct CameraPicker: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ p: UIImagePickerController) { onShot(nil); p.dismiss(animated: true) }
     }
 }
+
+/// A ride's track on a real map (r35): a blue line, a white start dot and a dark end pin (Krishna, 2026-12-13:
+/// blue, since red reads as traffic). Fits the whole track; pinch to zoom when [interactive].
+struct RouteMap: View {
+    let pts: [[Double]]
+    var interactive = false
+    @Environment(\.w) private var c
+    var body: some View {
+        let cs = pts.filter { $0.count >= 2 }.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
+        let blue = Color(red: 47 / 255, green: 111 / 255, blue: 214 / 255)
+        if cs.count >= 2 {
+            Map(initialPosition: .rect(RouteMap.fit(cs)), interactionModes: interactive ? [.zoom, .pan] : []) {
+                MapPolyline(coordinates: cs).stroke(blue, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                Annotation("", coordinate: cs[0]) {
+                    Circle().fill(.white).frame(width: 14, height: 14).overlay(Circle().strokeBorder(blue, lineWidth: 3.5))
+                }
+                Annotation("", coordinate: cs[cs.count - 1], anchor: .bottom) {
+                    Image(systemName: "mappin").font(.system(size: 22, weight: .bold)).foregroundStyle(Color(red: 0.12, green: 0.11, blue: 0.1))
+                }
+            }
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .accessibilityLabel("Map of the ride")
+        } else {
+            Sketch(pts: pts, large: true).background(c.inkA(0.05))
+        }
+    }
+
+    static func fit(_ cs: [CLLocationCoordinate2D]) -> MKMapRect {
+        var r = MKMapRect.null
+        for c in cs { let p = MKMapPoint(c); r = r.union(MKMapRect(x: p.x, y: p.y, width: 0, height: 0)) }
+        let pad = max(r.size.width, r.size.height) * 0.25 + 400
+        return r.insetBy(dx: -pad, dy: -pad)
+    }
+}

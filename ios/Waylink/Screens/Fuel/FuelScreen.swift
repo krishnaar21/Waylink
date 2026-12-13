@@ -56,13 +56,13 @@ struct FuelScreen: View {
                 }
                 HStack(spacing: 8) {
                     Btn("Log fuel", icon: "fuel", fill: true) { nav.openSheet("fuel:new") }
-                    Btn("Pumps nearby", kind: .line, icon: "pin", fill: true) { nav.openKey("nearby:fuel") }
+                    Btn("Pumps nearby", kind: .soft, icon: "pin", fill: true) { nav.openKey("nearby:fuel") }
                 }
                 .padding(.top, 16)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card(24)
+            .card(20)
             if DummyAds.top(s) { AdBanner(slot: 3) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 14) }
 
             SectionGap()

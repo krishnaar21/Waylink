@@ -133,7 +133,7 @@ struct RowPressStyle: ButtonStyle {
     }
 }
 
-enum BtnKind { case ink, line, accent, ghost, danger }
+enum BtnKind { case ink, line, accent, ghost, danger, soft }
 
 /// .btn: 52 tall, 16 radius. Small (.btn.sm): 40 tall, 12 radius. Compact (.cc-act): 34 tall.
 struct Btn: View {
@@ -157,6 +157,8 @@ struct Btn: View {
             case .accent: (c.accent, c.onAccent)
             case .line, .ghost: (c.raised, c.ink)
             case .danger: (c.tintRed, c.red)
+            // r35 secondary: a soft ink tint, no outline (Pumps nearby, View copy, Save GPX).
+            case .soft: (c.inkA(c.dark ? 0.10 : 0.06), c.ink)
             }
         }()
         let shape = RoundedRectangle(cornerRadius: small ? 10 : 13, style: .continuous)

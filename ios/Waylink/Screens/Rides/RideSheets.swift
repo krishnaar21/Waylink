@@ -86,36 +86,50 @@ private struct TripBody: View {
     var body: some View {
         let s = m.s, f = m.fmt()
         if let t = s.vehicle.trips.first(where: { $0.id == id }) {
+            // r35 Ride detail: the map in a card with six numbers under it, then Share and Save GPX.
+            let fs = fuelStats(s.vehicle)
+            let litres = fs.avg.map { t.km / $0 }
+            let cur = s.country.cur
             VStack(alignment: .leading, spacing: 0) {
-                Gap(16)
-                Sketch(pts: t.pts, large: true)
-                    .frame(maxWidth: .infinity).frame(height: 210)
-                    .background(c.bg)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                // Web: the ride's number and time sit under the map, not under the title.
-                Txt("№\(String(format: "%03d", t.n)) · \(dMed(t.start)) · \(tShort(t.start)) to \(tShort(t.end))", T.eyebrow, c.ink3, maxLines: 1)
-                    .padding(.top, 16)
-                Gap(16)
-                Stat3(cells: [("Distance", f.num(t.km, 1), "km"),
-                              ("Time", t.sec < 3600 ? "\(Int((t.sec / 60).rounded()))" : dur(t.sec), t.sec < 3600 ? "min" : ""),
-                              ("Average", f.num(t.avg), "km/h")])
-                HStack {
-                    Txt("Top speed", T.body.with(size: 15.5), c.ink).frame(maxWidth: .infinity, alignment: .leading)
-                    Txt("\(f.num(t.top)) km/h", T.body.with(size: 15.5, weight: 500), c.ink)
+                Txt("№\(String(format: "%03d", t.n)) · \(dMed(t.start)) · \(tShort(t.start)) to \(tShort(t.end))", T.rowSub, c.ink3, maxLines: 1)
+                    .padding(.horizontal, 6).padding(.top, 4)
+                Gap(12)
+                VStack(alignment: .leading, spacing: 0) {
+                    RouteMap(pts: t.pts, interactive: true).frame(height: 210)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(8)
+                    let cells: [(String, String, String)] = [
+                        ("Distance", f.num(t.km, 1), "km"),
+                        ("Time", t.sec < 3600 ? "\(Int((t.sec / 60).rounded()))" : dur(t.sec), t.sec < 3600 ? "min" : ""),
+                        ("Average", f.num(t.avg), "km/h"),
+                        ("Top speed", f.num(t.top), "km/h"),
+                        ("Fuel", litres.map { f.num($0, 1) } ?? "—", "L"),
+                        ("Cost", litres.map { "\(cur)\(f.num($0 * fuelPriceOf(s)))" } ?? "—", ""),
+                    ]
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: 3), alignment: .leading, spacing: 12) {
+                        ForEach(Array(cells.enumerated()), id: \.offset) { _, x in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Txt(x.0, T.rowSub.with(size: 12.5), c.ink3, maxLines: 1)
+                                BigValue(value: x.1, unit: x.2.isEmpty ? nil : x.2, size: 18)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 16)
                 }
-                .padding(.top, 8).padding(.vertical, 15)
-                Gap(8)
+                .card(20)
+                Gap(12)
                 HStack(spacing: 8) {
-                    Btn("Share", kind: .ink, icon: "image", small: true, fill: true) {
+                    Btn("Share", kind: .soft, icon: "copy", fill: true) {
                         if !RideCard.share(t, bike: vehicleTitle(s), f: f, accent: UIColor(c.accent)) { m.toast("Couldn’t make the picture.") }
                     }
-                    Btn("GPX", kind: .line, icon: "down", small: true, fill: true) {
+                    Btn("Save GPX", kind: .soft, icon: "down", fill: true) {
                         if !Share.file(Data(toGPX(t).utf8), name: "waylink-ride-\(t.n).gpx") { m.toast("Couldn’t save the file.") }
                     }
-                    Btn("Rename", kind: .line, icon: "edit", small: true, fill: true) { nav.open("trip-rename:\(t.id)") }
-                    Btn("", kind: .danger, icon: "trash", small: true) { m.deleteTrip(t.id); nav.close() }
-                        .frame(width: 48)
-                        .accessibilityLabel("Delete ride")
+                }
+                Gap(8)
+                HStack(spacing: 8) {
+                    Btn("Rename", kind: .soft, icon: "edit", fill: true) { nav.open("trip-rename:\(t.id)") }
+                    Btn("Delete", kind: .danger, icon: "trash", fill: true) { m.deleteTrip(t.id); nav.close() }
                 }
             }
         }

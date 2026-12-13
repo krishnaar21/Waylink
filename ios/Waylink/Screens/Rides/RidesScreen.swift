@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 import WaylinkCore
 
@@ -20,11 +21,7 @@ struct RidesScreen: View {
     var body: some View {
         let v = m.s.vehicle
         if embedded {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionGap()
-                SectionHead("Your rides") { Txt(plural(v.trips.count, "ride", "rides"), T.eyebrow.with(size: 14), c.ink3) }
-                content
-            }
+            VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Page(bottom: TABBAR_H) {
@@ -51,7 +48,7 @@ struct RidesScreen: View {
                 }
                 .padding(20).frame(maxWidth: .infinity, alignment: .leading)
                 .card(20).padding(.top, 2)
-            } else {
+            } else if !embedded {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
                         Txt("Ready when you are", T.cardTitle.with(size: 22, lineHeight: 33), c.ink)
@@ -72,7 +69,7 @@ struct RidesScreen: View {
             if !embedded {
                 SectionGap()
                 SectionHead("Rides") { Txt("Newest first", T.eyebrow.with(size: 14), c.ink3) }
-            } else { Gap(12) }
+            } else if live.rec != nil { Gap(12) }
             if v.trips.isEmpty {
                 VStack(spacing: 6) {
                     Txt("No rides yet", T.tileTitle.with(size: 20), c.ink)
@@ -88,16 +85,16 @@ struct RidesScreen: View {
                 let mo = periodStats(v.trips, from: mStart)
                 let mName = Date().formatted(.dateTime.month(.wide))
                 VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("Earlier") { Txt(plural(v.trips.count - 1, "ride", "rides"), T.eyebrow.with(size: 14), c.ink3) }
+                    CardTitle("Earlier") { Txt(plural(v.trips.count - 1, "ride", "rides"), T.rowSub, c.ink3) }
                         .padding(.horizontal, 16).padding(.top, 16)
                     if v.trips.count > 1 {
                         LazyVStack(spacing: 0) {
                             ForEach(Array(v.trips.dropFirst().prefix(shown).enumerated()), id: \.element.id) { i, t in
-                                if i > 0 { Hairline(start: 96) }
-                                RideRow(t: t, f: f) { nav.openSheet("trip-detail:\(t.id)") }
+                                if i > 0 { Hairline() }
+                                EarlierRow(t: t, f: f) { nav.openSheet("trip-detail:\(t.id)") }
                             }
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 16)
                     } else {
                         Txt("Older rides show up here.", T.rowSub, c.ink3).padding(.horizontal, 16).padding(.vertical, 10)
                     }
@@ -107,9 +104,10 @@ struct RidesScreen: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
                         .background(c.inkA(0.045))
-                        .overlay(alignment: .top) { Hairline() }
+                        .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+                        .padding(.top, 6)
                 }
-                .card(24)
+                .card(20)
                 .task(id: v.trips.count) {
                     while shown < v.trips.count { try? await Task.sleep(nanoseconds: 16_000_000); shown += 24 }
                 }
@@ -126,11 +124,7 @@ struct RidesScreen: View {
                     while shown < v.trips.count { try? await Task.sleep(nanoseconds: 16_000_000); shown += 24 }
                 }
             }
-            if embedded {
-                SectionGap()
-                SectionHead("Stats")
-                chartsStats
-            }
+            if embedded && !v.trips.isEmpty { chartsStats }
             if DummyAds.rides(s) { Gap(14); AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) } }
     }
 
@@ -184,7 +178,7 @@ struct RidesScreen: View {
     }
 }
 
-/// The newest ride on the Ride tab: its track inset 8 inside the card, then the title and three numbers.
+/// The newest ride on the Ride tab (r35): title row, a real map of the track inset in the card, then three numbers.
 private struct LastRide: View {
     let t: Trip
     let f: Fmt
@@ -192,31 +186,52 @@ private struct LastRide: View {
     @Environment(\.w) private var c
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Sketch(pts: t.pts, large: true).frame(height: 160).frame(maxWidth: .infinity)
-                .background(c.bg).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .padding(8)
-            VStack(alignment: .leading, spacing: 0) {
-                Txt("Last ride · \(dMed(t.start)), \(tShort(t.start))", T.rowSub, c.ink3, maxLines: 1)
-                Txt(t.title, T.rowTitle.with(size: 18, lineHeight: 24), c.ink, maxLines: 1).padding(.top, 2)
-                Hairline().padding(.vertical, 12)
-                HStack(alignment: .top, spacing: 0) {
-                    cell("Distance", f.num(t.km, 1), "km")
-                    cell("Time", dur(t.sec), "")
-                    cell("Top", f.num(t.top), "km/h")
-                }
+            CardTitle("Last ride") { Txt("Details", T.rowSub.with(weight: 500), c.ink3) }
+            RouteMap(pts: t.pts).frame(height: 168)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Txt(t.title, T.rowTitle.with(size: 17, lineHeight: 23), c.ink, maxLines: 1).padding(.top, 12)
+            Txt("\(dMed(t.start)), \(tShort(t.start)) · \(dur(t.sec))", T.rowSub, c.ink3, maxLines: 1)
+            Hairline().padding(.vertical, 12)
+            HStack(alignment: .top, spacing: 0) {
+                cell("Distance", f.num(t.km, 1), "km")
+                cell("Avg speed", t.sec > 0 ? f.num(t.km / (t.sec / 3600)) : "—", "km/h")
+                cell("Top", f.num(t.top), "km/h")
             }
-            .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 16)
         }
-        .card(24)
+        .padding(16)
+        .card(20)
         .contentShape(Rectangle())
         .pressable(label: "Last ride, \(t.title)", scale: 0.99, action: action)
     }
     private func cell(_ label: String, _ v: String, _ unit: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Txt(label, T.rowSub, c.ink3, maxLines: 1)
-            BigValue(value: v, unit: unit.isEmpty ? nil : unit, size: 20)
+            Txt(label, T.rowSub.with(size: 12.5), c.ink3, maxLines: 1)
+            BigValue(value: v, unit: unit.isEmpty ? nil : unit, size: 18)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// An earlier ride (r35): a small track tile, the name, day and time, and the distance on the right.
+private struct EarlierRow: View {
+    let t: Trip
+    let f: Fmt
+    let action: () -> Void
+    @Environment(\.w) private var c
+    var body: some View {
+        HStack(spacing: 12) {
+            Sketch(pts: t.pts, large: false).frame(width: 46, height: 46)
+                .background(c.inkA(0.05)).clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Txt(t.title, T.rowTitle.with(size: 15.5), c.ink, maxLines: 1)
+                Txt("\(dMed(t.start)) · \(dur(t.sec))", T.rowSub, c.ink3, maxLines: 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            BigValue(value: f.num(t.km, 1), unit: "km", size: 16)
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .pressable(label: "\(t.title), \(dMed(t.start))", scale: 0.99, action: action)
     }
 }
 

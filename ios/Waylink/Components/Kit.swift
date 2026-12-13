@@ -52,7 +52,7 @@ struct Page<Content: View>: View {
         ScrollView(.vertical) {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, bottom + 40)
+                .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, bottom + 40)
                 .offset(y: risen ? 0 : 10)
                 .readScroll("page", $y)
         }
@@ -112,18 +112,21 @@ struct PageHead<Action: View>: View {
     }
 
     var body: some View {
+        // Widgets header (r35, Krishna 2026-12-13): a small grey line over the title, the page's one action on the right.
         VStack(alignment: .leading, spacing: 0) {
-            if (onBack != nil && !barBack) || hasAction {
-                HStack {
-                    if let onBack, !barBack { CircleBtn("back", "Back", action: onBack) }
-                    Spacer()
-                    action()
+            if let onBack, !barBack {
+                CircleBtn("back", "Back", action: onBack).padding(.bottom, 14)
+            }
+            HStack(alignment: .center, spacing: 6) {
+                VStack(alignment: .leading, spacing: 3) {
+                    if let sub { Txt(sub, T.eyebrow.with(weight: 400), c.ink3, maxLines: 1) }
+                    Txt(title, T.title.with(size: 26, lineHeight: 31), c.ink).accessibilityAddTraits(.isHeader)
                 }
-                .frame(height: 44).padding(.top, 1).padding(.bottom, 14)
-            } else { Spacer().frame(height: 7) }
-            Txt(title, T.title, c.ink).accessibilityAddTraits(.isHeader)
-            if let sub { Txt(sub, T.subtitle, c.ink3, maxLines: 1) }
-            Spacer().frame(height: sub != nil ? 31 : 28)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                action()
+            }
+            .padding(.horizontal, 6)
+            Spacer().frame(height: 20)
         }
         .stickyInfo(title, onBack: onBack, end: hasAction ? AnyView(action()) : nil)
     }
