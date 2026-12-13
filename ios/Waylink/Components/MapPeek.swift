@@ -12,7 +12,10 @@ struct MapPeek: View {
         let at = CLLocationCoordinate2D(latitude: lat, longitude: lng)
         Map(initialPosition: .region(MKCoordinateRegion(center: at, latitudinalMeters: 350, longitudinalMeters: 350)), interactionModes: [.zoom, .pan]) {
             Marker("", coordinate: at).tint(c.accent)
+            UserAnnotation()
         }
+        // A button back to where you are, once you've panned away (Krishna, 12-13).
+        .mapControls { MapUserLocationButton() }
         .frame(maxWidth: .infinity).frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityLabel("Map of the spot")
@@ -61,8 +64,10 @@ struct RouteMap: View {
                 Annotation("", coordinate: cs[cs.count - 1], anchor: .bottom) {
                     Image(systemName: "mappin").font(.system(size: 22, weight: .bold)).foregroundStyle(Color(red: 0.12, green: 0.11, blue: 0.1))
                 }
+                if interactive { UserAnnotation() }
             }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .mapControls { if interactive { MapUserLocationButton() } }
             .accessibilityLabel("Map of the ride")
         } else {
             Sketch(pts: pts, large: true).background(c.inkA(0.05))
