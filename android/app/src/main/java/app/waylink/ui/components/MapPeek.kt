@@ -115,10 +115,104 @@ fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int =
     }
 }
 
+/**
+ * A ride's track on a real street map (r35): OpenStreetMap tiles fitted to the track, the route in blue, a white
+ * start dot and a dark end pin (Krishna, 2026-12-13: red read as traffic). Pinch zooms a step at a time.
+ * Falls back to the plain [app.waylink.ui.rides.Sketch] with fewer than two points.
+ */
+@Composable
+fun RouteMap(pts: List<List<Double>>, modifier: Modifier = Modifier) {
+    val c = W.c
+    val p = remember(pts) { pts.filter { it.size >= 2 } }
+    if (p.size < 2) { app.waylink.ui.rides.Sketch(pts, modifier.clip(RoundedCornerShape(12.dp)).background(c.inkA(0.04f)), large = true); return }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.clip(RoundedCornerShape(12.dp)).background(c.inkA(0.04f)).semantics { contentDescription = "Map of the ride" }) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val wPx = with(density) { maxWidth.toPx() }; val hPx = with(density) { maxHeight.toPx() }
+        val tilePx = with(density) { 256.dp.toPx() * 0.75f }
+        // World position of a point at zoom 0, in tiles.
+        fun wx(lng: Double) = (lng + 180.0) / 360.0
+        fun wy(lat: Double): Double { val r = lat * PI / 180.0; return (1.0 - ln(tan(r) + 1.0 / cos(r)) / PI) / 2.0 }
+        val xs = p.map { wx(it[1]) }; val ys = p.map { wy(it[0]) }
+        val minX = xs.min(); val maxX = xs.max(); val minY = ys.min(); val maxY = ys.max()
+        val pad = with(density) { 28.dp.toPx() }
+        // The biggest zoom where the track fits with some room around it.
+        val fit = remember(p, wPx, hPx) {
+            (3..18).lastOrNull { z -> val n = (1 shl z) * tilePx; (maxX - minX) * n <= wPx - pad * 2 && (maxY - minY) * n <= hPx - pad * 2 } ?: 3
+        }
+        var z by remember(fit) { mutableStateOf(fit) }
+        val n = (1 shl z).toDouble()
+        val cx = (minX + maxX) / 2 * n; val cy = (minY + maxY) / 2 * n // centre, in tiles at zoom z
+        val halfW = wPx / 2 / tilePx; val halfH = hPx / 2 / tilePx
+        val x0 = floor(cx - halfW).toInt(); val x1 = floor(cx + halfW).toInt()
+        val y0 = floor(cy - halfH).toInt().coerceAtLeast(0); val y1 = floor(cy + halfH).toInt().coerceAtMost((1 shl z) - 1)
+        var tiles by remember(z, x0, y0) { mutableStateOf<Map<Pair<Int, Int>, ImageBitmap>>(emptyMap()) }
+        LaunchedEffect(z, x0, y0, x1, y1) {
+            if (Build.FINGERPRINT == "robolectric") return@LaunchedEffect
+            tiles = Tiles.range(z, x0..x1, y0..y1)
+        }
+        val blue = androidx.compose.ui.graphics.Color(0xFF2F6FD6)
+        val ink = c.ink
+        Canvas(Modifier.matchParentSize().pointerInput(fit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                var scale = 1f
+                do {
+                    val ev = awaitPointerEvent()
+                    if (ev.changes.count { it.pressed } >= 2) {
+                        scale *= ev.calculateZoom()
+                        ev.changes.forEach { it.consume() }
+                        if (scale > 1.5f) { z = (z + 1).coerceAtMost(19); scale = 1f }
+                        else if (scale < 0.67f) { z = (z - 1).coerceAtLeast(3); scale = 1f }
+                    }
+                } while (ev.changes.any { it.pressed })
+            }
+        }) {
+            val ox = size.width / 2f; val oy = size.height / 2f
+            fun at(i: Int) = Offset(ox + ((xs[i] * n - cx) * tilePx).toFloat(), oy + ((ys[i] * n - cy) * tilePx).toFloat())
+            tiles.forEach { (k, img) ->
+                val left = ox + ((k.first - cx) * tilePx).toFloat()
+                val top = oy + ((k.second - cy) * tilePx).toFloat()
+                drawImage(img, dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize(tilePx.toInt() + 1, tilePx.toInt() + 1))
+            }
+            val path = Path().apply { for (i in p.indices) { val o = at(i); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
+            drawPath(path, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f), style = Stroke(7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            drawPath(path, blue, style = Stroke(4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            val a = at(0); val b = at(p.size - 1)
+            drawCircle(androidx.compose.ui.graphics.Color.White, 6.dp.toPx(), a)
+            drawCircle(blue, 6.dp.toPx(), a, style = Stroke(2.5.dp.toPx()))
+            // The end: a small dark pin with a white dot, its tip on the spot.
+            val r = 8.dp.toPx()
+            val head = Offset(b.x, b.y - r * 2.2f)
+            val pin = Path().apply {
+                moveTo(b.x, b.y)
+                cubicTo(b.x - r * 0.9f, b.y - r * 1.1f, head.x - r, head.y + r * 0.6f, head.x - r, head.y)
+                arcTo(androidx.compose.ui.geometry.Rect(head, r), 180f, 180f, false)
+                cubicTo(head.x + r, head.y + r * 0.6f, b.x + r * 0.9f, b.y - r * 1.1f, b.x, b.y)
+                close()
+            }
+            drawPath(pin, ink)
+            drawPath(pin, androidx.compose.ui.graphics.Color.White, style = Stroke(1.5.dp.toPx()))
+            drawCircle(androidx.compose.ui.graphics.Color.White, r * 0.38f, head)
+        }
+        if (tiles.isNotEmpty()) Txt("© OpenStreetMap", T.rowSub.copy(fontSize = 9.sp, lineHeight = 11.sp), c.ink3,
+            Modifier.align(Alignment.BottomEnd).padding(6.dp).clip(RoundedCornerShape(4.dp)).background(c.card.copy(alpha = 0.8f)).padding(horizontal = 4.dp, vertical = 1.dp))
+    }
+}
+
 /** Fetches and keeps a few map tiles in memory for the session. */
 private object Tiles {
+    /** Every tile in a small block, at most 20, fetched together. */
+    suspend fun range(z: Int, xs: IntRange, ys: IntRange): Map<Pair<Int, Int>, ImageBitmap> = withContext(Dispatchers.IO) {
+        val n = 1 shl z
+        coroutineScope {
+            xs.flatMap { x -> ys.map { y -> x to y } }.take(20)
+                .map { k -> async { fetch(z, Math.floorMod(k.first, n), k.second)?.let { k to it } } }
+                .awaitAll().filterNotNull().toMap()
+        }
+    }
+
     private val cache = object : LinkedHashMap<String, ImageBitmap>(32, 0.75f, true) {
-        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 24
+        override fun removeEldestEntry(e: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 48
     }
 
     suspend fun around(z: Int, x: Int, y: Int): Map<Pair<Int, Int>, ImageBitmap> = withContext(Dispatchers.IO) {
