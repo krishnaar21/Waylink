@@ -79,6 +79,40 @@ struct RidesScreen: View {
                     Txt("Your first ride shows up here, route and all.", T.row.with(size: 14.5), c.ink3).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).padding(.horizontal, 22).padding(.vertical, 30).card(20)
+            } else if embedded, let last = v.trips.first {
+                // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.
+                LastRide(t: last, f: f) { nav.openSheet("trip-detail:\(last.id)") }
+                Gap(12)
+                let cal = Calendar.current
+                let mStart = Int((cal.date(from: cal.dateComponents([.year, .month], from: Date())) ?? Date()).timeIntervalSince1970 * 1000)
+                let mo = periodStats(v.trips, from: mStart)
+                let mName = Date().formatted(.dateTime.month(.wide))
+                VStack(alignment: .leading, spacing: 0) {
+                    CardTitle("Earlier") { Txt(plural(v.trips.count - 1, "ride", "rides"), T.eyebrow.with(size: 14), c.ink3) }
+                        .padding(.horizontal, 16).padding(.top, 16)
+                    if v.trips.count > 1 {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(v.trips.dropFirst().prefix(shown).enumerated()), id: \.element.id) { i, t in
+                                if i > 0 { Hairline(start: 96) }
+                                RideRow(t: t, f: f) { nav.openSheet("trip-detail:\(t.id)") }
+                            }
+                        }
+                        .padding(.horizontal, 4)
+                    } else {
+                        Txt("Older rides show up here.", T.rowSub, c.ink3).padding(.horizontal, 16).padding(.vertical, 10)
+                    }
+                    sentence([("\(mName) so far: ", false), ("\(f.num(mo.km, mo.km < 100 ? 1 : 0)) km", true), (" over ", false),
+                              (plural(mo.rides, "ride", "rides"), true), (", \(dur(mo.sec)) in the saddle.", false)], ink: c.ink, grey: c.ink3)
+                        .lineSpacing(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(c.inkA(0.045))
+                        .overlay(alignment: .top) { Hairline() }
+                }
+                .card(24)
+                .task(id: v.trips.count) {
+                    while shown < v.trips.count { try? await Task.sleep(nanoseconds: 16_000_000); shown += 24 }
+                }
             } else {
                 // Every ride is listed, but only the first screenful draws on the frame the tab opens.
                 LazyVStack(spacing: 0) {
@@ -147,6 +181,42 @@ struct RidesScreen: View {
             t = Text(verbatim: "You’ve ridden ") + Text(verbatim: "\(f.num(tot, tot < 100 ? 1 : 0)) km").underline(true, color: c.accent) + Text(verbatim: tail + ".")
         }
         return t.font(font).foregroundStyle(c.ink).lineSpacing(T.serif.lineHeight.map { $0 - T.serif.size * 1.2 } ?? 0)
+    }
+}
+
+/// The newest ride on the Ride tab: its track inset 8 inside the card, then the title and three numbers.
+private struct LastRide: View {
+    let t: Trip
+    let f: Fmt
+    let action: () -> Void
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Sketch(pts: t.pts, large: true).frame(height: 160).frame(maxWidth: .infinity)
+                .background(c.bg).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(8)
+            VStack(alignment: .leading, spacing: 0) {
+                Txt("Last ride · \(dMed(t.start)), \(tShort(t.start))", T.rowSub, c.ink3, maxLines: 1)
+                Txt(t.title, T.rowTitle.with(size: 18, lineHeight: 24), c.ink, maxLines: 1).padding(.top, 2)
+                Hairline().padding(.vertical, 12)
+                HStack(alignment: .top, spacing: 0) {
+                    cell("Distance", f.num(t.km, 1), "km")
+                    cell("Time", dur(t.sec), "")
+                    cell("Top", f.num(t.top), "km/h")
+                }
+            }
+            .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 16)
+        }
+        .card(24)
+        .contentShape(Rectangle())
+        .pressable(label: "Last ride, \(t.title)", scale: 0.99, action: action)
+    }
+    private func cell(_ label: String, _ v: String, _ unit: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Txt(label, T.rowSub, c.ink3, maxLines: 1)
+            BigValue(value: v, unit: unit.isEmpty ? nil : unit, size: 20)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
