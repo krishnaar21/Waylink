@@ -152,6 +152,8 @@ fun RouteMap(pts: List<List<Double>>, modifier: Modifier = Modifier) {
         }
         val blue = androidx.compose.ui.graphics.Color(0xFF2F6FD6)
         val ink = c.ink
+        // The map in black and white with only the ride in colour (Krishna, 12-13).
+        val grey = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) }
         Canvas(Modifier.matchParentSize().pointerInput(fit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
@@ -172,7 +174,7 @@ fun RouteMap(pts: List<List<Double>>, modifier: Modifier = Modifier) {
             tiles.forEach { (k, img) ->
                 val left = ox + ((k.first - cx) * tilePx).toFloat()
                 val top = oy + ((k.second - cy) * tilePx).toFloat()
-                drawImage(img, dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize(tilePx.toInt() + 1, tilePx.toInt() + 1))
+                drawImage(img, dstOffset = IntOffset(left.toInt(), top.toInt()), dstSize = IntSize(tilePx.toInt() + 1, tilePx.toInt() + 1), colorFilter = grey)
             }
             val path = Path().apply { for (i in p.indices) { val o = at(i); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) } }
             drawPath(path, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f), style = Stroke(7.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))

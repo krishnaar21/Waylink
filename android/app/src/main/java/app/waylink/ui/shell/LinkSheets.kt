@@ -93,33 +93,32 @@ private fun ColumnScope.BikeSheet(s: AppState, live: Live, vm: AppViewModel, nav
     }
     Spacer(Modifier.height(12.dp))
     Txt(lead, T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(20.dp))
+    // One main button; everything else is a quieter row (Krishna, 12-13: every button looked the same).
     when (st) {
         LinkState.CONNECTED -> Btn("Disconnect", { vm.disconnect(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
         LinkState.CONNECTING, LinkState.SCANNING, LinkState.RECONNECTING ->
             Btn(if (st == LinkState.CONNECTING) "Cancel" else "Stop", { vm.disconnect() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
         LinkState.IDLE -> if (vm.btSupported()) {
-            if (known) {
-                Btn("Reconnect", { vm.reconnect(); nav.close() }, Modifier.fillMaxWidth(), icon = "bt")
-                Spacer(Modifier.height(8.dp))
-                Btn("Pair another bike", { nav.open("pick") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
-            } else Btn("Pair a bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
+            if (known) Btn("Reconnect", { vm.reconnect(); nav.close() }, Modifier.fillMaxWidth(), icon = "bt")
+            else Btn("Pair a bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
         }
     }
-    if (!live.simulated || st != LinkState.CONNECTED) {
-        Spacer(Modifier.height(8.dp))
-        Btn("Use the simulated bike", { vm.simOn(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
-    }
-    if (known || live.simulated) {
-        Spacer(Modifier.height(8.dp))
-        Btn("Forget this bike", { vm.forgetBike(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
-    }
-    // .divider + .sheet-row: the connection log, one tap away
-    Spacer(Modifier.height(20.dp))
-    Hairline()
-    Row(Modifier.fillMaxWidth().pressable(label = "Connection log", scale = 1f) { nav.open("log") }.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Txt("Connection log", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), c.ink, Modifier.weight(1f))
-        Ic("chev", size = 16.dp, tint = c.ink3)
+    Spacer(Modifier.height(16.dp))
+    ListCard(rows = true) {
+        if (known && vm.btSupported() && st == LinkState.IDLE) {
+            ListRow("Pair another bike", icon = "bt", onClick = { nav.open("pick") })
+            Hairline()
+        }
+        if (!live.simulated || st != LinkState.CONNECTED) {
+            ListRow("Use the simulated bike", icon = "sparkles", chevron = false, onClick = { vm.simOn(); nav.close() })
+            Hairline()
+        }
+        ListRow("Connection log", icon = "list", onClick = { nav.open("log") })
+        if (known || live.simulated) {
+            Hairline()
+            ListRow("Forget this bike", icon = "trash", danger = true, chevron = false, onClick = { vm.forgetBike(); nav.close() })
+        }
     }
 }
 

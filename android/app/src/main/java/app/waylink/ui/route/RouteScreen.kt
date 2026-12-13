@@ -211,8 +211,7 @@ private fun Planner(
         }
         AttentionChip(s, live, openSheet)
         Spacer(Modifier.height(if (attentionOf(androidx.compose.ui.platform.LocalContext.current, s, live) == null) 0.dp else 12.dp))  // only under a chip
-        // The plan card (r35 Ride 2): search with Paste link, saved places as chips, then Ride with Waylink and a map button.
-        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        // The plan card (r35 Ride 2): search (takes a pasted Maps link), saved places as chips, then Ride with Waylink.
         Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.05f)).padding(start = 16.dp, end = 8.dp),
@@ -220,7 +219,7 @@ private fun Planner(
             ) {
                 app.waylink.ui.today.Magnifier(c.ink3)
                 Box(Modifier.weight(1f)) {
-                    if (dest.isEmpty()) Txt("Where to?", T.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Medium), c.ink3, maxLines = 1)
+                    if (dest.isEmpty()) Txt("Search or paste a Maps link", T.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Medium), c.ink3, maxLines = 1)
                     androidx.compose.foundation.text.BasicTextField(
                         dest, { x ->
                             dest = x.take(600)
@@ -234,12 +233,8 @@ private fun Planner(
                         keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { rideWaylink() }),
                     )
                 }
-                if (dest.isEmpty()) Txt("Paste link", T.rowSub.copy(fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold), c.ink2,
-                    Modifier.height(32.dp).clip(RoundedCornerShape(7.dp)).background(c.inkA(0.06f)).pressable(label = "Paste a Maps link", scale = 0.94f) {
-                        val t = clip.getText()?.text?.trim().orEmpty()
-                        if (t.isNotEmpty()) dest = t.take(600) else vm.toast("Nothing to paste.")
-                    }.padding(horizontal = 11.dp).wrapContentHeight(Alignment.CenterVertically), maxLines = 1)
-                else Box(Modifier.size(32.dp).pressable(label = "Clear", scale = 0.9f) { dest = ""; hits = emptyList() }, contentAlignment = Alignment.Center) { Ic("x", size = 14.dp, tint = c.ink3) }
+                // No Paste button: the field takes a pasted link (Krishna, 12-13: too many touch points).
+                if (dest.isNotEmpty()) Box(Modifier.size(32.dp).pressable(label = "Clear", scale = 0.9f) { dest = ""; hits = emptyList() }, contentAlignment = Alignment.Center) { Ic("x", size = 14.dp, tint = c.ink3) }
             }
             // Saved places that match come first, then search results.
             val q = dest.trim()
@@ -281,20 +276,25 @@ private fun Planner(
                         Txt(p.name, T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink2, maxLines = 1)
                     }
                 }
-                Row(
-                    Modifier.height(36.dp).widthIn(min = 36.dp).clip(RoundedCornerShape(999.dp)).background(c.inkA(0.05f))
-                        .pressable(label = "Add a place", scale = 0.95f) { openSheet("place:new") }.padding(horizontal = if (s.places.isEmpty()) 12.dp else 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                // Only with no places yet; after that, places are added from the link under Ride with Waylink or a place's sheet.
+                if (s.places.isEmpty()) Row(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(999.dp)).background(c.inkA(0.05f))
+                        .pressable(label = "Save a place", scale = 0.95f) { openSheet("place:new") }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Ic("plus", size = 15.dp, tint = c.ink2)
-                    if (s.places.isEmpty()) Txt("Save a place", T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink2, maxLines = 1)
+                    Txt("Save a place", T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink2, maxLines = 1)
                 }
             }
-            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Waylink's own navigation is the main action; the maps app (its turns read from its notification) is the other way.
-                Btn(if (way.planning) "Finding your route…" else "Ride with Waylink", rideWaylink, Modifier.weight(1f).alpha(if (way.planning) 0.6f else 1f), icon = "nav")
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.06f)).pressable(label = "Open in ${src.name}", scale = 0.94f) { openMaps() }, contentAlignment = Alignment.Center) {
-                    Ic(app.waylink.ui.route.navIcon(src), size = 20.dp, tint = c.ink)
+            // The ride buttons show once there's somewhere to go (Krishna, 12-13: too many touch points).
+            androidx.compose.animation.AnimatedVisibility(dest.isNotBlank(), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+                Column(Modifier.padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Waylink's own navigation is the main action; the maps app (its turns read from its notification) is the other way.
+                    Btn(if (way.planning) "Finding your route…" else "Ride with Waylink", rideWaylink, Modifier.fillMaxWidth().alpha(if (way.planning) 0.6f else 1f), icon = "nav")
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        LinkText("Open in ${src.name}", { openMaps() })
+                        if (s.places.isNotEmpty()) LinkText("Save a place", { openSheet("place:new") })
+                    }
                 }
             }
         }
@@ -389,7 +389,8 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
                 Btn(if (way.demo) "Stop" else "Fake", vm::toggleDemo, kind = if (way.demo) BtnKind.ACCENT else BtnKind.LINE, icon = if (way.demo) "stop" else "play", small = true)
                 Spacer(Modifier.width(8.dp))
             }
-            Btn("End", { vm.endNav(); vm.toast(if (n.mode == "maps") "Stopped. $srcName keeps guiding on the phone." else "Navigation ended.") }, kind = BtnKind.LINE, icon = "x", small = true)
+            // Waylink's own route asks first (Krishna, 12-13); following a maps app just stops reading it.
+            Btn("End", { if (n.mode == "maps") { vm.endNav(); vm.toast("Stopped. $srcName keeps guiding on the phone.") } else openSheet("nav-end") }, kind = BtnKind.LINE, icon = "x", small = true)
         }
         Column(Modifier.fillMaxWidth().card(20.dp).padding(22.dp)) {
             // The arrow takes the top-right corner; the bike status and the distance stack on the left.

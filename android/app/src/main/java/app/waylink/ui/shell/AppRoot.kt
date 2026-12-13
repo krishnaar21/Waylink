@@ -482,6 +482,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         var lastTap by remember { mutableStateOf(0L) }
         val inner = page != null || tab == Tab.ALERTS
         TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin || (floatBar && inner), sub = inner,
+            quiet = barTab == Tab.RIDE && page == null && live.nav != null,
             // On an inner page (and Alerts) the bar stays folded to one back circle (Krishna, 2026-12-12/13).
             onExpand = { if (page != null) page = null else if (tab == Tab.ALERTS) tab = backTab else barMin = false }, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
@@ -600,6 +601,15 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
                 Btn("Keep them", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
             }
         }
+        // End asks first (Krishna, 12-13).
+        "nav-end" -> SheetSpec("End this route?", "Navigation") {
+            Spacer(Modifier.height(12.dp))
+            Txt("Turns stop on the phone and the bike. Your ride keeps recording if it is on.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(24.dp))
+            Btn("End route", { nav.close(); vm.endNav(); vm.toast("Navigation ended.") }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+            Spacer(Modifier.height(8.dp))
+            Btn("Keep going", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+        }
         // A notification on Alerts opens what it was (Krishna, 12-13: taps went nowhere).
         "alert-item" -> {
             val parts = arg.split("|", limit = 3)
@@ -674,8 +684,11 @@ internal fun TabBar(
     onCircle: () -> Unit = {}, onCircleLong: () -> Unit = {},
     /** An inner page's main add action: + in the round button on the right (Krishna, 12-13: not up in the header). */
     fab: Pair<String, () -> Unit>? = null,
+    /** En route (Krishna, 12-13): the bar stays folded to the current tab, with no round button; a tap opens it. */
+    quiet: Boolean = false,
     onTab: (Tab) -> Unit,
 ) {
+    var peek by remember(quiet, current) { mutableStateOf(false) }
     val c = W.c
     val v = s.vehicle
     val needs = app.waylink.core.needsYou(v) > 0 || app.waylink.core.fuelStats(v).onReserve
@@ -693,7 +706,7 @@ internal fun TabBar(
         Box(modifier.fillMaxWidth()) {
             // 0 = full bar, 1 = one circle. A soft spring, so the bar folds into the current tab like iOS.
             val m by androidx.compose.animation.core.animateFloatAsState(
-                if (minimized) 1f else 0f,
+                if (minimized || (quiet && !peek)) 1f else 0f,
                 androidx.compose.animation.core.spring(dampingRatio = 0.82f, stiffness = 380f), label = "barmin",
             )
             // The page-colour ground behind the bar and the circles.
@@ -728,7 +741,7 @@ internal fun TabBar(
                     // Folded: the current tab alone in its pill; a tap opens the bar again.
                     if (m > 0.5f) Box(
                         Modifier.fillMaxSize().graphicsLayer { alpha = (m - 0.5f) * 2f }
-                            .clickable(onClickLabel = if (sub) "Back" else "Show tabs", role = Role.Button, onClick = onExpand),
+                            .clickable(onClickLabel = if (sub) "Back" else "Show tabs", role = Role.Button, onClick = { if (quiet && !sub) peek = true else onExpand() }),
                         contentAlignment = Alignment.Center,
                     ) {
                         // On an inner page: a back arrow to the tab's main page. Otherwise the current tab.
@@ -744,7 +757,7 @@ internal fun TabBar(
                 }
                 Spacer(Modifier.weight(1f))
                 // On an inner page the bar is one circle, the back button (Krishna, 2026-12-13).
-                if (!sub) BarCircle(current, onCircle, onCircleLong)
+                if (!sub && !quiet) BarCircle(current, onCircle, onCircleLong)
                 else if (fab != null) BarCircle(current, fab.second, {}, plusLabel = fab.first)
             }
         }

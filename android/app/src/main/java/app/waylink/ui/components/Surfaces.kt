@@ -159,7 +159,7 @@ fun Sheet(
                     // .sheet-head: min 42 tall, padding 2 16 8 24 (16 with a back button), 10 apart; title 24/1.1; sub 15 ink-3 right under it
                     Row(
                         // One header row edge to edge with the cards (Krishna, 12-13, round 2), a smaller gap under it.
-                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 6.dp).heightIn(min = 42.dp),
+                        Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 6.dp).heightIn(min = 42.dp), // a little more side room (Krishna, 12-13 round 3)
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onBack != null) {

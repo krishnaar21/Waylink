@@ -290,8 +290,11 @@ private fun BikeCard(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelS
                     ThickChevron(c.ink2)
                 }
                 Spacer(Modifier.height(8.dp))
-                lifetimeLines(veh, fs, f, s.country.cur).forEach { line ->
-                    androidx.compose.foundation.text.BasicText(sentence(line, c.ink, c.ink3), Modifier.padding(bottom = 3.dp), style = T.body.copy(fontSize = 15.5.sp, lineHeight = 21.sp))
+                // Grey labels in one column, black values in the next (Krishna, 12-13: mixed colours were hard to read).
+                val lines = lifetimeLines(veh, fs, f, s.country.cur)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { lines.forEach { Txt(it.first, T.row.copy(fontSize = 15.sp), c.ink3, maxLines = 1) } }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { lines.forEach { Txt(it.second, T.row.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink, maxLines = 1) } }
                 }
             }
             Spacer(Modifier.width(12.dp))
@@ -316,12 +319,12 @@ internal fun ThickChevron(tint: Color) {
     }
 }
 
-/** Lifetime numbers as three short lines: distance and rides, mileage, fuel spend. */
-private fun lifetimeLines(v: app.waylink.core.Vehicle, fs: app.waylink.core.FuelStats, f: Fmt, cur: String): List<List<Pair<String, Boolean>>> {
+/** Lifetime numbers as three label / value lines: distance and rides, mileage, fuel spend. */
+private fun lifetimeLines(v: app.waylink.core.Vehicle, fs: app.waylink.core.FuelStats, f: Fmt, cur: String): List<Pair<String, String>> {
     val rides = v.trips.size
-    val out = mutableListOf(listOf("${f.num(v.odo)} km" to true) + (if (rides > 0) listOf(" in " to false, (if (rides == 1) "1 ride" else "$rides rides") to true) else emptyList()))
-    (fs.lifetime ?: fs.avg)?.let { out += listOf("Averaging " to false, "${f.num(it, 1)} km/L" to true) }
-    if (fs.totalSpent > 0) out += listOf("$cur${f.short(fs.totalSpent)}" to true, " on fuel so far" to false)
+    val out = mutableListOf("Ridden" to "${f.num(v.odo)} km" + (if (rides > 0) " · ${if (rides == 1) "1 ride" else "$rides rides"}" else ""))
+    (fs.lifetime ?: fs.avg)?.let { out += "Mileage" to "${f.num(it, 1)} km/L" }
+    if (fs.totalSpent > 0) out += "On fuel" to "$cur${f.short(fs.totalSpent)}"
     return out
 }
 

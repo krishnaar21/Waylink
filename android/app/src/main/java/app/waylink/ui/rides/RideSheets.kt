@@ -64,10 +64,14 @@ fun rideSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Sheet
         // Every ride in one sheet, opened from the Last ride card (Krishna, 12-13: room for the charts on the page).
         "rides-all" -> SheetSpec("Your rides", "${app.waylink.core.plural(v.trips.size, "ride", "rides")} · newest first") {
             val f = app.waylink.core.Fmt(s.country.locale)
-            app.waylink.ui.components.ListCard(rows = true) {
-                v.trips.forEachIndexed { i, t ->
-                    if (i > 0) app.waylink.ui.components.Hairline()
-                    EarlierRow(t, f) { nav.open("trip-detail:${t.id}") }
+            // Week by week, newest first (Krishna, 12-13), each with its rides and distance.
+            ridesByWeek(v.trips).forEachIndexed { i, (title, ts) ->
+                if (i > 0) Spacer(Modifier.height(12.dp))
+                app.waylink.ui.components.ListCard(title = "$title · ${app.waylink.core.plural(ts.size, "ride", "rides")}, ${f.num(ts.sumOf { it.km }, 0)} km") {
+                    ts.forEachIndexed { j, t ->
+                        if (j > 0) app.waylink.ui.components.Hairline()
+                        EarlierRow(t, f) { nav.open("trip-detail:${t.id}") }
+                    }
                 }
             }
         }
@@ -185,4 +189,28 @@ private fun RenameBody(t: Trip, vm: AppViewModel, nav: SheetNav) {
     Box(Modifier.padding(top = 18.dp)) { Input(name, { name = it }, placeholder = t.title, label = "Ride name", maxLength = 60) }
     Spacer(Modifier.height(24.dp))
     Btn("Save", { vm.renameTrip(t.id, name); nav.back() }, Modifier.fillMaxWidth())
+}
+
+/** Rides grouped by week (Monday first): "This week", "Last week", then "1 – 7 Dec". */
+internal fun ridesByWeek(trips: List<app.waylink.core.Trip>): List<Pair<String, List<app.waylink.core.Trip>>> {
+    val zone = java.time.ZoneId.systemDefault()
+    fun weekStart(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val thisWeek = java.time.LocalDate.now(zone).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val dm = java.time.format.DateTimeFormatter.ofPattern("d MMM")
+    val out = mutableListOf<Pair<java.time.LocalDate, MutableList<app.waylink.core.Trip>>>()
+    for (t in trips.sortedByDescending { it.start }) {
+        val ws = weekStart(t.start)
+        if (out.isNotEmpty() && out.last().first == ws) out.last().second += t else out += ws to mutableListOf(t)
+    }
+    return out.map { (ws, ts) ->
+        val days = java.time.temporal.ChronoUnit.DAYS.between(ws, thisWeek)
+        val end = ws.plusDays(6)
+        val title = when (days) {
+            0L -> "This week"
+            7L -> "Last week"
+            else -> "${if (ws.month == end.month) ws.dayOfMonth.toString() else ws.format(dm)} – ${end.format(dm)}"
+        }
+        title to ts.toList()
+    }
 }
