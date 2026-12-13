@@ -112,7 +112,7 @@ private struct BikeCard: View {
                     }
                     .contentShape(Rectangle())
                     .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
-                    if veh.display { LinkLine() } else { Txt(veh.plate.isBlank ? modelName(s, s.model) : veh.plate, T.rowSub, c.ink3, maxLines: 1) }
+                    if veh.display { BikeLinkLine() } else { Txt(veh.plate.isBlank ? modelName(s, s.model) : veh.plate, T.rowSub, c.ink3, maxLines: 1) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 BikeArt(radius: 0, colour: veh.colour, photo: veh.photo, bare: true).frame(width: 92, height: 80)
@@ -143,7 +143,7 @@ private func lifetimeParts(veh: Vehicle, fs: FuelStats, f: Fmt, cur: String) -> 
 }
 
 /// The link state under the bike name, and its one action as a small pill.
-private struct LinkLine: View {
+private struct BikeLinkLine: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
