@@ -169,7 +169,8 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
     val day = 86_400_000L
     val slots = listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title)
     val hot = slots.firstOrNull { (slot, _) -> s.glove.firstOrNull { it.slot == slot }?.expiry?.let { it - now < 30 * day } ?: false }
-    val rest = slots.filter { it.first != hot?.first }
+    val rest = slots.filter { sw -> sw.first != hot?.first && s.glove.any { it.slot == sw.first } }
+    val missing = slots.firstOrNull { sw -> s.glove.none { it.slot == sw.first } }
     Spacer(Modifier.height(16.dp))
     val hd = hot?.let { h -> s.glove.firstOrNull { it.slot == h.first } }
     val e = hd?.expiry
@@ -190,13 +191,13 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
                 Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(CircleShape).background(tone))
             }
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Update", { nav.open("doc:${hot.first}") }, Modifier.weight(1f))
-                Btn("View copy", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), kind = BtnKind.LINE)
+                Btn("Renew", { nav.open("doc:${hot.first}") }, Modifier.weight(1f))
+                Btn("View copy", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), kind = BtnKind.SOFT)
             }
         }
         Spacer(Modifier.height(12.dp))
     }
-    Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+    if (rest.isNotEmpty()) Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
         app.waylink.ui.today.CardTitle(if (hot == null) "Your papers" else "All good")
         rest.forEachIndexed { i, (slot, who) ->
             if (i > 0) Hairline()
@@ -217,6 +218,20 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
                 }
                 Ic("chev", size = 15.dp, tint = c.ink4)
             }
+        }
+    }
+    // Papers not added yet: one dashed button (r35).
+    if (missing != null) {
+        val dash = c.inkA(0.18f)
+        Row(
+            Modifier.padding(top = 12.dp).fillMaxWidth().height(52.dp).drawBehind {
+                drawRoundRect(dash, cornerRadius = androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+            }.pressable(label = "Add a paper", scale = 0.98f) { nav.open("doc:${missing.first}") },
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ic("plus", size = 16.dp, tint = c.ink3)
+            Txt("Add a paper", T.rowTitle.copy(fontSize = 14.5.sp), c.ink3)
         }
     }
     Txt("Offline copies of your papers, for a quick check.", T.note, c.ink3, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))

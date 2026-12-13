@@ -107,7 +107,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
             }
             BasicText(sentence(parts, c.ink, c.ink3), Modifier.fillMaxWidth().padding(top = 12.dp), style = T.body.copy(fontSize = 16.sp, lineHeight = 23.sp))
             Column(Modifier.padding(top = 14.dp).bleedX(16)) {
-                Hairline()
+                TrayLine()
                 Column(Modifier.fillMaxWidth().background(c.inkA(0.045f)).padding(4.dp)) {
                     ListRow("Odometer", icon = "gauge", end = "${f.num(Math.floor(v.odo))} km", onClick = { sheet("odo") })
                     Hairline()
@@ -213,4 +213,14 @@ private fun Modifier.bleedX(dp: Int): Modifier = this.layout { measurable, const
     val w = constraints.maxWidth + extra
     val p = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
     layout(constraints.maxWidth, p.height) { p.place(-(extra / 2), 0) }
+}
+
+/** The tray's top edge: a lighter dashed line, square to the card's sides (r35). */
+@Composable
+private fun TrayLine() {
+    val line = W.c.inkA(0.07f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+        drawLine(line, androidx.compose.ui.geometry.Offset(0f, 0.5f), androidx.compose.ui.geometry.Offset(size.width, 0.5f), 1.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+    }
 }

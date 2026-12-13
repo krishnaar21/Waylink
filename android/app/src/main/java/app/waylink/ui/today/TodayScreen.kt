@@ -349,7 +349,7 @@ private fun Tray(live: Live, act: TodayActions) {
         Triple("grid", "More", "quick"),
     )
     Column(Modifier.padding(top = 14.dp).bleed(16)) {
-        Hairline()
+        TrayLine()
         Row(
             Modifier.fillMaxWidth().background(c.inkA(0.045f)).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -603,4 +603,14 @@ internal fun greeting(name: String, hour: Int = java.time.LocalTime.now().hour):
     val part = when (hour) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..21 -> "Evening"; else -> "Night" }
     val first = name.trim().substringBefore(' ')
     return if (first.isEmpty()) (if (part == "Night") "Good night" else "Good ${part.lowercase()}") else "$part, $first"
+}
+
+/** The tray's top edge: a lighter dashed line, square to the card's sides (r35). */
+@Composable
+private fun TrayLine() {
+    val line = W.c.inkA(0.07f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
+        drawLine(line, androidx.compose.ui.geometry.Offset(0f, 0.5f), androidx.compose.ui.geometry.Offset(size.width, 0.5f), 1.dp.toPx(),
+            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+    }
 }
