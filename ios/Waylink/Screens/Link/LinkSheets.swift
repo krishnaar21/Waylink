@@ -17,7 +17,7 @@ func linkSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         }
         return SheetSpec(title, "Bluetooth · \(vehicleTitle(s))") { BikeSheetBody() }
     case "pick", "pick-all":
-        return SheetSpec("Choose your bike", "Bluetooth") { PickBody(all: key == "pick-all") }
+        return SheetSpec("Pair a bike", "Bluetooth") { PickBody(all: key == "pick-all") }
     default: return nil
     }
 }
@@ -101,19 +101,25 @@ private struct PickBody: View {
                 Gap(20)
                 Btn("Search again", icon: "btSearch", fill: true) { m.pair(all) }
             } else {
-                Txt(all ? "All nearby devices. Your bike may show as a short code." : "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2).noteInset()
-                Gap(16)
-                ListCard(flat: true) {
-                    ForEach(Array(live.found.enumerated()), id: \.element.id) { i, b in
-                        if i > 0 { Hairline(start: 66) }
-                        ListRow(b.name, desc: signal(b.rssi), icon: "bt", onClick: { m.connectTo(b); nav.close() }) { EmptyView() }
+                // r35: a scan card with a soft pulse, the devices in a titled card, then the simulated bike.
+                ScanCard(scanning: scanning, all: all, none: live.found.isEmpty)
+                if !live.found.isEmpty {
+                    Gap(12)
+                    ListCard(flat: true, title: "Nearby devices") {
+                        ForEach(Array(live.found.enumerated()), id: \.element.id) { i, b in
+                            if i > 0 { Hairline() }
+                            ListRow(b.name, desc: signal(b.rssi), icon: "bt", onClick: { m.connectTo(b); nav.close() }) { EmptyView() }
+                        }
                     }
-                    if !live.found.isEmpty && scanning { Hairline(start: 66) }
-                    if scanning { SearchingRow() }
-                    else if live.found.isEmpty { ListRow("No bike found", desc: "Ignition on? Then search again.", icon: "btSearch", chevron: false) { EmptyView() } }
                 }
-                Gap(20)
-                if !scanning { Btn("Search again", icon: "btSearch", fill: true) { m.pair(all) } }
+                Gap(12)
+                ListCard(flat: true, rows: true) {
+                    ListRow("Use the simulated bike", desc: "Try Waylink without the bike", icon: "bolt") { m.simOn(); nav.close() }
+                }
+                if !scanning {
+                    Gap(12)
+                    Btn("Search again", kind: .soft, icon: "btSearch", fill: true) { m.pair(all) }
+                }
             }
         }
         .onAppear { guard !started else { return }; started = true; m.pair(all) }
@@ -121,6 +127,36 @@ private struct PickBody: View {
     }
 
     private func signal(_ rssi: Int) -> String { rssi >= -60 ? "Strong signal" : rssi >= -75 ? "Good signal" : "Weak signal" }
+}
+
+/// .scan: a 52 soft circle that breathes while looking, then what to do.
+private struct ScanCard: View {
+    let scanning: Bool
+    let all: Bool
+    let none: Bool
+    @Environment(\.w) private var c
+    @State private var pulse = false
+    var body: some View {
+        HStack(spacing: 14) {
+            Ic(scanning ? "btSearch" : "bt", size: 18, tint: c.ink2)
+                .frame(width: 52, height: 52)
+                .background(c.inkA(0.06), in: Circle())
+                .background(Circle().fill(c.inkA(0.04)).padding(scanning && pulse ? -10 : -6))
+            VStack(alignment: .leading, spacing: 1) {
+                Txt(scanning ? "Looking for bikes…" : none ? "No bike found" : "Done looking", T.body.with(size: 15.5, weight: 600, lineHeight: 21), c.ink, maxLines: 1)
+                Txt(scanning ? (all ? "All nearby devices. Up to 15 seconds." : "Switch on the ignition. Up to 15 seconds.") : "Ignition on? Then search again.",
+                    T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16).padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(16)
+        .onAppear {
+            guard !Motion.still else { return }
+            withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
 }
 
 private struct SearchingRow: View {

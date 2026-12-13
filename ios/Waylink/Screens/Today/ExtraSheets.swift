@@ -14,9 +14,9 @@ func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     switch key.substringBefore(":") {
     case "parking":
         if v.parking == nil || arg == "new" { return SheetSpec("Save parking", nil) { ParkingNew() } }
-        return SheetSpec("Parking", nil) { ParkingBody() }
+        return SheetSpec("Parking", clip(vehicleTitle(s), 18)) { ParkingBody() }
     case "rec-start":
-        return SheetSpec("Start recording?", nil) { RecStartBody() }
+        return SheetSpec("Record a ride", clip(vehicleTitle(s), 18)) { RecStartBody() }
     case "glovebox":
         return SheetSpec("Papers", clip(vehicleTitle(s), 18)) { GloveBody() }
     case "doc":
@@ -33,13 +33,22 @@ private struct RecStartBody: View {
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Gap(8)
-            Txt("Logs your route with GPS. Keep the phone on you.", T.sheetLead.with(size: 15, lineHeight: 22), c.ink2).noteInset()
-            Gap(22)
-            Btn("Start recording", icon: "play", fill: true) { nav.close(); nav.beginRec() }
-            Gap(8)
-            Btn("Not now", kind: .line, fill: true) { nav.back() }
+        VStack(alignment: .leading, spacing: 12) {
+            // .recw (r35): a soft square with the record dot, the question, one line on what it does.
+            VStack(alignment: .leading, spacing: 4) {
+                Circle().fill(c.red).frame(width: 14, height: 14)
+                    .frame(width: 48, height: 48)
+                    .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                Txt("Start recording?", T.body.with(size: 18, weight: 650), c.ink).padding(.top, 10)
+                Txt("Logs your route by GPS. Keep the phone on you.", T.row.with(size: 13.5, lineHeight: 19), c.ink3)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(20)
+            HStack(spacing: 8) {
+                Btn("Not now", kind: .soft, fill: true) { nav.back() }
+                Btn("Start recording", icon: "play", fill: true) { nav.close(); nav.beginRec() }
+            }
         }
     }
 }
@@ -48,22 +57,37 @@ private struct ParkingBody: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
+    @State private var showPhoto = false
     var body: some View {
-        let f = m.fmt()
         if let p = m.s.vehicle.parking {
-            VStack(alignment: .leading, spacing: 0) {
-                Gap(8)
-                MapPeek(lat: p.lat, lng: p.lng)
-                Gap(14)
-                Txt(p.address ?? coords(p.lat, p.lng), T.rowTitle, c.ink, maxLines: 2)
-                Txt("Saved \(f.ago(p.ts)), at \(tShort(p.ts))", T.rowSub, c.ink3).padding(.top, 2)
-                if let ph = p.photo { ParkingPhoto(path: ph).padding(.top, 14) }
-                Gap(20)
-                Btn("Walk back with \(MapsApp.name)", icon: "map", fill: true) { walk(p) }
-                Gap(8)
+            VStack(alignment: .leading, spacing: 12) {
+                // .w-plan (r35): map inset 8 at the top of the card, then when and where, the photo, and Walk back.
+                VStack(alignment: .leading, spacing: 0) {
+                    MapPeek(lat: p.lat, lng: p.lng, height: 200).padding([.horizontal, .top], 8)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Txt("Parked \(tShort(p.ts))", T.body.with(size: 17, weight: 650), c.ink)
+                        Txt(p.address ?? coords(p.lat, p.lng), T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 2).padding(.top, 2)
+                        if let ph = p.photo {
+                            if showPhoto { ParkingPhoto(path: ph).padding(.top, 12) }
+                            HStack(spacing: 8) {
+                                Ic("camera", size: 17, tint: c.ink3)
+                                Txt(showPhoto ? "Hide the photo" : "Photo of the spot", T.row.with(size: 13.5, weight: 600), c.ink3, maxLines: 1)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.horizontal, 14).frame(height: 48)
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(c.inkA(0.18), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+                            .padding(.top, 12)
+                            .pressable(label: showPhoto ? "Hide the photo" : "Show the photo of the spot", scale: 0.98) { withAnimation(.easeOut(duration: 0.2)) { showPhoto.toggle() } }
+                        }
+                        Btn("Walk back with \(MapsApp.name)", icon: "map", fill: true) { walk(p) }.padding(.top, 12)
+                    }
+                    .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 16)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card(20)
                 HStack(spacing: 8) {
-                    Btn("Park again", kind: .line, icon: "pin", fill: true) { nav.open("parking:new") }
-                    Btn("Clear", kind: .line, fill: true) { m.clearParking(); nav.close() }
+                    Btn("Park again", kind: .soft, icon: "pin", fill: true) { nav.open("parking:new") }
+                    Btn("Clear", kind: .soft, icon: "x", fill: true) { m.clearParking(); nav.close() }
                 }
             }
         }

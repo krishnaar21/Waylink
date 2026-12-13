@@ -383,62 +383,36 @@ private struct WeatherBody: View {
         let hint = Weather.rideHint(d)
         let warn = d.code >= 61 || hint.matches("Rain likely|Thunder|Fog|Gusty|Hot")
         let rainMax = d.hours.map(\.rain).max() ?? 0
-        // .wx-big: a sage icon tile, the temperature at 52, the condition under it
-        HStack(spacing: 16) {
-            Ic(ic, size: 22, tint: c.sageInk)
-                .frame(width: 44, height: 44)
-                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(c.tintSage))
-            VStack(alignment: .leading, spacing: 4) {
-                Txt("\(Int(d.temp.rounded()))°", T.big(52), c.ink)
-                Txt(cond, T.body.with(size: 17, weight: 500, lineHeight: 25.5), c.ink2)
-            }
-        }
-        .padding(.top, 10)
-        // .wx-hint: amber when it matters, a soft ink tint when all is well
-        let fg = warn ? c.amber : c.ink2
-        HStack(alignment: .top, spacing: 8) {
-            Ic(warn ? "drops" : "check", size: 16, tint: fg).padding(.top, 2)
-            Txt(hint, T.row.with(size: 14.5, lineHeight: 20.3), fg).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 13).padding(.vertical, 11)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(warn ? c.tintAmber : c.inkA(0.06)))
-        .padding(.top, 16)
-        // .stat3: feels like, wind, rain chance
-        HStack(spacing: 0) {
-            ForEach(Array([("Feels like", "\(Int(d.feels.rounded()))°", ""), ("Wind", "\(Int(d.wind.rounded()))", "km/h"), ("Rain, 12 h", "\(rainMax)", "%")].enumerated()), id: \.offset) { i, e in
-                if i > 0 { c.line.frame(width: 0.5) }
-                VStack(alignment: .leading, spacing: 10) {
-                    Txt(e.0, T.eyebrow, c.ink3, maxLines: 1)
-                    BigValue(value: e.1, unit: e.2.isEmpty ? nil : e.2, size: 30)
+        let hrs = Array(d.hours.prefix(12))
+        let temps = hrs.compactMap(\.temp)
+        // r35: one card with the temperature and condition, a big grey icon, then the next 12 hours as a soft line.
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .bottom, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    BigValue(value: "\(Int(d.temp.rounded()))°", unit: cond.lowercased(), size: 28, unitSize: 12)
+                    Txt("Feels \(Int(d.feels.rounded()))° · wind \(Int(d.wind.rounded())) km/h · rain \(rainMax)%", T.row.with(size: 12.5, lineHeight: 17), c.ink3, maxLines: 2)
                 }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Ic(ic, size: 40, tint: c.ink2)
+            }
+            if temps.count >= 2 {
+                Hairline().padding(.top, 12).padding(.bottom, 4)
+                HourLine(hours: hrs, temps: temps, hf: Self.hf)
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .card(20, color: c.card)
-        .padding(.top, 16)
-        Gap(20)
-        Txt("Next 12 hours", T.eyebrow, c.ink3)
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(d.hours.prefix(12).enumerated()), id: \.offset) { i, h in
-                    VStack(spacing: 6) {
-                        Txt(i == 0 ? "Now" : Self.hf.string(from: Date(timeIntervalSince1970: Double(h.ts) / 1000)).lowercased(), T.eyebrow.with(size: 10, lineHeight: 15, tracking: 0.04), c.ink3, maxLines: 1)
-                        Ic(Weather.wmo(h.code, day: h.day).1, size: 20, tint: c.ink2)
-                        Txt(h.temp.map { "\(Int($0.rounded()))°" } ?? "–", T.body.with(size: 15, weight: 600, lineHeight: 20), c.ink)
-                        Txt(h.rain >= 20 ? "\(h.rain)%" : " ", TStyle(face: .mono, size: 10.5, weight: h.rain >= 50 ? 600 : 400, lineHeight: 14),
-                            h.rain >= 50 ? Color(red: 0x3B / 255, green: 0x6F / 255, blue: 0xD8 / 255) : c.ink3)
-                    }
-                    .padding(.vertical, 10).frame(width: 58)
-                    .card(16, color: c.raised)
-                }
-            }
-            .padding(.vertical, 4)
-        }
-        .padding(.top, 10)
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(20)
+        .padding(.top, 4)
+        // The ride hint in its own small card; amber words only when it matters.
+        Txt(hint, T.row.with(size: 14.5, lineHeight: 21), warn ? c.amber : c.ink2)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card(20)
+            .padding(.top, 12)
         Hint("Updated \(Fmt().ago(d.ts)) · Open-Meteo")
         Gap(12)
-        Btn(loading ? "Refreshing…" : "Refresh", kind: .line, icon: "refresh", fill: true) { m.refreshWeather() }
+        Btn(loading ? "Refreshing…" : "Refresh", kind: .soft, icon: "refresh", fill: true) { m.refreshWeather() }
         HStack(spacing: 8) {
             Ic("pin", size: 15, tint: c.ink3)
             Txt("Showing \(d.place.ifBlank("your location"))", T.row.with(size: 13.5), c.ink3, maxLines: 1).frame(maxWidth: .infinity, alignment: .leading)
@@ -448,6 +422,32 @@ private struct WeatherBody: View {
         .contentShape(Rectangle())
         .pressable(label: "Change place", scale: 1) { nav.close(); nav.showPage("profile") }
         .padding(.top, 14)
+    }
+}
+
+/// The next hours as a smooth temperature line, with "Now, 3 pm…" and the temperature under every third hour.
+private struct HourLine: View {
+    let hours: [Weather.Hour]
+    let temps: [Double]
+    let hf: DateFormatter
+    @Environment(\.w) private var c
+    var body: some View {
+        let idx = Array(stride(from: 0, to: hours.count, by: 3))
+        VStack(spacing: 6) {
+            Spark(vals: temps).stroke(c.ink, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                .frame(height: 44)
+                .accessibilityHidden(true)
+            HStack(spacing: 0) {
+                ForEach(idx, id: \.self) { i in
+                    let h = hours[i]
+                    VStack(alignment: i == 0 ? .leading : .center, spacing: 1) {
+                        Txt(h.temp.map { "\(Int($0.rounded()))°" } ?? "–", T.body.with(size: 13.5, weight: 600, lineHeight: 18), c.ink, maxLines: 1)
+                        Txt(i == 0 ? "Now" : hf.string(from: Date(timeIntervalSince1970: Double(h.ts) / 1000)).lowercased(), T.row.with(size: 11.5, lineHeight: 15), c.ink3, maxLines: 1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: i == 0 ? .leading : .center)
+                }
+            }
+        }
     }
 }
 

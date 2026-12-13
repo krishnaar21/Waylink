@@ -765,43 +765,43 @@ private struct SosSheet: View {
 
     var body: some View {
         let co = s.country, p = s.profile
-        Gap(16)
-        ListCard(flat: true) {
-            tel(co.amb, "Ambulance", "Medical emergency", "ambulance"); Hairline(start: 66)
-            tel(co.sos, "Emergency", "All services", "siren"); Hairline(start: 66)
-            tel(co.police, "Police", "Police help", "shield"); Hairline(start: 66)
-            tel(co.rsa, "Highway help", "Roadside assistance", "wrench"); Hairline(start: 66)
-            // A contact's number is long: it goes under the name, with a call button at the end.
+        let med = [p.blood.isEmpty ? nil : p.blood, p.medical.isEmpty ? "no notes yet" : p.medical].compactMap { $0 }.joined(separator: " · ")
+        // r35: the numbers in one card (ambulance first, its tile red), then your own people and facts in a second.
+        Gap(4)
+        ListCard(flat: true, rows: true) {
+            tel(co.amb, "Ambulance", "Medical emergency", "ambulance", red: true); Hairline()
+            tel(co.sos, "Emergency", "All services", "siren"); Hairline()
+            tel(co.police, "Police", "Police help", "shield"); Hairline()
+            tel(co.rsa, "Highway help", "Roadside assistance", "wrench")
+        }
+        Gap(12)
+        ListCard(flat: true, rows: true) {
             if !p.icePhone.isEmpty {
-                ListRow(p.iceName.ifEmpty("Emergency contact"), desc: p.icePhone + " · your emergency contact", icon: "heart", chevron: false, onClick: { NavApps.dial(p.icePhone) }) {
-                    Circle().fill(c.ink).frame(width: 36, height: 36).overlay(Ic("phone", size: 17, tint: c.bg)).padding(.leading, 10)
+                ListRow(p.iceName.ifEmpty("Emergency contact"), desc: "Emergency contact · tap to call", icon: "heart", chevron: false, onClick: { NavApps.dial(p.icePhone) }) {
+                    Ic("phone", size: 16, tint: c.ink2)
                 }
             } else {
                 ListRow("Add an emergency contact", desc: "Someone to call first", icon: "heart", onClick: profile)
             }
-            Hairline(start: 66)
+            Hairline()
             ListRow("Nearest hospitals", desc: "Nearest first, tap to go", icon: "hospital", onClick: nearby)
+            Hairline()
+            ListRow("Medical ID", desc: med, icon: "idcard", onClick: profile)
         }
-        Gap(12)
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 8) {
-                Txt("Blood group \(p.blood.ifEmpty("—"))", T.rowSub.with(size: 13, weight: 600), c.red)
-                    .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(c.tintRed, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Txt(p.medical.ifEmpty("No medical notes yet. Tap to add."), T.rowSub.with(size: 14, lineHeight: 20), c.ink3)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Ic("chev", size: 16, tint: c.ink4)
-        }
-        .padding(18)
-        .background(c.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .rowPress(label: "Medical ID", action: profile)
     }
 
-    private func tel(_ n: String, _ t: String, _ d: String, _ ic: String) -> some View {
-        ListRow(t, desc: d, icon: ic, chevron: false, onClick: { NavApps.dial(n) }) {
-            Txt(n, T.big(24), c.ink, maxLines: 1).padding(.leading, 10)
+    private func tel(_ n: String, _ t: String, _ d: String, _ ic: String, red: Bool = false) -> some View {
+        HStack(spacing: 12) {
+            IconTile(ic, size: 36, radius: 9, iconSize: 17, bg: red ? c.tintRed : c.inkA(0.06), tint: red ? c.red : c.ink2)
+            VStack(alignment: .leading, spacing: 1) {
+                Txt(t, T.body.with(size: 15.5, weight: 550, lineHeight: 21), c.ink, maxLines: 1)
+                Txt(d, T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Txt(n, T.body.with(size: 18, weight: 700), c.ink, maxLines: 1)
         }
+        .padding(.vertical, 11)
+        .rowPress(label: "Call \(t), \(n)") { NavApps.dial(n) }
     }
 }
 
