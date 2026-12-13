@@ -409,7 +409,7 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(if (photo != null) "Replace" else "Add photo", {
                 pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            }, kind = BtnKind.LINE, small = true, icon = "camera")
+            }, kind = BtnKind.SOFT, small = true, icon = "camera")
             if (photo != null) Btn("Remove", { src = null; cut = null }, kind = BtnKind.GHOST, small = true)
         }
         // On the phone, once, at pick time: the bike is cut out with a thin white border, like a sticker.
@@ -419,17 +419,19 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     // The default follows what Bajaj says about this model; the rider can still change it.
     val cx = Catalog.model(model).connect
     Spacer(Modifier.height(8.dp))
-    app.waylink.ui.components.ListCard(flat = true) {
+    // The note lives inside the card, under the switch it explains (Krishna, 2026-12-13: it looked loose below).
+    app.waylink.ui.components.ListCard(flat = true, rows = true) {
         app.waylink.ui.components.ListRow("Bluetooth display", if (cx != null) "${cx.since} models onward" else "Not confirmed for this bike",
-            icon = "bt", chevron = false, compact = true, trailing = { app.waylink.ui.components.Switch(display, "Bluetooth display", { display = !display }) })
+            icon = "bt", chevron = false, trailing = { app.waylink.ui.components.Switch(display, "Bluetooth display", { display = !display }) })
+        app.waylink.ui.components.Hairline()
+        Txt(when {
+            !display -> "Calls, chats and turns stay on the phone."
+            cx == null -> "Keep on only if your bike has a Bluetooth display."
+            else -> listOfNotNull("Turns".takeIf { cx.turns }, "calls".takeIf { cx.calls }, "SMS alerts".takeIf { cx.sms }, "music".takeIf { cx.music })
+                .joinToString(", ").replaceFirstChar { it.uppercase() } + " on the display. Source: ${cx.source}."
+        }, T.row.copy(fontSize = 12.5.sp, lineHeight = 17.sp), c.ink3, Modifier.padding(vertical = 11.dp))
     }
-    Txt(when {
-        !display -> "Calls, chats and turns stay on the phone."
-        cx == null -> "Keep on only if your bike has a Bluetooth display."
-        else -> listOfNotNull("Turns".takeIf { cx.turns }, "calls".takeIf { cx.calls }, "SMS alerts".takeIf { cx.sms }, "music".takeIf { cx.music })
-            .joinToString(", ").replaceFirstChar { it.uppercase() } + " on the display. Source: ${cx.source}."
-    }, T.rowSub.copy(fontSize = 12.sp, lineHeight = 16.sp), c.ink3, Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(16.dp))
     Btn(if (id == null) "Add to garage" else "Save", {
         val err = vm.saveVehicle(id, model, nick, plate, parseNum(odo), colour, photo, display, photoSrc = src)
         if (err != null) vm.toast(err) else nav.close()

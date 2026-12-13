@@ -208,7 +208,7 @@ fun PreviewBar(kind: String, onExit: () -> Unit, modifier: Modifier = Modifier) 
     ) {
         Ic("flask", size = 17.dp, tint = c.amber)
         Spacer(Modifier.width(10.dp))
-        Txt("Previewing ${if (kind == "empty") "the empty state" else "edge cases"}. Nothing is saved.", app.waylink.ui.theme.T.row, c.ink, Modifier.weight(1f))
+        Txt("Previewing ${if (kind == "empty") "the empty state" else if (kind == "demo") "demo data" else "edge cases"}. Nothing is saved.", app.waylink.ui.theme.T.row, c.ink, Modifier.weight(1f))
         Spacer(Modifier.width(10.dp))
         Chip("Exit", onExit)
     }

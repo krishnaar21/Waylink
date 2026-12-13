@@ -44,6 +44,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.waylink.ui.components.card
 import app.waylink.core.AppState
 import app.waylink.core.Settings
 import app.waylink.data.Live
@@ -54,8 +56,6 @@ import app.waylink.ui.components.ListRow
 import app.waylink.ui.components.LocalBigRowIcons
 import app.waylink.ui.components.Page
 import app.waylink.ui.components.PageHead
-import app.waylink.ui.components.SectionGap
-import app.waylink.ui.components.SectionHead
 import app.waylink.ui.components.Switch
 import app.waylink.ui.theme.Accent
 import app.waylink.ui.theme.THEMES
@@ -93,15 +93,15 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                     if (flash.value > 0f) {
                         val r = 3.dp.toPx() / 2
                         drawRoundRect(c.accent.copy(alpha = 0.45f * flash.value), Offset(-r, -r), Size(size.width + 2 * r, size.height + 2 * r),
-                            CornerRadius(20.dp.toPx() + r), style = Stroke(3.dp.toPx()))
+                            CornerRadius(16.dp.toPx() + r), style = Stroke(3.dp.toPx()))
                     }
                 }) {
-                    ListCard {
+                    ListCard(title = "By itself") {
                         // The three ride-mode switches live together in one sheet.
                         val autoOn = listOf(st.autoRide, st.autoRecord, st.wakeLock).count { it }
                         ListRow("Ride mode", "What happens by itself", icon = "speed", end = if (autoOn == 0) "Off" else "$autoOn on", onClick = { act.sheet("ride-auto") })
                         Hairline(66.dp)
-                        ListRow("Speed alert", "Buzz when you pass a speed", icon = "alert", end = if (st.speedAlert > 0) "${st.speedAlert} km/h" else "Off", onClick = { act.sheet("speed") })
+                        ListRow("Speed alert", if (st.speedAlert > 0) "Buzz when you pass ${st.speedAlert} km/h" else "Buzz when you pass a speed", icon = "alert", end = if (st.speedAlert > 0) "${st.speedAlert} km/h" else "Off", onClick = { act.sheet("speed") })
                         Hairline(66.dp)
                         ListRow("Crash detection", "A hard fall starts SOS", icon = "siren", end = if (st.crashDetect) "On" else "Off", onClick = { act.sheet("crash") })
                         Hairline(66.dp)
@@ -110,9 +110,8 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                 }
                 // Only for a bike with the Bluetooth display; older bikes skip it.
                 if (s.vehicle.display) {
-                    SectionGap()
-                    SectionHead("On the bike")
-                    ListCard {
+                    Spacer(Modifier.height(12.dp))
+                    ListCard(title = "On the bike") {
                         ListRow("What the bike shows", "Sample display and street names", icon = "bike", onClick = { act.sheet("cluster:all") })
                         // Reading another maps app's turns is Android-only. Opens the same picker as Route.
                         if (app.waylink.core.Platform.caps.readNavApps) {
@@ -124,10 +123,9 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
             }
             "set:phone" -> {
                 PageHead("Phone & alerts", "Calls, messages and reminders", onBack = back)
-                SectionHead("Calls & messages")
                 val ctx = LocalContext.current
                 val tick = app.waylink.ui.route.rememberResumeTick()
-                ListCard {
+                ListCard(title = "Calls & messages") {
                     ListRow("Auto-reply", "Texts back while you ride", icon = "chat", end = if (st.autoReply) "On" else "Off", onClick = { act.sheet("autoreply") })
                     // Only when both WhatsApp and WhatsApp Business are on the phone: which one the Open button starts.
                     val bothWa = remember(tick) { app.waylink.data.WhatsApps.both(ctx) }
@@ -141,11 +139,10 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                         ListRow("Music from the handlebar", "Tap plays or pauses, hold skips", icon = "volume", trailing = { Switch(st.handlebarMedia, "Music from the handlebar", { act.toggle("handlebarMedia") }) })
                     }
                 }
-                SectionGap()
-                SectionHead("Alerts & permissions")
+                Spacer(Modifier.height(12.dp))
                 val need = remember(tick, st.navSource, st.reminders) { app.waylink.ui.route.Perms.needed(ctx, s) }
-                ListCard {
-                    ListRow("Phone reminders", "Fuel, service and papers due", icon = "bell", trailing = {
+                ListCard(title = "Alerts & permissions") {
+                    ListRow("Phone reminders", "Fuel, service and papers due", icon = "bell", end = if (st.reminders) "On" else "Off", trailing = {
                         Switch(st.reminders, "Phone reminders", {
                             act.toggle("reminders")
                             // Turning them on without Android's OK leads to the permissions list.
@@ -162,30 +159,42 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                 LookMoreRows(st, flat = false, open = act::sheet, toggle = act::toggle)
             }
             "set:data" -> {
-                PageHead("Data & region", "Your data, your country", onBack = back, action = { CircleBtn("info", "About Data & region", { act.help("backup") }) })
-                ListCard {
-                    ListRow("Country", "Currency and SOS", icon = "globe", end = s.country.name, onClick = { act.sheet("country") })
+                PageHead("Data & region", "Currency, backup and SOS", onBack = back, action = { CircleBtn("info", "About Data & region", { act.help("backup") }) })
+                ListCard(rows = true) {
+                    ListRow("Country", "Currency and SOS numbers", icon = "globe", end = s.country.name, onClick = { act.sheet("country") })
                     Hairline(66.dp)
                     ListRow("Backup & restore", "Save, move or bring back your data", icon = "down", onClick = { act.sheet("backup") })
                     Hairline(66.dp)
-                    ListRow("Linked computers", "Your garage on a big screen", icon = "grid", end = if (computers == 0) "None" else "$computers", onClick = { act.sheet("computers") })
+                    ListRow("Linked computers", "Waylink on the web", icon = "grid", end = if (computers == 0) "None" else "$computers", onClick = { act.sheet("computers") })
                 }
                 // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
-                SectionGap()
-                ListCard {
+                Spacer(Modifier.height(12.dp))
+                ListCard(rows = true) {
                     ListRow("Erase & reset", if (s.sample) "Clear the sample data, or start fresh" else "Clear your data, or start fresh", icon = "trash", danger = true, onClick = { act.sheet("wipe") })
                 }
+                Txt("Your data is private and never sold.", T.row.copy(fontSize = 13.5.sp, lineHeight = 20.sp), W.c.ink3, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
             }
             else -> {
-                PageHead("Help & about", "Version $APP_VERSION", onBack = back)
-                ListCard {
+                PageHead("Help & about", "Version, credits and licences", onBack = back)
+                val demo = live.scenario == "demo"
+                ListCard(rows = true) {
                     ListRow("Questions and answers", "Pairing, fuel, weather, privacy", icon = "info", onClick = { act.sheet("faq") })
-                    Hairline(66.dp)
+                    Hairline()
                     ListRow("Report a problem", "Copy your app details and tell us", icon = "flag", onClick = { act.sheet("report") })
-                    Hairline(66.dp)
-                    ListRow("About Waylink", "Version, credits and licences", icon = "heart", onClick = { act.sheet("about") })
-                    Hairline(66.dp)
+                    Hairline()
                     ListRow("Refresh the app", "Latest version, data kept", icon = "refresh", onClick = { act.dev("refresh") })
+                    Hairline()
+                    ListRow("About Waylink", "Version $APP_VERSION · MIT licence", icon = "heart", onClick = { act.sheet("about") })
+                    Hairline()
+                    // A full made-up garage to try every screen; your own data comes back on Exit (Krishna, 2026-12-13).
+                    ListRow("Try with demo data", if (demo) "On · tap to go back to yours" else "Two bikes, rides, papers, alerts", icon = "play", onClick = { act.scenario(if (demo) null else "demo"); back() })
+                }
+                Spacer(Modifier.height(12.dp))
+                // .w.sup: a small ask with one button to the plans.
+                Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+                    Txt("Support Waylink", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), W.c.ink)
+                    Txt("Paper themes thank our supporters.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), W.c.ink3, Modifier.padding(top = 2.dp))
+                    app.waylink.ui.components.Btn("See plans", { act.sheet("support") }, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "love")
                 }
             }
         }
@@ -196,24 +205,30 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
 @Composable
 fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (String) -> Unit, setBar: (String) -> Unit = {}) {
     Spacer(Modifier.height(if (flat) 16.dp else 12.dp))
+    val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
+    val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
+    val title = app.waylink.ui.theme.Fonts.TITLE_NAMES[st.font] ?: "System"
+    val body = app.waylink.ui.theme.Fonts.BODIES.firstOrNull { it.first == st.bodyFont }?.second ?: "System"
+    val chart = RIDE_CHARTS[st.rideChart.coerceIn(0, 2)]
+    val prog = app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge"
+    val bar = TAB_BARS.first { it.first == tabBarStyle(st) }.second
+    // In the sheet the value is a second line; on the Look page it sits at the end (r35).
+    fun d(v: String) = if (flat) v else null
+    fun e(v: String) = if (flat) null else v
     // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
-    ListCard(flat = flat) {
+    ListCard(flat = flat, rows = !flat) {
         ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { toggle("sounds") }) })
         Hairline(66.dp)
-        val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
-        val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
-        ListRow("Icons", "$appIcon · $look", icon = "sparkles", onClick = { open("pick-brand") })
-        Hairline(66.dp)
-        val title = app.waylink.ui.theme.Fonts.TITLE_NAMES[st.font] ?: "System"
-        val body = app.waylink.ui.theme.Fonts.BODIES.firstOrNull { it.first == st.bodyFont }?.second ?: "System"
-        ListRow("Fonts", "$title · $body", icon = "font", onClick = { open("pick-font") })
-        Hairline(66.dp)
-        ListRow("Ride chart", RIDE_CHARTS[st.rideChart.coerceIn(0, 2)], icon = "trips", onClick = { open("pick-ridechart") })
-        Hairline(66.dp)
-        ListRow("Progress style", app.waylink.ui.theme.Looks.PROGRESS.firstOrNull { it.first == st.progress }?.second ?: "Fuel gauge", icon = "progress", onClick = { open("pick-progress") })
-        Hairline(66.dp)
         // A row with the current style; the sheet shows the styles drawn out (Krishna, 2026-12-12).
-        ListRow("Tab bar", TAB_BARS.first { it.first == tabBarStyle(st) }.second, icon = "grid", onClick = { open("pick-tabbar") })
+        ListRow("Tab bar", d(bar), icon = "grid", end = e(bar), onClick = { open("pick-tabbar") })
+        Hairline(66.dp)
+        ListRow("Icons", d("$appIcon · $look"), icon = "sparkles", end = e(look), onClick = { open("pick-brand") })
+        Hairline(66.dp)
+        ListRow("Fonts", d("$title · $body"), icon = "font", end = e(title), onClick = { open("pick-font") })
+        Hairline(66.dp)
+        ListRow("Ride chart", d(chart), icon = "trips", end = e(chart), onClick = { open("pick-ridechart") })
+        Hairline(66.dp)
+        ListRow("Progress style", d(prog), icon = "progress", end = e(prog), onClick = { open("pick-progress") })
     }
 }
 

@@ -154,7 +154,7 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
         val days = kotlin.math.ceil((e - now).toDouble() / day).toInt()
         val gone = e < now
         val tone = if (gone) c.red else c.amber
-        Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Ic("alert", size = 15.dp, tint = tone)
                 Spacer(Modifier.width(6.dp))
@@ -173,7 +173,7 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
         }
         Spacer(Modifier.height(12.dp))
     }
-    Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
         app.waylink.ui.today.CardTitle(if (hot == null) "Your papers" else "All good")
         rest.forEachIndexed { i, (slot, who) ->
             if (i > 0) Hairline()
@@ -285,7 +285,7 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
         QTile("folder", "Papers", if (papers > 0) "$papers saved" else "RC, insurance") { nav.open("glovebox") },
     )
     Spacer(Modifier.height(18.dp))
-    Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
         Txt("On the road", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3, Modifier.padding(bottom = 8.dp))
         QGrid(road)
         Txt("Bike", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3, Modifier.padding(top = 16.dp, bottom = 8.dp))

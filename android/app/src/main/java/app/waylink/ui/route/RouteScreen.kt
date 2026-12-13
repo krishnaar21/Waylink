@@ -374,7 +374,7 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
             }
             Btn("End", { vm.endNav(); vm.toast(if (n.mode == "maps") "Stopped. $srcName keeps guiding on the phone." else "Navigation ended.") }, kind = BtnKind.LINE, icon = "x", small = true)
         }
-        Column(Modifier.fillMaxWidth().card(24.dp).padding(22.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(22.dp)) {
             // The arrow takes the top-right corner; the bike status and the distance stack on the left.
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {

@@ -277,7 +277,7 @@ private fun lifetimeParts(v: app.waylink.core.Vehicle, fs: app.waylink.core.Fuel
 private fun BikeCard(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelStats, act: TodayActions) {
     val c = W.c
     val veh = s.vehicle
-    Column(Modifier.fillMaxWidth().card(24.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Row(Modifier.pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
@@ -378,7 +378,7 @@ private fun Tray(live: Live, act: TodayActions) {
 @Composable
 private fun NeedsYou(title: String, count: Int, rows: List<ServiceRow>, missed: List<app.waylink.core.NamedEvent>, f: Fmt, act: TodayActions) {
     val c = W.c
-    Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
         CardTitle(title) {
             if (count > 0) Box(Modifier.heightIn(min = 20.dp).clip(CircleShape).background(c.red).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
                 Txt("$count", T.rowSub.copy(fontSize = 11.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), Color.White)
@@ -449,7 +449,7 @@ private fun WeekCard(s: AppState, f: Fmt, fs: app.waylink.core.FuelStats, act: T
     val best = if (top > 0) days.indexOf(top) else -1
     val names = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     val mx = max(top, 1.0)
-    Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
         CardTitle("This week") { LinkText("Rides", act::rides) }
         BigValue(f.num(wk.km), "km", 30f)
         Txt(
@@ -545,7 +545,7 @@ private fun Readings(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelS
     val v = s.vehicle
     val ctx = LocalContext.current
     val battery = remember { batteryPercent(ctx) }
-    Column(Modifier.fillMaxWidth().card(24.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
         // The title sits inside the card like the other widgets (2026-12-13).
         CardTitle("Readings") {
             Row(verticalAlignment = Alignment.CenterVertically) {

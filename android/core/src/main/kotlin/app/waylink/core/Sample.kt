@@ -143,6 +143,7 @@ object Sample {
  */
 fun scenarioState(kind: String, base: AppState, now: Long = System.currentTimeMillis()): AppState {
     val day = 86_400_000L
+    if (kind == "demo") return demoState(base, now)
     val f = freshState(now).copy(onboarded = true, settings = base.settings)
     if (kind == "empty") return f.copy(profile = f.profile.copy(name = ""))
     val profile = f.profile.copy(
@@ -223,4 +224,29 @@ private fun edgeFuel(now: Long): List<FuelEntry> {
         val litres = listOf(13.0, 12.62, 0.4, 9.87, 11.5)[i % 5]
         FuelEntry(ts = now - (45 + i * 6) * day, odo = 199300.0 - i * 330, litres = litres, cost = Math.round(litres * (98.4 + i * 0.35)).toDouble(), full = i % 5 != 2)
     }
+}
+
+/**
+ * Demo data for trying every screen: the sample garage plus saved places, papers (insurance ending soon), parking,
+ * WhatsApp alerts and a richer alert log. Preview only, never saved.
+ */
+fun demoState(base: AppState, now: Long = System.currentTimeMillis()): AppState {
+    val day = 86_400_000L
+    var s = Sample.seed(base, now).copy(sample = false)
+    s = s.copy(places = listOf(
+        Place(name = "Home", kind = "home", lat = 12.9784, lng = 77.6408, address = "12th Main, Indiranagar", added = now - 300 * day),
+        Place(name = "Work", kind = "work", lat = 12.9352, lng = 77.6245, address = "Koramangala 5th Block", added = now - 290 * day),
+        Place(name = "Chai stop", kind = "pin", lat = 13.3702, lng = 77.6835, address = "Nandi Hills Road", added = now - 40 * day),
+    ))
+    val v = s.vehicles.firstOrNull() ?: return s
+    s = s.updateVehicle(v.id) { it.copy(parking = Parking(12.9719, 77.6412, now - 2 * 3_600_000L, address = "100 Feet Road, Indiranagar")) }
+    return s.copy(
+        glove = listOf(
+            GloveDoc("${v.id}:rc", "rc.jpg", "image/jpeg", now - 300 * day, now + 2600 * day),
+            GloveDoc("${v.id}:insurance", "insurance.pdf", "application/pdf", now - 350 * day, now + 12 * day),
+            GloveDoc("${v.id}:puc", "puc.jpg", "image/jpeg", now - 100 * day, now + 520 * day),
+            GloveDoc("rider:licence", "licence.jpg", "image/jpeg", now - 300 * day, now + 2000 * day),
+        ),
+        alerts = s.alerts.copy(wa = listOf(NamedEvent("Priya", now - 2 * 3_600_000L), NamedEvent("Rohan", now - 50 * 60_000L))),
+    )
 }

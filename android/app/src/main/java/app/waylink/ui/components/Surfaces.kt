@@ -138,10 +138,11 @@ fun Sheet(
                     .heightIn(max = 760.dp)
                     .shadow(24.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), ambientColor = Color(0x59000000), spotColor = Color(0x59000000))
                     .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                    .background(c.sheet)
+                    .background(if (c.dark) c.sheet else c.bg)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                    .windowInsetsPadding(WindowInsets.navigationBars),
-            ) { androidx.compose.runtime.CompositionLocalProvider(LocalCardBase provides c.sheet) {
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 8.dp),
+            ) { androidx.compose.runtime.CompositionLocalProvider(LocalCardBase provides (if (c.dark) c.sheet else c.bg)) {
                 // The grab handle, title and sub stay put as one header block; only the content scrolls under it.
                 // Drag the header down to close. A hairline appears under it once the content has scrolled.
                 val scroll = rememberScrollState()
@@ -157,7 +158,7 @@ fun Sheet(
                     // Title starts where card content starts (24 sheet inset + 16 inside the card corner), Krishna 2026-12-12.
                     // .sheet-head: min 42 tall, padding 2 16 8 24 (16 with a back button), 10 apart; title 24/1.1; sub 15 ink-3 right under it
                     Row(
-                        Modifier.fillMaxWidth().padding(start = if (onBack != null) 24.dp else 40.dp, end = 24.dp, top = 2.dp, bottom = 10.dp).heightIn(min = 42.dp),
+                        Modifier.fillMaxWidth().padding(start = if (onBack != null) 22.dp else 38.dp, end = 22.dp, top = 2.dp, bottom = 10.dp).heightIn(min = 42.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onBack != null) {
@@ -173,7 +174,7 @@ fun Sheet(
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(if (scroll.value > 0) c.line else Color.Transparent))
                 }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(start = 24.dp, end = 24.dp, bottom = 24.dp), content = content)
+                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(start = 22.dp, end = 22.dp, bottom = 8.dp), content = content)
             } }
         }
     }

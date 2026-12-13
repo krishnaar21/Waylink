@@ -260,7 +260,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
                 Txt("Your data is safe", T.eyebrow, c.ink3)
             }
             Spacer(Modifier.height(12.dp))
-            SegPills(listOf("real" to "My data", "empty" to "Empty", "edge" to "Edge cases"), live.scenario ?: "real") { act.scenario(it.takeIf { k -> k != "real" }) }
+            SegPills(listOf("real" to "My data", "demo" to "Demo", "empty" to "Empty", "edge" to "Edge"), live.scenario ?: "real") { act.scenario(it.takeIf { k -> k != "real" }) }
             app.waylink.ui.components.Hint("Preview only. Nothing is saved.")
         }
         }
@@ -379,16 +379,18 @@ private fun PcCell(row: Triple<String, String, String>, modifier: Modifier) {
 internal fun LookCard(s: AppState, act: SettingsActions) {
     val c = W.c
     Column(Modifier.fillMaxWidth().card(20.dp)) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
+        Column(Modifier.padding(16.dp)) {
             // Auto follows the phone: Paper and Paper dark for supporters, Light and Dark otherwise. Off, every theme is there to pick.
             val auto = s.settings.theme == "auto"
             val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
             val sup = s.settings.supporter
             val pair = if (sup) listOf("sketch", "sketchdark") else listOf("paper", "obsidian")
             Row(verticalAlignment = Alignment.CenterVertically) {
+                app.waylink.ui.components.IconTile("palette", size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Txt("Match the phone", T.body.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink, maxLines = 1)
-                    Txt(if (!auto) "Off. Pick a theme below" else if (sup) "Paper by day, Paper dark at night" else "Light by day, Dark at night", T.rowSub, c.ink3, maxLines = 2)
+                    Txt("Match the phone", T.body.copy(fontSize = 15.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(550), lineHeight = 21.sp), c.ink, maxLines = 1)
+                    Txt(if (!auto) "Off. Pick a theme below" else if (sup) "Paper by day, Paper dark at night" else "Light by day, Dark at night", T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, Modifier.padding(top = 1.dp), maxLines = 2)
                 }
                 Spacer(Modifier.width(12.dp))
                 Switch(auto, "Match the phone", { act.theme(if (auto) (if (sysDark) pair[1] else pair[0]) else "auto") })
@@ -414,9 +416,9 @@ internal fun LookCard(s: AppState, act: SettingsActions) {
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
-            Txt("Accent", T.eyebrow, c.ink3)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
+            Txt("Accent", T.rowSub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink3)
+            Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Accent.entries.forEach { a ->
                     val on = s.settings.accent == a.key

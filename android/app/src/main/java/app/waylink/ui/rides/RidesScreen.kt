@@ -258,7 +258,7 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
             val mName = java.time.LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
             var shown by remember { mutableStateOf(if (app.waylink.ui.theme.Motion.still) Int.MAX_VALUE else 12) }
             LaunchedEffect(v.trips.size) { while (shown < v.trips.size) { androidx.compose.runtime.withFrameNanos { }; shown += 24 } }
-            Column(Modifier.fillMaxWidth().card(24.dp)) {
+            Column(Modifier.fillMaxWidth().card(20.dp)) {
                 Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                     app.waylink.ui.today.CardTitle("Earlier") { Txt(plural(v.trips.size - 1, "ride", "rides"), T.eyebrow.copy(fontSize = 14.sp), c.ink3) }
                 }
@@ -329,7 +329,7 @@ private fun RideRow(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
 @Composable
 private fun LastRide(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
     val c = W.c
-    Column(Modifier.fillMaxWidth().card(24.dp).pressable(label = "Last ride, ${t.title}", scale = 0.99f, onClick = onClick)) {
+    Column(Modifier.fillMaxWidth().card(20.dp).pressable(label = "Last ride, ${t.title}", scale = 0.99f, onClick = onClick)) {
         Sketch(t.pts, Modifier.padding(8.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)).background(c.bg), large = true)
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
             Txt("Last ride · ${dMed(t.start)}, ${tShort(t.start)}", T.rowSub, c.ink3, maxLines = 1)

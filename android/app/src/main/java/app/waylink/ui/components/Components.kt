@@ -153,6 +153,8 @@ fun Modifier.rowPress(enabled: Boolean = true, label: String? = null, role: Role
 
 /** Settings and Alerts draw their list icons larger: 44 dp tiles, radius 13, 24 dp glyphs. */
 val LocalBigRowIcons = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** Inside an r35 rows card: rows lose their side padding and lines run the full width. */
+val LocalWRows = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** Press feedback used everywhere instead of ripples: a slight shrink, like the web app's :active scale. */
 @Composable
@@ -168,7 +170,7 @@ fun Modifier.pressable(enabled: Boolean = true, label: String? = null, role: Rol
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
 }
 
-enum class BtnKind { INK, LINE, ACCENT, GHOST, DANGER }
+enum class BtnKind { INK, LINE, ACCENT, GHOST, DANGER, SOFT }
 
 /** .btn: 52 tall, 16 radius. Small (.btn.sm): 40 tall, 12 radius. Compact (.cc-act): 34 tall. */
 @Composable
@@ -188,6 +190,8 @@ fun Btn(
         BtnKind.LINE -> c.raised to c.ink
         BtnKind.GHOST -> c.raised to c.ink
         BtnKind.DANGER -> c.tintRed to c.red
+        // r35 secondary: a soft ink tint, no outline (Pumps nearby, View copy, Save GPX).
+        BtnKind.SOFT -> c.inkA(if (c.dark) 0.10f else 0.06f) to c.ink
     }
     val shape = RoundedCornerShape(if (small) 10.dp else 13.dp)
     Row(

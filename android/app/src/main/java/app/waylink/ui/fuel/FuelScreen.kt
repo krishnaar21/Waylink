@@ -100,7 +100,7 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
 
         // Range card (Widgets, Krishna 2026-12-13): km left with a reserve chip, the 6-bar E–F gauge,
         // one line on how it was worked out, then Log fuel and Pumps nearby.
-        Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt("Range left", T.eyebrow, c.ink3, Modifier.weight(1f))
                 if (fs.onReserve) Box(Modifier.height(24.dp).clip(RoundedCornerShape(999.dp)).background(c.tintRed).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {

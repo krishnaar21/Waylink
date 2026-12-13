@@ -76,7 +76,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
     Page(bottom) {
         PageHead("Bike", "Care, fuel and papers")
         // The bike card.
-        Column(Modifier.fillMaxWidth().card(24.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Row(Modifier.pressable(label = "Switch vehicle") { sheet("garage") }, verticalAlignment = Alignment.CenterVertically) {
@@ -119,10 +119,10 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
         // Care: the two nearest jobs with how much of their interval is used.
         if (list.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                 CardTitle("Care") { LinkText("Logbook", { page("logbook") }) }
                 list.take(2).forEachIndexed { i, r ->
-                    if (i > 0) Box(Modifier.padding(vertical = 10.dp)) { Hairline() }
+                    if (i > 0) Box(Modifier.padding(vertical = 12.dp)) { Hairline() }
                     val (value, unit) = dueText(r.st, f)
                     val tone = when (r.st.status) { Due.OVERDUE -> c.red; Due.SOON -> c.amber; Due.OK -> c.ink }
                     Column(Modifier.fillMaxWidth().pressable(label = r.item.name, scale = 0.99f) { sheet("svc:${r.item.id}") }) {
@@ -134,6 +134,8 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
                         Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(c.inkA(0.08f))) {
                             Box(Modifier.fillMaxWidth(r.st.frac.toFloat().coerceIn(0.03f, 1f)).height(6.dp).clip(CircleShape).background(tone))
                         }
+                        Txt(if (r.item.everyKm > 0) "Every ${f.num(r.item.everyKm)} km" else if (r.item.everyDays > 0) "Every ${r.item.everyDays} days" else "Once",
+                            T.rowSub.copy(fontSize = 12.5.sp), c.ink3, Modifier.padding(top = 8.dp))
                     }
                 }
             }
@@ -141,7 +143,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
 
         // Fuel: mileage with its trend over the last tanks.
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().card(24.dp).pressable(label = "Fuel", scale = 0.99f) { page("fuel") }.padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp).pressable(label = "Fuel", scale = 0.99f) { page("fuel") }.padding(16.dp)) {
             CardTitle("Fuel") { LinkText("All fills", { page("fuel") }) }
             Row(verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -166,7 +168,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
         val lastRec = v.records.maxByOrNull { it.date }
         if (lastFill != null || lastRec != null) {
             Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().card(24.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
                 CardTitle("Recent")
                 if (lastFill != null) ListRow("Fuel · ${f.num(lastFill.litres, 1)} L", "${f.ago(lastFill.ts)} · $cur${f.num(lastFill.cost)}", icon = "fuel", chevron = false)
                 if (lastRec != null) {

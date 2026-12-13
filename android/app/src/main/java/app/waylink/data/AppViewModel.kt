@@ -250,7 +250,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun hideLoading() = _live.update { it.copy(loading = null) }
     fun showOnboarding(on: Boolean) { sound.click(on); _live.update { it.copy(onbTest = on) } }
     fun setScenario(k: String?) {
-        val kind = k?.takeIf { x -> x == "empty" || x == "edge" }
+        val kind = k?.takeIf { x -> x == "empty" || x == "edge" || x == "demo" }
         sound.click(true)
         if (kind == null) { realState?.let { _state.value = it }; realState = null }
         else { val real = realState ?: _state.value; realState = real; _state.value = app.waylink.core.scenarioState(kind, real) }
