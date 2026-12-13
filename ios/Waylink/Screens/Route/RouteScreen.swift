@@ -73,7 +73,7 @@ private struct Planner: View {
             } else { PageHead("Route", sub: "Turns on your bike") }
             if let a = m.arrival { ArrivedCard(a: a) { withAnimation(Motion.spring(380)) { m.arrival = nil } }; Gap(16) }
             AttentionChip { nav.openKey($0) }
-            Gap(live.link == .connected ? 0 : 12)
+            Gap(attentionOf(m.s, m.live, m) == nil ? 0 : 12)  // only under a chip, so the title-to-card gap matches every page
             // The plan card (r35 Ride 2): search with Paste link, saved places as chips, then Ride with Waylink and a map button.
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {

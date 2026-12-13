@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -180,11 +181,12 @@ fun PageHead(title: String, sub: String?, onBack: (() -> Unit)? = null, action: 
         Spacer(Modifier.height(14.dp))
     }
     // Title starts where card content starts, 16 inside the card edge; no grey line over it (Krishna, 12-13).
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // The row is as tall as the title, so a round action never pushes the cards down: every page has the same title-to-card gap (Krishna, 12-13).
+    Row(Modifier.fillMaxWidth().height(31.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Column(Modifier.weight(1f)) {
             Txt(title, T.title.copy(fontSize = 26.sp, lineHeight = 31.sp), c.ink, Modifier.semantics { heading() })
         }
-        action?.invoke(this)
+        if (action != null) Row(Modifier.wrapContentHeight(unbounded = true), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { action() }
     }
     Spacer(Modifier.height(20.dp))
 }

@@ -145,6 +145,8 @@ struct PageHead<Action: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 action()
             }
+            // The row is as tall as the title, so a round action never pushes the cards down: every page has the same title-to-card gap (Krishna, 12-13).
+            .frame(height: 31)
             // Title starts where card content starts, 16 inside the card edge (Krishna, 12-13).
             .padding(.leading, 16).padding(.trailing, 6)
             Spacer().frame(height: 20)

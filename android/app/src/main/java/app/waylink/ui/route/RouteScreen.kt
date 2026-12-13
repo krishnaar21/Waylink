@@ -210,7 +210,7 @@ private fun Planner(
             last.value?.let { Column { ArrivedCard(it, s, vm::closeArrival); Spacer(Modifier.height(16.dp)) } }
         }
         AttentionChip(s, live, openSheet)
-        Spacer(Modifier.height(if (live.link == app.waylink.data.LinkState.CONNECTED) 0.dp else 12.dp))
+        Spacer(Modifier.height(if (attentionOf(androidx.compose.ui.platform.LocalContext.current, s, live) == null) 0.dp else 12.dp))  // only under a chip
         // The plan card (r35 Ride 2): search with Paste link, saved places as chips, then Ride with Waylink and a map button.
         val clip = androidx.compose.ui.platform.LocalClipboardManager.current
         Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
