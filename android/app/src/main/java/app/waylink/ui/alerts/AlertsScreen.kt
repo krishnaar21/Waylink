@@ -127,7 +127,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
         // What reached the bike, newest first.
         val log = s.alerts.log.take(30)
         Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
-            app.waylink.ui.today.CardTitle(if (log.isEmpty()) "Recent" else dayName(log[0].ts)) { Txt("${f.short(s.alerts.sent.toDouble())} sent", T.rowSub, c.ink3) }
+            app.waylink.ui.today.CardTitle(if (log.isEmpty()) "Recent" else dayName(log[0].ts)) { app.waylink.ui.today.HeadNote("${f.short(s.alerts.sent.toDouble())} sent") }
             s.alerts.missed.lastOrNull()?.let { last ->
                 val k = s.alerts.missed.size
                 AlertRow("missed", shortName(last.name), "${if (k == 1) "Missed call" else "$k missed calls"} · ${tShort(last.ts)}", c.red, { act.sheet("alert-item:missed|${last.ts}|${last.name}") }) {
@@ -186,7 +186,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
             Spacer(Modifier.height(20.dp))
             Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                 app.waylink.ui.today.CardTitle("Show on the bike") {
-                    Box(Modifier.size(22.dp).pressable(label = "About showing alerts") { act.help("showbike") }, contentAlignment = Alignment.Center) { Ic("info", size = 15.dp, tint = c.ink3) }
+                    app.waylink.ui.today.HeadNote(null, icon = "info") { act.help("showbike") }
                 }
                 AlertRow("phone", "Phone calls", "Caller name and missed calls", c.ink3, { act.toggle("calls") }) { Switch(a.calls, "Phone calls", { act.toggle("calls") }) }
                 Hairline()
@@ -204,7 +204,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
             Spacer(Modifier.height(12.dp))
             var name by rememberSaveable { mutableStateOf("Rohan") }
             Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
-                app.waylink.ui.today.CardTitle("Test the display") { Txt(if (live.link == LinkState.CONNECTED) "Linked" else "Not linked", T.rowSub, c.ink3) }
+                app.waylink.ui.today.CardTitle("Test the display") { app.waylink.ui.today.HeadNote(if (live.link == LinkState.CONNECTED) "Linked" else "Not linked") }
                 Input(name, { name = it }, placeholder = "Rohan", label = "Name", maxLength = 32)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

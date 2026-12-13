@@ -75,7 +75,6 @@ fun SearchCircle(onOpen: () -> Unit) {
     val c = W.c
     Box(
         Modifier.size(42.dp)
-            .shadow(4.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = androidx.compose.ui.graphics.Color(0x380F1623), spotColor = androidx.compose.ui.graphics.Color(0x380F1623))
             .clip(androidx.compose.foundation.shape.CircleShape).background(c.raised)
             .pressable(label = "Search", scale = 0.92f, onClick = onOpen),
         contentAlignment = Alignment.Center,
@@ -89,7 +88,6 @@ fun HeadCircle(icon: String, label: String, pip: Boolean = false, onClick: () ->
     Box {
         Box(
             Modifier.size(42.dp)
-                .shadow(4.dp, androidx.compose.foundation.shape.CircleShape, ambientColor = androidx.compose.ui.graphics.Color(0x380F1623), spotColor = androidx.compose.ui.graphics.Color(0x380F1623))
                 .clip(androidx.compose.foundation.shape.CircleShape).background(c.raised)
                 .pressable(label = label, scale = 0.92f, onClick = onClick),
             contentAlignment = Alignment.Center,
@@ -117,11 +115,11 @@ fun SearchLauncher(onOpen: () -> Unit) {
 }
 
 @Composable
-internal fun Magnifier(color: androidx.compose.ui.graphics.Color) {
-    Canvas(Modifier.size(18.dp)) {
+internal fun Magnifier(color: androidx.compose.ui.graphics.Color, box: androidx.compose.ui.unit.Dp = 18.dp, line: androidx.compose.ui.unit.Dp = 1.8.dp) {
+    Canvas(Modifier.size(box)) {
         val r = size.minDimension * 0.34f; val cx = size.width * 0.42f; val cy = size.height * 0.42f
-        drawCircle(color, r, Offset(cx, cy), style = Stroke(1.8.dp.toPx()))
-        drawLine(color, Offset(cx + r * 0.72f, cy + r * 0.72f), Offset(size.width * 0.92f, size.height * 0.92f), 1.8.dp.toPx(), StrokeCap.Round)
+        drawCircle(color, r, Offset(cx, cy), style = Stroke(line.toPx()))
+        drawLine(color, Offset(cx + r * 0.72f, cy + r * 0.72f), Offset(size.width * 0.92f, size.height * 0.92f), line.toPx(), StrokeCap.Round)
     }
 }
 

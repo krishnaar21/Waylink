@@ -105,7 +105,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
 
         Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth().card(20.dp, empty = list.isEmpty()).padding(16.dp)) {
-            CardTitle("Reminders · most urgent first") { LinkText("+ Add", { act.sheet("svc-edit:new") }) }
+            CardTitle("Reminders · most urgent first") { app.waylink.ui.today.HeadNote("Add", icon = "plus") { act.sheet("svc-edit:new") } }
             if (list.isEmpty()) Empty("No reminders yet. Tap + to add one.")
             list.forEachIndexed { i, r ->
                 if (i > 0) Box(Modifier.padding(vertical = 12.dp)) { Hairline() }
@@ -131,7 +131,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
         val ads = app.waylink.ui.components.DummyAds.lists(s)
         Column(Modifier.fillMaxWidth().card(20.dp, empty = recs.isEmpty())) {
             Column(Modifier.padding(16.dp)) {
-                CardTitle("Workshop visits") { LinkText("+ Add", { act.sheet("rec:new") }) }
+                CardTitle("Workshop visits") { app.waylink.ui.today.HeadNote("Add", icon = "plus") { act.sheet("rec:new") } }
                 if (recs.isEmpty()) Empty("Log each visit. A full history helps at resale.")
                 recs.forEachIndexed { i, r ->
                     if (ads && i == 3) { Hairline(); app.waylink.ui.components.AdRow(2, start = 0.dp) }
@@ -172,7 +172,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
 
         Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
-            CardTitle("For the mechanic") { Txt("${v.checklist.count { !it.done }} open", T.rowSub, c.ink3) }
+            CardTitle("For the mechanic") { app.waylink.ui.today.HeadNote("${v.checklist.count { !it.done }} open") }
             v.checklist.forEachIndexed { i, x ->
                 if (i > 0) Hairline()
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

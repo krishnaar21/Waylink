@@ -258,6 +258,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
     val host = object : app.waylink.ui.shell.ExtraHost {
         override fun withLocation(then: () -> Unit) = needLocation(then)
         override fun startRec() = beginRec()
+        override fun startRide() = needLocation { vm.startRecording(); vm.openRideMode(true) }
         override fun rideMode() = vm.openRideMode(true)
         override fun page(key: String) { stack = ""; page = key }
         override fun open(key: String) { stack = ""; openKey(key) }
@@ -491,7 +492,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         }, onCircle = {
             // The round button: + opens Quick actions on Today; elsewhere it opens Settings, and closes it again.
             when {
-                barTab == Tab.TODAY && page == null -> openSheet("quick")
+                barTab == Tab.TODAY && page == null -> searching = true
                 barTab == Tab.SETTINGS -> { page = null; tab = backTab }
                 else -> { page = null; tab = Tab.SETTINGS }
             }
@@ -817,7 +818,7 @@ private fun BarCircle(current: Tab, tap: () -> Unit, hold: () -> Unit, plusLabel
             .shadow(if (c.dark) 0.dp else 12.dp, CircleShape, ambientColor = c.ink.copy(alpha = 0.18f), spotColor = c.ink.copy(alpha = 0.18f))
             .clip(CircleShape).background(bg).border(1.dp, if (filled) Color.Transparent else c.line, CircleShape)
             .semantics(mergeDescendants = true) {
-                contentDescription = plusLabel ?: if (plus) "Quick actions" else "Settings"
+                contentDescription = plusLabel ?: if (plus) "Search" else "Settings"
                 selected = current == Tab.SETTINGS
                 role = Role.Button
                 onClick(label = null) { tap(); true }
@@ -833,7 +834,9 @@ private fun BarCircle(current: Tab, tap: () -> Unit, hold: () -> Unit, plusLabel
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.animation.Crossfade(plus, animationSpec = tween(180), label = "circicon") { p ->
-            Ic(if (p) "plus" else "settings", size = if (p) 26.dp else 25.dp, tint = tint)
+            // On Today the round button is search (Krishna, 12-13); Quick actions sit behind More in the bike card.
+            if (p && plusLabel == null && current == Tab.TODAY) app.waylink.ui.today.Magnifier(tint, 25.dp, 2.2.dp)
+            else Ic(if (p) "plus" else "settings", size = if (p) 26.dp else 25.dp, tint = tint)
         }
     }
 }

@@ -120,7 +120,7 @@ private fun ProfRows(title: String, help: (() -> Unit)?, rows: List<Row4>, sheet
     val c = W.c
     Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
         app.waylink.ui.today.CardTitle(title) {
-            if (help != null) Box(Modifier.size(22.dp).pressable(label = "About $title", onClick = help), contentAlignment = Alignment.Center) { Ic("info", size = 15.dp, tint = c.ink3) }
+            if (help != null) app.waylink.ui.today.HeadNote(null, icon = "info", onClick = help)
         }
         rows.forEachIndexed { i, r ->
             if (i > 0) Hairline()

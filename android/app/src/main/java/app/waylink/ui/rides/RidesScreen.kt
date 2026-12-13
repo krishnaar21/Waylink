@@ -306,24 +306,13 @@ private fun LastRide(t: app.waylink.core.Trip, f: Fmt, count: Int, month: androi
     Column(Modifier.fillMaxWidth().card(20.dp)) {
     Column(Modifier.fillMaxWidth().pressable(label = "Last ride, ${t.title}", scale = 0.99f, onClick = onClick).padding(16.dp)) {
         app.waylink.ui.today.CardTitle("Last ride") {
-            if (count > 1) Row(
-                Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(c.inkA(0.06f)).pressable(label = "All $count rides", onClick = all).padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Txt("All $count", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink, maxLines = 1)
-                Spacer(Modifier.width(4.dp))
-                Ic("chev", size = 13.dp, tint = c.ink3)
-            }
+            if (count > 1) app.waylink.ui.today.HeadNote("All $count", onClick = all)
         }
         app.waylink.ui.components.RouteMap(t.pts, Modifier.fillMaxWidth().height(168.dp))
         Txt(t.title, T.rowTitle.copy(fontSize = 17.sp, lineHeight = 23.sp), c.ink, Modifier.padding(top = 12.dp), maxLines = 1)
         Txt("${dMed(t.start)}, ${tShort(t.start)} · ${dur(t.sec)}", T.rowSub, c.ink3, maxLines = 1)
         Box(Modifier.padding(vertical = 12.dp)) { Hairline() }
-        Row(Modifier.fillMaxWidth()) {
-            LastCell("Distance", f.num(t.km, 1), "km", Modifier.weight(1f))
-            LastCell("Avg speed", if (t.sec > 0) f.num(t.km / (t.sec / 3600)) else "—", "km/h", Modifier.weight(1f))
-            LastCell("Top", f.num(t.top), "km/h", Modifier.weight(1f))
-        }
+        StatGrid(listOf(Triple("Distance", f.num(t.km, 1), "km"), Triple("Avg speed", if (t.sec > 0) f.num(t.km / (t.sec / 3600)) else "—", "km/h"), Triple("Top", f.num(t.top), "km/h")))
     }
     val trayLine = c.inkA(0.07f)
     androidx.compose.foundation.text.BasicText(
@@ -614,3 +603,30 @@ fun Sketch(pts: List<List<Double>>, modifier: Modifier, large: Boolean) {
 }
 
 private fun clip(t: String, n: Int) = if (t.length > n) t.take(n - 1).trimEnd() + "…" else t
+
+/**
+ * A ride's numbers, three to a row (Krishna, 12-13: the same on the Last ride card and the ride sheet): a grey label
+ * over the value, with faint dashed lines between the columns and the rows.
+ */
+@Composable
+internal fun StatGrid(cells: List<Triple<String, String, String>>) {
+    val c = W.c
+    val dash = c.inkA(0.10f)
+    Column {
+        cells.chunked(3).forEachIndexed { ri, row ->
+            if (ri > 0) Box(Modifier.padding(vertical = 12.dp)) { Hairline() }
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
+                row.forEachIndexed { i, (k, v, u) ->
+                    if (i > 0) androidx.compose.foundation.Canvas(Modifier.padding(horizontal = 12.dp).width(1.dp).fillMaxHeight()) {
+                        drawLine(dash, androidx.compose.ui.geometry.Offset(0.5f, 0f), androidx.compose.ui.geometry.Offset(0.5f, size.height), 1.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Txt(k, T.rowSub.copy(fontSize = 13.sp), c.ink3, maxLines = 1)
+                        app.waylink.ui.components.BigValue(v, u.ifEmpty { null }, 20f)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -197,6 +197,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         refreshWeather(); sound.play(Sound.Fx.ENGINE_START)
         // Phone reminders: the daily look, and one now (after the saved state is on disk).
         viewModelScope.launch(Dispatchers.IO) { delay(3000); Reminders.schedule(getApplication()); Reminders.check(getApplication()) }
+        // A ride (recording or route) keeps the bike linked; otherwise a search lasts 10 s (BikeLink.SEARCH_MS).
+        link.keepAlive = { _live.value.rec != null || _live.value.nav != null }
         // A bike paired before links again by itself when the app opens, as the web app's restore().
         _state.value.vehicle.bike.id?.let { id ->
             if (BikeLink.hasPermissions(app) && link.enabled) viewModelScope.launch { delay(1200); if (_live.value.link == LinkState.IDLE) link.connect(id, _state.value.vehicle.bike.name) }

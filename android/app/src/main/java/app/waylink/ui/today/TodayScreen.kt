@@ -164,7 +164,6 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
                 Spacer(Modifier.height(2.dp))
                 Txt(hiName(s.profile.name), T.title, c.ink, Modifier.semantics { heading() }, maxLines = 1)
             }
-            SearchCircle { act.open("search") }
             val news = s.alerts.missed.size + s.alerts.wa.size
             HeadCircle("bell", if (news > 0) "Alerts, $news new" else "Alerts", pip = news > 0) { act.alerts() }
             CircleBtn("sos", "Emergency SOS", act::sos, tint = c.red)
@@ -268,13 +267,27 @@ internal fun CardTitle(title: String, band: Boolean = true, right: @Composable (
                 val pl = m.measure(k.copy(minWidth = k.maxWidth + e * 2, maxWidth = k.maxWidth + e * 2))
                 layout(k.maxWidth, pl.height - e + 14.dp.roundToPx()) { pl.place(-e, -e) }
             }
-            .heightIn(min = 46.dp).background(c.inkA(if (c.dark) 0.05f else 0.03f))
+            .heightIn(min = 52.dp).background(c.inkA(if (c.dark) 0.05f else 0.03f))
             .drawBehind { drawRect(line, androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt(title, T.row.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink2, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
+        // The bike name's style on the left (Krishna, 12-13); the right side is always HeadNote.
+        Txt(title, T.rowTitle.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), lineHeight = 26.sp), c.ink, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
         right()
+    }
+}
+
+/** The one style for a card header's right side (Krishna, 12-13): a link, a note or a help icon, grey and one size. */
+@Composable
+internal fun HeadNote(text: String?, icon: String? = null, onClick: (() -> Unit)? = null) {
+    val c = W.c
+    Row(
+        (if (onClick != null) Modifier.pressable(label = text ?: "About", onClick = onClick).padding(vertical = 6.dp) else Modifier),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (text != null) Txt(text, T.rowSub.copy(fontSize = 14.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), c.ink3, maxLines = 1)
+        if (icon != null) Ic(icon, size = 18.dp, tint = c.ink3)
     }
 }
 
@@ -388,11 +401,14 @@ private fun BikeLinkLine(s: AppState, live: Live, act: TodayActions) {
 @Composable
 private fun Tray(live: Live, act: TodayActions) {
     val c = W.c
+    // Record and Ride were one job (Krishna, 12-13): Start begins the ride (recording, then the riding screen); while a
+    // ride is on, the same tile reads Ride and opens the riding screen. The freed tile finds pumps.
+    val rec = live.rec != null
     val items = listOf(
+        if (rec) Triple("speed", "Ride", "ride") else Triple("play", "Start", "rec-start"),
         Triple("fuel", "Fuel", "fuel:new"),
-        if (live.rec != null) Triple("stop", "End", "rec-end") else Triple("play", "Record", "rec-start"),
+        Triple("pin", "Pumps", "nearby:fuel"),
         Triple("parking", "Park", "parking"),
-        Triple("speed", "Ride", "ride"),
         Triple("grid", "More", "quick"),
     )
     Column(Modifier.bleed(16)) {
@@ -402,7 +418,7 @@ private fun Tray(live: Live, act: TodayActions) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             items.forEach { (icon, name, go) ->
-                val on = go == "rec-end"
+                val on = rec && go == "ride"
                 val shape = RoundedCornerShape(12.dp)
                 Column(
                     Modifier.weight(1f)
@@ -429,7 +445,7 @@ private fun NeedsYou(title: String, count: Int, rows: List<ServiceRow>, missed: 
         CardTitle(title) {
             if (count > 0) Box(Modifier.heightIn(min = 20.dp).clip(CircleShape).background(c.red).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
                 Txt("$count", T.rowSub.copy(fontSize = 11.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), Color.White)
-            } else LinkText("See all", act::logbook)
+            } else HeadNote("See all", onClick = act::logbook)
         }
         rows.forEachIndexed { i, r ->
             if (i > 0) Hairline()
@@ -497,7 +513,7 @@ private fun WeekCard(s: AppState, f: Fmt, fs: app.waylink.core.FuelStats, act: T
     val names = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     val mx = max(top, 1.0)
     Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
-        CardTitle("This week") { LinkText("Rides", act::rides) }
+        CardTitle("This week") { HeadNote("Rides", onClick = act::rides) }
         BigValue(f.num(wk.km), "km", 30f)
         Txt(
             (if (wk.rides == 0) "No rides yet" else if (wk.rides == 1) "1 ride" else "${wk.rides} rides") + (if (best >= 0) " · best day ${names[best]}" else ""),
@@ -595,11 +611,7 @@ private fun Readings(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelS
     Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
         // The title sits inside the card like the other widgets (2026-12-13).
         CardTitle("Readings") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(s.model.series, T.rowSub, c.ink3, maxLines = 1)
-                Spacer(Modifier.width(6.dp))
-                Box(Modifier.size(22.dp).clip(CircleShape).pressable(label = "About readings", onClick = act::readingsHelp), contentAlignment = Alignment.Center) { Ic("info", size = 15.dp, tint = c.ink3) }
-            }
+            HeadNote(s.model.series, icon = "info", onClick = act::readingsHelp)
         }
         // The label sits over the number, like every other reading in the card.
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {

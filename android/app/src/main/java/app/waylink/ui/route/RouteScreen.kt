@@ -316,7 +316,7 @@ private fun Planner(
             Column {
                 Spacer(Modifier.height(20.dp))
                 Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
-                    app.waylink.ui.today.CardTitle("Rehearse a route") { LinkText("Help", { openSheet("help:rehearse") }) }
+                    app.waylink.ui.today.CardTitle("Rehearse a route") { app.waylink.ui.today.HeadNote(null, icon = "info") { openSheet("help:rehearse") } }
                     Txt(Rehearsal.NAME, T.title.copy(fontSize = 22.sp, lineHeight = 28.sp), c.ink)
                     Spacer(Modifier.height(6.dp))
                     Txt("${f.num(Rehearsal.totalMeters / 1000, 1)} km · ${Rehearsal.STEPS.size} turns · NH 44", T.rowSub, c.ink3)

@@ -1,5 +1,8 @@
 package app.waylink.ui.shell
 
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -120,7 +123,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
         if (list.isNotEmpty()) {
             Spacer(Modifier.height(20.dp))
             Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
-                CardTitle("Care") { LinkText("Logbook", { page("logbook") }) }
+                CardTitle("Care") { app.waylink.ui.today.HeadNote("Logbook") { page("logbook") } }
                 list.take(2).forEachIndexed { i, r ->
                     if (i > 0) Box(Modifier.padding(vertical = 12.dp)) { Hairline() }
                     val (value, unit) = dueText(r.st, f)
@@ -144,14 +147,14 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
         // Fuel: mileage with its trend over the last tanks.
         Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).pressable(label = "Fuel", scale = 0.99f) { page("fuel") }.padding(16.dp)) {
-            CardTitle("Fuel") { LinkText("All fills", { page("fuel") }) }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    BigValue(fs.avg?.let { f.num(it, 1) } ?: "—", "km/L", 30f)
-                    Txt(fs.costPerKm?.let { "$cur${f.num(it, 1)}/km" + if (fs.onReserve) " · on reserve" else "" } ?: "Log 2 full tanks", T.rowSub, c.ink3, maxLines = 1)
-                }
-                Spark(fs.tanks.takeLast(6).map { it.kmpl }, Modifier.size(width = 130.dp, height = 40.dp))
+            CardTitle("Fuel") { app.waylink.ui.today.HeadNote("All fills") { page("fuel") } }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                BigValue(fs.avg?.let { f.num(it, 1) } ?: "—", "km/L", 30f)
+                Txt(fs.costPerKm?.let { "$cur${f.num(it, 1)}/km" + if (fs.onReserve) " · on reserve" else "" } ?: "Log 2 full tanks", T.rowSub, c.ink3, maxLines = 1)
             }
+            // The last tanks as a soft area chart, full width, with the usual mileage dashed (Krishna, 12-13).
+            val vals = fs.tanks.takeLast(8).map { it.kmpl }
+            if (vals.size > 1) FuelTrend(vals, fs.avg, f, Modifier.padding(top = 14.dp).fillMaxWidth().height(96.dp))
         }
 
         Spacer(Modifier.height(20.dp))
@@ -221,5 +224,42 @@ private fun TrayLine() {
     androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(1.dp)) {
         drawLine(line, androidx.compose.ui.geometry.Offset(0f, 0.5f), androidx.compose.ui.geometry.Offset(size.width, 0.5f), 1.dp.toPx(),
             pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+    }
+}
+
+/** Mileage over the last tanks: a smooth line over a soft fill, a dot on each tank, the last labelled, the usual dashed. */
+@Composable
+private fun FuelTrend(vals: List<Double>, usual: Double?, f: app.waylink.core.Fmt, modifier: Modifier) {
+    val c = W.c
+    val accent = c.accent; val card = c.card; val dash = c.inkA(0.25f); val ink3 = c.ink3; val ink = c.ink
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val small = T.rowSub.copy(fontSize = 11.sp, color = ink3)
+    val bold = T.rowSub.copy(fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), color = ink)
+    Canvas(modifier.semantics { contentDescription = "Mileage over the last ${vals.size} tanks, latest ${f.num(vals.last(), 1)} km per litre" }) {
+        val top = 18.dp.toPx(); val h = size.height - top; val w = size.width; val pad = 6.dp.toPx()
+        val all = vals + listOfNotNull(usual)
+        val lo = all.min() * 0.96; val hi = all.max() * 1.02; val span = maxOf(hi - lo, 0.001)
+        fun y(v: Double) = (top + h - pad - (h - pad * 2) * ((v - lo) / span)).toFloat()
+        val pts = vals.mapIndexed { i, v -> androidx.compose.ui.geometry.Offset(pad + (w - pad * 2) * i / (vals.size - 1), y(v)) }
+        val line = androidx.compose.ui.graphics.Path().apply {
+            moveTo(pts[0].x, pts[0].y)
+            for (i in 1 until pts.size) { val a = pts[i - 1]; val b = pts[i]; val mx = (a.x + b.x) / 2; cubicTo(mx, a.y, mx, b.y, b.x, b.y) }
+        }
+        val area = androidx.compose.ui.graphics.Path().apply { addPath(line); lineTo(pts.last().x, size.height); lineTo(pts[0].x, size.height); close() }
+        drawPath(area, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(accent.copy(alpha = 0.18f), accent.copy(alpha = 0f))))
+        if (usual != null) {
+            val uy = y(usual)
+            drawLine(dash, androidx.compose.ui.geometry.Offset(0f, uy), androidx.compose.ui.geometry.Offset(w, uy), 1.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 4.dp.toPx())))
+            drawText(measurer, "usual", androidx.compose.ui.geometry.Offset(2.dp.toPx(), uy - 16.dp.toPx()), small)
+        }
+        drawPath(line, accent, style = androidx.compose.ui.graphics.drawscope.Stroke(2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        pts.forEachIndexed { i, p ->
+            if (i == pts.size - 1) drawCircle(accent, 4.5.dp.toPx(), p)
+            else { drawCircle(card, 3.dp.toPx(), p); drawCircle(accent, 3.dp.toPx(), p, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
+        }
+        val label = measurer.measure(f.num(vals.last(), 1), bold)
+        val lx = (pts.last().x - label.size.width / 2f).coerceAtMost(w - label.size.width.toFloat())
+        drawText(label, topLeft = androidx.compose.ui.geometry.Offset(lx, pts.last().y - 13.dp.toPx() - label.size.height / 2f))
     }
 }

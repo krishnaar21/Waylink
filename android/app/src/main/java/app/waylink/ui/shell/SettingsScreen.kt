@@ -405,7 +405,7 @@ internal fun LookCard(s: AppState, act: SettingsActions) {
             fun nameOf(k: String) = app.waylink.ui.theme.THEMES.firstOrNull { it[0] == k }?.get(1) ?: ""
             // Redesign (Krishna, 12-13: the Match-the-phone switch looked off): Auto is simply the first theme tile, beside
             // the others, in a 3-column grid of small previews with full names; then the accents.
-            app.waylink.ui.today.CardTitle("Theme") { Txt(if (auto) "Auto · ${nameOf(nowKey)} now" else nameOf(s.settings.theme), T.rowSub, c.ink3, maxLines = 1) }
+            app.waylink.ui.today.CardTitle("Theme") { app.waylink.ui.today.HeadNote(if (auto) "Auto · ${nameOf(nowKey)} now" else nameOf(s.settings.theme)) }
             app.waylink.ui.theme.THEMES.chunked(3).forEachIndexed { r, row ->
                 if (r > 0) Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

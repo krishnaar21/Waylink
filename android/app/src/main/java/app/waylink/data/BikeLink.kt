@@ -95,7 +95,18 @@ class BikeLink(
     }
 
     // ---------- Connection ----------
-    fun connect(addr: String, name: String?) {
+    /** True while a ride is being recorded or navigated: then a drop retries until the bike answers again. */
+    var keepAlive: () -> Boolean = { false }
+    private var giveUpAt = 0L
+
+    /**
+     * Off a ride a search lasts [SEARCH_MS] (Krishna, 12-13: the app kept searching whenever Bluetooth was on); after
+     * that it stops until the next app launch or a tap on Reconnect.
+     */
+    fun connect(addr: String, name: String?) = connect(addr, name, fresh = true)
+
+    private fun connect(addr: String, name: String?, fresh: Boolean) {
+        if (fresh) giveUpAt = System.currentTimeMillis() + SEARCH_MS
         val a = adapter ?: return
         stopScan()
         teardown()
@@ -106,8 +117,9 @@ class BikeLink(
         val dev: BluetoothDevice = runCatching { a.getRemoteDevice(addr) }.getOrElse { onLog("Unknown address $addr"); set(LinkState.IDLE); return }
         gatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE) else dev.connectGatt(ctx, false, cb)
         // A cluster that never answers: give up this try and go back to searching.
+        val wait = if (keepAlive()) 20_000L else (giveUpAt - System.currentTimeMillis()).coerceIn(3_000L, 20_000L)
         scope.launch {
-            delay(20_000)
+            delay(wait)
             if (state == LinkState.CONNECTING && address == addr) { onLog("No answer from the bike."); drop() }
         }
     }
@@ -141,10 +153,15 @@ class BikeLink(
     private fun drop() {
         teardown()
         if (userDisconnect || address == null) { set(LinkState.IDLE, "Disconnected."); return }
-        val wait = if (tries++ < 2) RECONNECT_MS else SCAN_PAUSE_MS
+        // Off a ride, stop once the search window is over; on a ride, keep the bike linked.
+        if (!keepAlive() && System.currentTimeMillis() >= giveUpAt) {
+            tries = 0
+            set(LinkState.IDLE, "Couldn’t find the bike. Tap Reconnect to try again."); return
+        }
+        val wait = if (!keepAlive()) 2_000L else if (tries++ < 2) RECONNECT_MS else SCAN_PAUSE_MS
         set(LinkState.RECONNECTING, "Bike went quiet. Retrying in ${wait / 1000} s.")
         reconnectJob?.cancel()
-        reconnectJob = scope.launch { delay(wait); address?.let { if (!userDisconnect) connect(it, deviceName) } }
+        reconnectJob = scope.launch { delay(wait); address?.let { if (!userDisconnect) connect(it, deviceName, fresh = false) } }
     }
 
     // ---------- GATT ----------
@@ -160,7 +177,8 @@ class BikeLink(
                     if (!g.requestMtu(256)) g.discoverServices()
                 } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                     pendingWrite?.complete(false); pendingRead?.complete(null)
-                    if (state == LinkState.CONNECTED) onLog("Link dropped (status $status).")
+                    // A link that was up gets a fresh short search (or, on a ride, as long as it takes).
+                    if (state == LinkState.CONNECTED) { giveUpAt = System.currentTimeMillis() + SEARCH_MS; onLog("Link dropped (status $status).") }
                     drop()
                 }
             }
@@ -301,6 +319,7 @@ class BikeLink(
         const val SCAN_MS = 15_000L
         const val RECONNECT_MS = 4_000L
         const val SCAN_PAUSE_MS = 15_000L
+        const val SEARCH_MS = 10_000L
 
         /** What Bluetooth needs on this Android version: nearby devices (12+), or location before that. */
         val PERMISSIONS: Array<String> = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)

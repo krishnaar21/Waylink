@@ -152,7 +152,7 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
         val n = fs.tanks.size
         Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).padding(16.dp)) {
             app.waylink.ui.today.CardTitle("Mileage") {
-                Box(Modifier.size(22.dp).pressable(label = "About mileage") { act.help("mileage") }, contentAlignment = Alignment.Center) { Ic("info", size = 15.dp, tint = c.ink4) }
+                app.waylink.ui.today.HeadNote(null, icon = "info") { act.help("mileage") }
             }
             if (n == 0) Txt("Fill to full twice to see km/L.", T.row.copy(fontSize = 14.5.sp), c.ink3)
             else Row(verticalAlignment = Alignment.Bottom) {
@@ -174,8 +174,7 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
         var showAll by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp, empty = entries.isEmpty()).padding(16.dp)) {
             app.waylink.ui.today.CardTitle("Fill-ups") {
-                if (entries.size > 5) Txt(if (showAll) "Fewer" else "All ${entries.size}", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink,
-                    Modifier.pressable(label = if (showAll) "Show fewer" else "Show all fill-ups") { showAll = !showAll }, maxLines = 1)
+                if (entries.size > 5) app.waylink.ui.today.HeadNote(if (showAll) "Fewer" else "All ${entries.size}") { showAll = !showAll }
             }
             if (entries.isEmpty()) Txt("No fill-ups yet. Tap + at the pump.", T.row.copy(fontSize = 14.5.sp), c.ink3.copy(alpha = 0.8f))
             else {
@@ -206,7 +205,7 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
         val service = v.records.sumOf { it.cost }
         Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).padding(16.dp)) {
             app.waylink.ui.today.CardTitle("Cost to run") {
-                Box(Modifier.size(22.dp).pressable(label = "About cost") { act.help("cost") }, contentAlignment = Alignment.Center) { Ic("info", size = 15.dp, tint = c.ink4) }
+                app.waylink.ui.today.HeadNote(null, icon = "info") { act.help("cost") }
             }
             Kv("All fuel", cur + f.num(fs.totalSpent))
             Hairline()

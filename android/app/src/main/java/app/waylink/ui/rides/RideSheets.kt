@@ -149,38 +149,16 @@ private fun TripBody(s: AppState, t: Trip, vm: AppViewModel, nav: SheetNav) {
     Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().card(20.dp)) {
         app.waylink.ui.components.RouteMap(t.pts, Modifier.padding(8.dp).fillMaxWidth().height(210.dp))
-        // Distance and time lead in big type; the other four sit in the card's tray (Krishna, 12-13: the six equal
-        // numbers were hard to scan).
-        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Txt("Distance", T.rowSub, c.ink3, maxLines = 1)
-                app.waylink.ui.components.BigValue(f.num(t.km, 1), "km", 30f)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Txt("Time", T.rowSub, c.ink3, maxLines = 1)
-                app.waylink.ui.components.BigValue(if (t.sec < 3600) "${Math.round(t.sec / 60)}" else dur(t.sec), if (t.sec < 3600) "min" else null, 30f)
-            }
-        }
-        val cells = listOf(
-            Triple("Average", f.num(t.avg), "km/h"),
-            Triple("Top", f.num(t.top), "km/h"),
-            Triple("Fuel", litres?.let { f.num(it, 1) } ?: "—", "L"),
-            Triple("Cost", litres?.let { "$cur${f.num(it * app.waylink.core.fuelPriceOf(s))}" } ?: "—", ""),
-        )
-        val trayLine = c.inkA(0.07f)
-        Row(
-            Modifier.fillMaxWidth().background(c.inkA(0.045f)).drawBehind {
-                drawLine(trayLine, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx(),
-                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
-            }.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            cells.forEach { (k, v, u) ->
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Txt(k, T.rowSub.copy(fontSize = 12.5.sp), c.ink3, maxLines = 1)
-                    app.waylink.ui.components.BigValue(v, u.ifEmpty { null }, 17f)
-                }
-            }
+        // The same numbers grid as the Last ride card (Krishna, 12-13), two rows of three.
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
+            StatGrid(listOf(
+                Triple("Distance", f.num(t.km, 1), "km"),
+                Triple("Time", if (t.sec < 3600) "${Math.round(t.sec / 60)}" else dur(t.sec), if (t.sec < 3600) "min" else ""),
+                Triple("Avg speed", f.num(t.avg), "km/h"),
+                Triple("Top", f.num(t.top), "km/h"),
+                Triple("Fuel", litres?.let { f.num(it, 1) } ?: "—", "L"),
+                Triple("Cost", litres?.let { "$cur${f.num(it * app.waylink.core.fuelPriceOf(s))}" } ?: "—", ""),
+            ))
         }
     }
     Spacer(Modifier.height(12.dp))

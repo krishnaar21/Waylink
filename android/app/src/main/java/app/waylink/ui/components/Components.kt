@@ -261,7 +261,7 @@ fun CircleBtn(icon: String, label: String, onClick: () -> Unit, modifier: Modifi
     Box(
         modifier
             .size(size)
-            .then(if (flat) Modifier else Modifier.shadow(4.dp, CircleShape, ambientColor = Color(0x380F1623), spotColor = Color(0x380F1623)))
+            // No shadow on the round buttons (Krishna, 12-13).
             .clip(CircleShape)
             .background(if (flat) c.inkA(0.07f) else c.raised)
             .pressable(label = label, scale = 0.92f, onClick = onClick),

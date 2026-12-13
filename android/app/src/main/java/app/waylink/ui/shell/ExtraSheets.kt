@@ -83,6 +83,8 @@ interface ExtraHost {
     /** Runs [then] once location is allowed (asks the first time). */
     fun withLocation(then: () -> Unit)
     fun startRec()
+    /** Records the ride and opens the riding screen (Krishna, 12-13). */
+    fun startRide()
     fun rideMode()
     /** Opens an inner page ("profile"). */
     fun page(key: String) {}
@@ -136,33 +138,42 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
                 Btn("Clear", { vm.clearParking(); nav.close() }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "x")
             }
         }
-        "rec-start" -> SheetSpec("Record a ride", clip(vehicleTitle(s))) {
+        "rec-start" -> SheetSpec("Start ride", clip(vehicleTitle(s))) {
             val c = W.c
             // .recw (r35): a soft square with the record dot, the question, one line on what it does.
             Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(14.dp).clip(CircleShape).background(c.red))
                 }
-                Txt("Start recording?", T.body.copy(fontSize = 18.sp, fontWeight = FontWeight(650)), c.ink, Modifier.padding(top = 10.dp))
-                Txt("Logs your route by GPS. Keep the phone on you.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), c.ink3)
+                Txt("Start a ride?", T.body.copy(fontSize = 18.sp, fontWeight = FontWeight(650)), c.ink, Modifier.padding(top = 10.dp))
+                Txt("Records your route by GPS and opens the riding screen.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), c.ink3)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("Not now", { nav.back() }, Modifier.weight(1f), kind = BtnKind.SOFT)
-                Btn("Start recording", { nav.close(); host.startRec() }, Modifier.weight(1f), icon = "play")
+                Btn("Start ride", { nav.close(); host.startRide() }, Modifier.weight(1f), icon = "play")
             }
         }
-        "glovebox" -> SheetSpec("Papers", clip(vehicleTitle(s))) { GloveBody(s, nav) }
+        "glovebox" -> SheetSpec("Papers", clip(vehicleTitle(s))) { GloveBody(s, vm, nav) }
         "doc" -> SheetSpec(DOC_NAMES[arg.substringAfter(':')] ?: "Document", "Papers") { DocBody(s, arg, vm, nav) }
         "quick" -> SheetSpec("Quick actions", "${clip(vehicleTitle(s))} · ${Fmt(s.country.locale).short(v.odo)} km") { QuickBody(s, live, nav, host) }
         else -> null
     }
 }
 
+/** Opens a saved paper in the phone's own viewer. */
+private fun openDoc(ctx: android.content.Context, vm: AppViewModel, slot: String, type: String) {
+    try {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", vm.docFile(slot))
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    } catch (e: Exception) { vm.toast("No app can open this file.") }
+}
+
 /** Papers (Krishna's pick, 2026-12-13): a paper ending within 30 days, or expired, leads with its own card; the rest follow. */
 @Composable
-private fun GloveBody(s: AppState, nav: SheetNav) {
+private fun GloveBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     val c = W.c
+    val ctx = LocalContext.current
     val v = s.vehicle
     val title = vehicleTitle(s)
     val now = System.currentTimeMillis()
@@ -192,7 +203,7 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
             }
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("Renew", { nav.open("doc:${hot.first}") }, Modifier.weight(1f))
-                Btn("View copy", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), kind = BtnKind.SOFT)
+                Btn("View copy", { openDoc(ctx, vm, hot.first, hd?.type ?: "application/pdf") }, Modifier.weight(1f), kind = BtnKind.SOFT)
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -267,10 +278,7 @@ private fun DocBody(s: AppState, slot: String, vm: AppViewModel, nav: SheetNav) 
     } else {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.raised).pressable(label = "Open ${d.name}") {
-                try {
-                    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", vm.docFile(slot))
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, d.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                } catch (e: Exception) { vm.toast("No app can open this file.") }
+                openDoc(ctx, vm, slot, d.type)
             }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
