@@ -235,7 +235,7 @@ private struct StepPage<Content: View>: View {
                 Txt(title, T.onbTitle, c.ink).accessibilityAddTraits(.isHeader)
                 Gap(12)
                 Txt(lead, T.onbP, c.ink2)
-                Gap(16)
+                Gap(20)
                 content()
             }
             .padding(.horizontal, 24).padding(.bottom, 42)

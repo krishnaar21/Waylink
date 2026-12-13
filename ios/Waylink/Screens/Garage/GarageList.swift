@@ -11,7 +11,7 @@ struct GarageList: View {
     var body: some View {
         let s = m.s, f = m.fmt()
         VStack(spacing: 0) {
-            Gap(16)
+            Gap(20)
             VStack(spacing: 0) {
                 ForEach(Array(s.vehicles.enumerated()), id: \.element.id) { i, v in
                     if i > 0 { c.line.frame(height: 1).padding(.leading, 16) }

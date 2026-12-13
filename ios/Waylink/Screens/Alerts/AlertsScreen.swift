@@ -81,7 +81,7 @@ struct AlertsScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(16).card(20)
             } else {
                 let a = s.settings.alerts
-                Gap(16)
+                Gap(20)
                 VStack(alignment: .leading, spacing: 0) {
                     CardTitle("Show on the bike") { Ic("info", size: 15, tint: c.ink3).pressable(label: "About showing alerts") { nav.help("showbike") } }
                     AlertRow(icon: "phone", title: "Phone calls", sub: Platform.caps.callerNames ? "Caller name while ringing" : "Ringing and missed calls", subColor: c.ink3, action: { m.toggleAlert("calls") }) {
@@ -100,13 +100,13 @@ struct AlertsScreen: View {
                     }
                 }
                 .padding(16).card(20)
-                Gap(16)
+                Gap(20)
                 VStack(alignment: .leading, spacing: 0) {
                     CardTitle("Handlebar")
                     AlertRow(icon: "hand", title: s.model.connect?.button ?? "Mode (M) button", sub: "Answers and declines calls", subColor: c.ink3, action: { nav.openSheet("handlebar") }) { Ic("chev", size: 15, tint: c.ink4) }
                 }
                 .padding(16).card(20)
-                Gap(16)
+                Gap(20)
                 VStack(alignment: .leading, spacing: 0) {
                     CardTitle("Test the display") { Txt(live.link == .connected ? "Linked" : "Not linked", T.rowSub, c.ink3) }
                     Input($name, placeholder: "Rohan", label: "Name", maxLength: 32)

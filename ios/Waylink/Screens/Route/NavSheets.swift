@@ -26,7 +26,7 @@ func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "handlebar": return SheetSpec("Handlebar button", nil) { HandlebarBody(model: s.model) }
     case "route-howto":
         return SheetSpec("How this works", "Route") {
-            Gap(16)
+            Gap(20)
             HowToSteps(srcName: MapsApp.name)
             Gap(20)
             SheetEyebrow("On your bike")
@@ -494,7 +494,7 @@ private struct GuideBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Txt(hint.isEmpty ? lead : lead + " " + hint, T.body.with(size: 15.5, lineHeight: 23), c.ink2).noteInset()
-            Gap(16)
+            Gap(20)
             NumberedSteps(steps)
             if let button, let go {
                 Gap(16)

@@ -59,7 +59,7 @@ private struct RecEndBody: View {
         if let r = m.live.rec {
             let short = r.km < 0.1
             VStack(alignment: .leading, spacing: 0) {
-                Gap(16)
+                Gap(20)
                 TimelineView(.periodic(from: .now, by: 1)) { _ in
                     Stat3(cells: [("Distance", f.num(r.km, 1), "km"),
                                   ("Time", clock(Double(nowMs() - r.start) / 1000), ""),
@@ -96,7 +96,7 @@ private struct TripBody: View {
             VStack(alignment: .leading, spacing: 0) {
                 Txt("№\(String(format: "%03d", t.n)) · \(dMed(t.start)) · \(tShort(t.start)) to \(tShort(t.end))", T.rowSub, c.ink3, maxLines: 1)
                     .padding(.horizontal, 6).padding(.top, 4)
-                Gap(16)
+                Gap(20)
                 VStack(alignment: .leading, spacing: 0) {
                     RouteMap(pts: t.pts, interactive: true).frame(height: 210)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

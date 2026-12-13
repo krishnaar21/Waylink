@@ -1728,6 +1728,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
 
     // ---------- Vehicles ----------
     /** Adds a vehicle ([id] null) or edits one. Returns an error to show, or null. */
+    /** The current bike's Bluetooth display on or off, from Settings › Riding. */
+    fun setDisplay(on: Boolean) {
+        val id = _state.value.vehicle.id
+        commit { s -> s.updateVehicle(id) { it.copy(display = on) } }
+    }
+
     fun saveVehicle(id: String?, model: String, nickname: String, plate: String, odo: Double?, colour: String, photo: String? = id?.let { x -> _state.value.vehicles.firstOrNull { it.id == x }?.photo }, display: Boolean = true,
                     photoSrc: String? = id?.let { x -> _state.value.vehicles.firstOrNull { it.id == x } }?.takeIf { it.photo == photo }?.photoSrc): String? {
         if (odo == null || odo < 0 || odo >= 10_000_000) return "Add the odometer reading." // web: any reading ≥ 0; the cap only stops typos

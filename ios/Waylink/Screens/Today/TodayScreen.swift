@@ -47,17 +47,17 @@ struct TodayScreen: View {
             // The bike card: name, link and a sentence of lifetime numbers, with the shortcuts in a tray at its foot.
             BikeCard(fs: fs)
             if s.settings.fuelNudge, let range = fs.range, fs.onReserve || range < 50 {
-                Gap(16)
+                Gap(20)
                 FuelNudge(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
             }
             // Needs you: what's due, then missed calls, in one card with grey icons and one action each.
             let rows = Array((urgent.isEmpty ? list : urgent).prefix(urgent.isEmpty ? 2 : 3))
-            Gap(16)
+            Gap(20)
             NeedsYou(title: urgent.isEmpty && missed.isEmpty ? "Coming up" : "Needs you", count: urgent.count + (missed.isEmpty ? 0 : 1), rows: rows, missed: missed, f: f, verdictLine: verdict.over + verdict.soon > 0 ? line : nil)
             if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
-            Gap(16)
+            Gap(20)
             WeekCard(fs: fs)
-            Gap(16)
+            Gap(20)
             Readings(fs: fs)
             if DummyAds.top(s) { AdBanner(slot: 5) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 34) }
             Gap(24)

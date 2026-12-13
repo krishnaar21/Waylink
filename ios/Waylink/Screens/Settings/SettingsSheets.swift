@@ -46,7 +46,7 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         return SheetSpec("Erase & reset", "Backup") {
             Gap(8)
             Lead("This can’t be undone. Back up first.")
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ListRow(s.sample ? "Erase sample data" : "Erase my data", desc: "Bikes, rides, fuel, service, alerts and profile. Settings stay.", icon: "trash", danger: true) { nav.open("erase") }
                 Hairline(start: 66)
@@ -70,7 +70,7 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "about": return SheetSpec("Waylink v\(APP_VERSION)", nil) { AboutBody() }
     case "models":
         return SheetSpec("Bike models", "About") {
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ForEach(Array(Catalog.MODELS.enumerated()), id: \.offset) { i, md in
                     if i > 0 { Hairline(start: 16) }
@@ -137,7 +137,7 @@ private struct SpecsBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead(md.engine)
-            Gap(16)
+            Gap(20)
             // Web: .card with box-shadow none on raised paper, so only the hairline ring shows.
             VStack(spacing: 0) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
@@ -172,7 +172,7 @@ private struct TabBarBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead("How the tabs look at the bottom of the screen.")
-            Gap(16)
+            Gap(20)
             TabBarPicker()
         }
     }
@@ -185,7 +185,7 @@ private struct CountryBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead("Sets currency, fuel price and emergency numbers.")
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ForEach(Array(Catalog.COUNTRIES.enumerated()), id: \.offset) { i, co in
                     if i > 0 { Hairline(start: 16) }
@@ -205,7 +205,7 @@ private struct RideChartBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead("How the Rides chart looks." + (ch.demo ? " Shown with example rides until you have your own." : ""))
-            Gap(16)
+            Gap(20)
             // .rcopts: each chart drawn in full as its own choice, the picked one ringed in ink
             VStack(spacing: 10) {
                 ForEach(0..<RIDE_CHARTS.count, id: \.self) { i in
@@ -223,7 +223,7 @@ private struct RideAutoBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead("What happens by itself when you ride.")
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ListRow("Open ride mode by itself", desc: "Above 15 km/h", icon: "speed") { WSwitch(on: st.autoRide, label: "Open ride mode by itself") { m.toggleSetting("autoRide") } }
                 Hairline(start: 66)
@@ -304,7 +304,7 @@ private struct VehicleBody: View {
         let photo = cut ?? src
         let cx = Catalog.model(model).connect
         VStack(alignment: .leading, spacing: 0) {
-            Gap(16)
+            Gap(20)
             // The bike in the picture wears the picked colour as soon as a swatch is tapped.
             BikeArt(radius: 20, colour: colour, photo: photo).frame(maxWidth: .infinity).frame(height: 150)
             FormField("Model") { Select(modelName(s, Catalog.model(model)), label: "Model") { withAnimation(Motion.spring(400)) { picking.toggle() } } }
@@ -370,18 +370,7 @@ private struct VehicleBody: View {
             }
             // Older bikes have a plain display with no Bluetooth; then Waylink hides what it can't send to the bike.
             // The default follows what Bajaj says about this model; the rider can still change it.
-            // Bluetooth display reads like the other fields (Krishna, 12-13: the card looked forced in): a label, a
-            // field-shaped row with the switch, and one short grey line under it.
-            FormField("Bluetooth display") {
-                HStack(spacing: 12) {
-                    Txt(cx.map { "\($0.since) models onward" } ?? "Not confirmed for this bike", T.body, c.ink, maxLines: 1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    WSwitch(on: display, label: "Bluetooth display") { display.toggle() }
-                }
-                .padding(.leading, 16).padding(.trailing, 10).frame(height: 52)
-                .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                Txt(displayNote(cx), T.row.with(size: 13, lineHeight: 18), c.ink3).padding(.horizontal, 4)
-            }
+            // Bluetooth display lives in Settings › Riding now (Krishna, 12-13); a new bike starts from what its model has.
             Gap(24)
             Btn(id == nil ? "Add to garage" : "Save", fill: true) {
                 if let err = m.saveVehicle(id, model: model, nickname: nick, plate: plate, odo: parseNum(odo), colour: colour, photo: photo, display: display, photoSrc: src) { m.toast(err) } else { nav.close() }
@@ -447,7 +436,7 @@ private struct BackupBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead("Save a copy or move to a new phone. Restoring replaces what’s here.")
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ListRow("Export backup", desc: "Save one .json file", icon: "down") {
                     if !Share.file(m.backupData(), name: "waylink-backup-\(LocalDay.today().iso).json") { m.toast("Couldn’t save the file.") }
@@ -521,7 +510,7 @@ private struct ComputersBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead("Open \(DESKTOP_URL) on your computer and scan its code. End-to-end encrypted.")
-            Gap(16)
+            Gap(20)
             if !m.computers.isEmpty {
                 ListCard(flat: true) {
                     ForEach(Array(m.computers.enumerated()), id: \.element.linkId) { i, pc in
@@ -556,7 +545,7 @@ private struct Faq: View {
     @State private var open = -1
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ForEach(Array(FAQ.enumerated()), id: \.offset) { i, qa in
                     if i > 0 { Hairline(start: 16) }
@@ -634,7 +623,7 @@ private struct AboutBody: View {
     @Environment(\.openURL) private var openURL
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ListRow("Support Waylink", desc: "Chip in towards development", icon: "love") { nav.open("support") }
                 Hairline(start: 66)
@@ -707,7 +696,7 @@ private struct SupportInner: View {
                 }
                 .padding(4)
                 .background(c.inkA(0.05), in: Capsule())
-                Gap(16)
+                Gap(20)
                 // What this tier includes, ticked.
                 ForEach(tier.perks, id: \.self) { p in
                     HStack(spacing: 10) {
@@ -870,7 +859,7 @@ private struct AvatarBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Lead("Pick a rider, or add a photo.")
-            Gap(16)
+            Gap(20)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                 ForEach(keys, id: \.self) { k in
                     let on = cur == k

@@ -159,18 +159,19 @@ fun Sheet(
                     // .sheet-head: min 42 tall, padding 2 16 8 24 (16 with a back button), 10 apart; title 24/1.1; sub 15 ink-3 right under it
                     Row(
                         // One header row edge to edge with the cards (Krishna, 12-13, round 2), a smaller gap under it.
-                        Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, bottom = 6.dp).heightIn(min = 42.dp), // a little more side room (Krishna, 12-13 round 3)
+                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 6.dp).heightIn(min = 42.dp), // round buttons on the card edges (Krishna, 12-13)
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onBack != null) {
                             CircleBtn("back", "Back", onBack, size = 40.dp, flat = true, iconSize = 20.dp)
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(12.dp))
                         }
-                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+                        // Without a back button the title starts where card content starts (22 + 16).
+                        Column(Modifier.weight(1f).padding(start = if (onBack == null) 16.dp else 0.dp).semantics(mergeDescendants = true) { heading() }) {
                             Txt(title, T.sheetTitle.copy(lineHeight = 26.4.sp), c.ink, maxLines = 2)
                             if (sub != null) Txt(sub, T.subtitle.copy(fontSize = 14.sp, lineHeight = 19.sp), c.ink3, Modifier.padding(top = 2.dp), maxLines = 2)
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         CircleBtn("x", "Close", onClose, size = 40.dp, flat = true, iconSize = 20.dp)
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(if (scroll.value > 0) c.line else Color.Transparent))

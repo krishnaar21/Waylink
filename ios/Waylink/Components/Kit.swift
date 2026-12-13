@@ -576,7 +576,7 @@ struct DateField: View {
                 }
             }
             .labelsHidden().datePickerStyle(.compact)
-            .scaleEffect(x: 3, y: 1.4).opacity(0.02).clipped()
+            .scaleEffect(x: 3, y: 1.4).colorMultiply(.clear).opacity(0.011).clipped() // invisible but still tappable (its own date showed through)
             .accessibilityLabel("\(label), \(text)")
         }
         .frame(height: 52).clipped()

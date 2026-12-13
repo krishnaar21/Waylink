@@ -154,7 +154,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val c = W.c
             Spacer(Modifier.height(8.dp))
             Txt("Sets your currency, fuel price and SOS.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             ListCard(flat = true) {
                 Catalog.COUNTRIES.forEachIndexed { i, co ->
                     if (i > 0) Hairline(16.dp)
@@ -166,7 +166,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val c = W.c
             Spacer(Modifier.height(8.dp))
             Txt("How the tabs look at the bottom of the screen.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             TabBarPicker(tabBarStyle(s.settings)) { vm.setTabBar(it) }
         }
         "pick-ridechart" -> SheetSpec("Ride chart", "Appearance") {
@@ -215,7 +215,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val st = s.settings
             Spacer(Modifier.height(8.dp))
             Txt("What Waylink does on its own. Turn any off.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             ListCard(flat = true) {
                 ListRow("Open ride mode by itself", "Above 15 km/h", icon = "speed", trailing = { Switch(st.autoRide, "Open ride mode by itself", { vm.toggleSetting("autoRide") }) })
                 Hairline(66.dp)
@@ -231,7 +231,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             val c = W.c
             Spacer(Modifier.height(8.dp))
             Txt("This can’t be undone. Back up first.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             ListCard(flat = true) {
                 ListRow(if (s.sample) "Erase sample data" else "Erase my data", "Bikes, rides, fuel, service, alerts and profile. Settings stay.", icon = "trash", danger = true, onClick = { nav.open("erase") })
                 Hairline(66.dp)
@@ -250,7 +250,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
         "report" -> SheetSpec("Report a problem", "Help") { ReportBody(s, live, vm) }
         "about" -> SheetSpec("Waylink v$APP_VERSION", null) { AboutBody(nav) }
         "models" -> SheetSpec("Bike models", "About") {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             ListCard(flat = true) {
                 Catalog.MODELS.forEachIndexed { i, m ->
                     if (i > 0) Hairline(16.dp)
@@ -365,7 +365,7 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
             vm.importVehiclePhoto(uri) { s0, k -> if (s0 != null) { src = s0; cut = k }; cutting = false }
         }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     // The bike in the picture wears the picked colour as soon as a swatch is tapped.
     BikeArt(Modifier.fillMaxWidth().height(150.dp), 20.dp, colour, photo)
     FormField("Model") { Select(modelName(s, Catalog.model(model)), { picking = !picking }, label = "Model") }
@@ -418,25 +418,7 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     // Older bikes have a plain display with no Bluetooth; then Waylink hides what it can't send to the bike.
     // The default follows what Bajaj says about this model; the rider can still change it.
     val cx = Catalog.model(model).connect
-    // Bluetooth display reads like the other fields (Krishna, 12-13: the card looked forced in): a label, a
-    // field-shaped row with the switch, and one short grey line under it.
-    FormField("Bluetooth display") {
-        Column {
-            Row(
-                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(c.raised).padding(start = 16.dp, end = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Txt(if (cx != null) "${cx.since} models onward" else "Not confirmed for this bike", T.body, c.ink, Modifier.weight(1f), maxLines = 1)
-                app.waylink.ui.components.Switch(display, "Bluetooth display", { display = !display })
-            }
-            Txt(when {
-                !display -> "Calls, chats and turns stay on the phone."
-                cx == null -> "Keep on only if your bike has a Bluetooth display."
-                else -> listOfNotNull("Turns".takeIf { cx.turns }, "calls".takeIf { cx.calls }, "SMS alerts".takeIf { cx.sms }, "music".takeIf { cx.music })
-                    .joinToString(", ").replaceFirstChar { it.uppercase() } + " on the display."
-            }, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
-        }
-    }
+    // Bluetooth display lives in Settings › Riding now (Krishna, 12-13); a new bike starts from what its model has.
     Spacer(Modifier.height(24.dp))
     Btn(if (id == null) "Add to garage" else "Save", {
         val err = vm.saveVehicle(id, model, nick, plate, parseNum(odo), colour, photo, display, photoSrc = src)
@@ -471,7 +453,7 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
     }
     Spacer(Modifier.height(8.dp))
     Txt("Keep a copy or move to a new phone. A restore replaces what’s on this phone now.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     ListCard(flat = true) {
         ListRow("Export backup", "Save one .json file", icon = "down", onClick = { save.launch("waylink-backup-${java.time.LocalDate.now()}.json") })
         Hairline(66.dp)
@@ -536,7 +518,7 @@ private val FAQ = listOf(
 private fun Faq() {
     val c = W.c
     var open by rememberSaveable { mutableIntStateOf(-1) }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     ListCard(flat = true) {
         FAQ.forEachIndexed { i, (q, a) ->
             if (i > 0) Hairline(16.dp)
@@ -601,7 +583,7 @@ private fun AboutBody(nav: SheetNav) {
     val c = W.c
     val ctx = LocalContext.current
     fun open(url: String) = try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     ListCard(flat = true) {
         ListRow("Support Waylink", "Chip in towards development", icon = "love", onClick = { nav.open("support") })
         Hairline(66.dp)

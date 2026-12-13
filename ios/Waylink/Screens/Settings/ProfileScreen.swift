@@ -35,17 +35,17 @@ struct ProfileScreen: View {
             }
             .padding(16)
             .card(20)
-            Gap(16)
+            Gap(20)
             ProfRows(title: "About you", rows: [
                 ("user", "Name", p.name, "prof:about"), ("phone", "Phone", maskPhone(p.phone), "prof:about"),
                 ("mail", "Email", p.email, "prof:about"), ("home", "City", p.city, "prof:about"),
             ])
-            Gap(16)
+            Gap(20)
             ProfRows(title: "Medical ID", help: { nav.help("medical") }, rows: [
                 ("drop", "Blood group", p.blood, "prof:medical"), ("heart", "Allergies & notes", p.medical.isBlank ? "None" : p.medical, "prof:medical"),
                 ("phone", "Emergency contact", p.iceName.ifBlank(p.icePhone), "prof:medical"),
             ])
-            Gap(16)
+            Gap(20)
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Driving licence")
                 HStack(spacing: 12) {

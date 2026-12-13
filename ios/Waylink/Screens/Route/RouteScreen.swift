@@ -85,7 +85,7 @@ private struct Planner: View {
                         .accessibilityLabel("Destination")
                     // No Paste button: the field takes a pasted link (Krishna, 12-13: too many touch points).
                     if !dest.isEmpty {
-                        Ic("x", size: 19, tint: c.ink2).frame(width: 38, height: 38)
+                        Ic("x", size: 23, tint: c.ink2).frame(width: 40, height: 40)
                             .pressable(label: "Clear", scale: 0.9) { dest = ""; hits = [] }
                     }
                 }
@@ -163,10 +163,10 @@ private struct Planner: View {
             }
             .padding(16)
             .card(20)
-            Gap(16)
+            Gap(20)
             if rides { RidesScreen(embedded: true) }
             // Turns on the bike: trying it at home (r35).
-            Gap(16)
+            Gap(20)
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Turns on the bike").padding(.horizontal, 16)
                 ListRow("Rehearse a route", icon: "route", compact: true) { withAnimation(Motion.spring(400)) { trying.toggle() } }
@@ -179,7 +179,7 @@ private struct Planner: View {
             .card(20)
             if trying {
                 VStack(alignment: .leading, spacing: 0) {
-                    Gap(16)
+                    Gap(20)
                     VStack(alignment: .leading, spacing: 0) {
                         CardTitle("Rehearse a route") { LinkText("Help") { nav.help("rehearse") } }
                         Txt(Rehearsal.NAME, T.title.with(size: 22, lineHeight: 28), c.ink)
@@ -347,7 +347,7 @@ private struct EnRoute: View {
                 if b { withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { dim = true } }
                 else { withAnimation(.linear(duration: 0.1)) { dim = false } }
             }
-            Gap(16)
+            Gap(20)
             if n.mode == "rehearse" {
                 HStack(spacing: 8) {
                     ForEach([1, 4, 16], id: \.self) { x in Chip("×\(x)", on: live.navSpeed == x) { m.setNavSpeed(x) } }
@@ -708,7 +708,7 @@ private struct TurnTestBody: View {
                     .padding(.bottom, 8)
                 }
             }
-            Gap(16)
+            Gap(20)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Txt("Distance", T.eyebrow, c.ink3).frame(maxWidth: .infinity, alignment: .leading)

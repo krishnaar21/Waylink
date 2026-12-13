@@ -183,7 +183,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                 app.waylink.ui.today.CardTitle("Show on the bike") {
                     Box(Modifier.size(22.dp).pressable(label = "About showing alerts") { act.help("showbike") }, contentAlignment = Alignment.Center) { Ic("info", size = 15.dp, tint = c.ink3) }
@@ -196,7 +196,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
                 Hairline()
                 AlertRow("mail", "Text messages", "Sender name, never the text", c.ink3, { act.toggle("sms") }) { Switch(a.sms, "Text messages", { act.toggle("sms") }) }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                 app.waylink.ui.today.CardTitle("Handlebar")
                 AlertRow("hand", s.model.connect?.button ?: "Mode (M) button", "Answers and declines calls", c.ink3, { act.sheet("handlebar") }) { Ic("chev", size = 15.dp, tint = c.ink4) }

@@ -300,6 +300,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         override fun page(key: String) { page = key }
         override fun help(key: String) = openSheet("help:$key")
         override fun toggle(key: String) = vm.toggleSetting(key)
+        override fun setDisplay(on: Boolean) = vm.setDisplay(on)
         override fun setTabBar(key: String) = vm.setTabBar(key)
         override fun theme(key: String) = vm.setTheme(key)
         override fun accent(key: String) = vm.setAccent(key)
@@ -1004,7 +1005,7 @@ private fun SosSheet(s: AppState, @Suppress("UNUSED_PARAMETER") live: Live, near
         tel(co.police, "Police", "Police help", "shield"); Hairline()
         tel(co.rsa, "Highway help", "Roadside assistance", "wrench")
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     ListCard(flat = true, rows = true) {
         if (p.icePhone.isNotEmpty()) ListRow(p.iceName.ifEmpty { "Emergency contact" }, "Emergency contact · tap to call", "heart", chevron = false, onClick = { dial(p.icePhone) }, trailing = {
             Ic("phone", size = 16.dp, tint = c.ink2)

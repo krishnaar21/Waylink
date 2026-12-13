@@ -109,7 +109,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         val st = s.settings
         Spacer(Modifier.height(8.dp))
         Txt("Waylink can record rides and open ride mode on its own. Both are off for now.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         ListCard {
             ListRow("Record rides by themselves", "When the bike links", icon = "route", trailing = { Switch(st.autoRecord, "Record rides by themselves", { vm.toggleSetting("autoRecord") }) })
             Hairline(66.dp)

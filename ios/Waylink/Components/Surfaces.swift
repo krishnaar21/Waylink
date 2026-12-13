@@ -67,20 +67,22 @@ struct SheetFrame<Content: View>: View {
         VStack(spacing: 0) {
             // More room under the handle (Krishna, 12-13).
             Capsule().fill(c.segOff).frame(width: 36, height: 5).padding(.top, 10).padding(.bottom, 12)
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 if let onBack { CircleBtn("back", "Back", size: 40, flat: true, iconSize: 20, action: onBack) }
                 VStack(alignment: .leading, spacing: 2) {
                     Txt(title, T.sheetTitle.with(lineHeight: 26.4), c.ink, maxLines: 2)
                     if let sub { Txt(sub, T.subtitle.with(size: 14, lineHeight: 19), c.ink3, maxLines: 2) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // Without a back button the title starts where card content starts (22 + 16).
+                .padding(.leading, onBack == nil ? 16 : 0)
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 CircleBtn("x", "Close", size: 40, flat: true, iconSize: 20, action: onClose)
             }
             .frame(minHeight: 42)
             // One header row edge to edge with the cards (Krishna, 12-13, round 2): title and round buttons line up with the
             // cards' edges at 22, with a smaller gap down to the content.
-            .padding(.horizontal, 28).padding(.bottom, 6)
+            .padding(.horizontal, 22).padding(.bottom, 6) // round buttons on the card edges (Krishna, 12-13)
             (y > 0 ? c.line : Color.clear).frame(height: 1)
         }
         .contentShape(Rectangle())

@@ -103,7 +103,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
         }
         if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(2, Modifier.padding(top = 12.dp)) { act.sheet(app.waylink.ui.components.DummyAds.REMOVE) }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth().card(20.dp, empty = list.isEmpty()).padding(16.dp)) {
             CardTitle("Reminders · most urgent first") { LinkText("+ Add", { act.sheet("svc-edit:new") }) }
             if (list.isEmpty()) Empty("No reminders yet. Tap + to add one.")
@@ -170,7 +170,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
             CardTitle("For the mechanic") { Txt("${v.checklist.count { !it.done }} open", T.rowSub, c.ink3) }
             v.checklist.forEachIndexed { i, x ->

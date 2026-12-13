@@ -58,7 +58,7 @@ fun AutoReplyBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
     var own by rememberSaveable { mutableStateOf(if (st.autoReplyText in AUTO_REPLIES) "" else st.autoReplyText) }
     Spacer(Modifier.height(8.dp))
     Txt("Replies once to chats while you ride, from WhatsApp or Messages. Skips groups.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     ListCard(flat = true) {
         ListRow("Auto-reply", if (st.autoReply) "On" else "Off", "chat", chevron = false, compact = true, trailing = {
             Switch(st.autoReply, "Auto-reply", {
@@ -99,7 +99,7 @@ fun CrashBody(s: AppState, vm: AppViewModel, nav: SheetNav, host: app.waylink.ui
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { /* Works either way: without it, the dialer opens instead. */ }
     Spacer(Modifier.height(8.dp))
     Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or we call your emergency contact.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     ListCard(flat = true) {
         ListRow("Crash detection", if (st.crashDetect) "On while you ride" else "Off", "siren", chevron = false, compact = true, trailing = {
             Switch(st.crashDetect, "Crash detection", {

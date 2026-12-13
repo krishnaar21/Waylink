@@ -1406,6 +1406,13 @@ final class AppModel: ObservableObject {
     }
 
     // ---------- Vehicles ----------
+    /// The current bike's Bluetooth display on or off, from Settings › Riding.
+    func setDisplay(_ on: Bool) {
+        buzz(6)
+        let id = s.vehicle.id
+        commit { $0.updateVehicle(id) { var v = $0; v.display = on; return v } }
+    }
+
     /// Adds a vehicle (nil id) or edits one. Returns an error to show, or nil.
     @discardableResult
     func saveVehicle(_ id: String?, model: String, nickname: String, plate: String, odo: Double?, colour: String, photo: String?, display: Bool = true, photoSrc: String?) -> String? {

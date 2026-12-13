@@ -180,12 +180,12 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         // Low fuel nudge: range under 50 km or on reserve, with pumps nearby or straight navigation to the nearest.
         val range = fs.range
         if (s.settings.fuelNudge && range != null && (fs.onReserve || range < 50)) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
             FuelNudge(range, f, { act.open("nearby:fuel") }, { act.open("fuel-go") })
         }
 
         // Needs you: what's due, then missed calls, in one card with grey icons and one action each.
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         NeedsYou(
             if (urgent.isEmpty() && missed.isEmpty()) "Coming up" else "Needs you", urgent.size + (if (missed.isEmpty()) 0 else 1),
             (urgent.ifEmpty { list }).take(if (urgent.isNotEmpty()) 3 else 2), missed, f, act,
@@ -193,10 +193,10 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         // Sample ad under Needs you, seen without scrolling (Developer, Sample ads, At the top).
         if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(0, Modifier.padding(top = 12.dp)) { act.open(app.waylink.ui.components.DummyAds.REMOVE) }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         WeekCard(s, f, fs, act)
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Readings(s, live, f, fs, act)
 
         // A second ad at the very bottom, after everything the rider came for.

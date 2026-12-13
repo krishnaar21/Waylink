@@ -208,7 +208,7 @@ private struct DevCard: View {
                 ListRow("Protocol", desc: "Service, frames and timings", icon: "protocol") { nav.openSheet("protocol") }
             }
             // Preview states: a made-up garage; the real one is put aside and comes back on Exit.
-            Gap(16)
+            Gap(20)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Txt("Preview states", T.msT, c.ink).frame(maxWidth: .infinity, alignment: .leading)

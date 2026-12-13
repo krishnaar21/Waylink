@@ -234,7 +234,7 @@ private fun Planner(
                     )
                 }
                 // No Paste button: the field takes a pasted link (Krishna, 12-13: too many touch points).
-                if (dest.isNotEmpty()) Box(Modifier.size(38.dp).pressable(label = "Clear", scale = 0.9f) { dest = ""; hits = emptyList() }, contentAlignment = Alignment.Center) { Ic("x", size = 19.dp, tint = c.ink2) }
+                if (dest.isNotEmpty()) Box(Modifier.size(40.dp).pressable(label = "Clear", scale = 0.9f) { dest = ""; hits = emptyList() }, contentAlignment = Alignment.Center) { Ic("x", size = 23.dp, tint = c.ink2) }
             }
             // Saved places that match come first, then search results.
             val q = dest.trim()
@@ -304,7 +304,7 @@ private fun Planner(
 
         // Turns on the bike: trying it at home (r35).
         var trying by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         ListCard(title = "Turns on the bike") {
             ListRow("Rehearse a route", icon = "route", compact = true, onClick = { trying = !trying })
             Hairline()
@@ -314,7 +314,7 @@ private fun Planner(
         }
         androidx.compose.animation.AnimatedVisibility(trying, enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
             Column {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(20.dp))
                 Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                     app.waylink.ui.today.CardTitle("Rehearse a route") { LinkText("Help", { openSheet("help:rehearse") }) }
                     Txt(Rehearsal.NAME, T.title.copy(fontSize = 22.sp, lineHeight = 28.sp), c.ink)
@@ -843,7 +843,7 @@ fun routeSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
                 }
             }
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth().card(20.dp, c.raised).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt("Distance", T.eyebrow, c.ink3, Modifier.weight(1f))

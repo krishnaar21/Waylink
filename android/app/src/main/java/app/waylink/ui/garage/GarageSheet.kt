@@ -39,7 +39,7 @@ import app.waylink.ui.theme.W
 fun GarageList(s: AppState, onPick: (String) -> Unit, onAdd: () -> Unit) {
     val c = W.c
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().card(20.dp, c.raised)) {
         s.vehicles.forEachIndexed { i, v ->
             if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(c.line))

@@ -48,7 +48,7 @@ private struct AutoAskBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Txt("Record rides and open ride mode on their own. Both are off until you turn them on.", T.sheetLead, c.ink2).noteInset()
-            Gap(16)
+            Gap(20)
             ListCard {
                 ListRow("Record rides by themselves", desc: "When the bike links", icon: "route") { WSwitch(on: st.autoRecord, label: "Record rides by themselves") { m.toggleSetting("autoRecord") } }
                 Hairline(start: 66)
@@ -85,7 +85,7 @@ private struct BrandPicker: View {
         let cur = AppIcon.STYLES.contains { $0.0 == st.iconStyle } ? st.iconStyle : "classic"
         let rows = stride(from: 0, to: AppIcon.STYLES.count, by: 4).map { Array(AppIcon.STYLES[$0..<min($0 + 4, AppIcon.STYLES.count)]) }
         VStack(alignment: .leading, spacing: 0) {
-            Gap(16)
+            Gap(20)
             // .brand-final: the LOOP wordmark in a card; tap to play it again
             LoopWordmark(fontSize: 40, animate: true, key: replay)
                 .frame(maxWidth: .infinity).padding(.vertical, 26)
@@ -122,7 +122,7 @@ private struct BrandPicker: View {
             }
             Gap(24)
             Txt("Icon style", T.msT, c.ink)
-            Gap(16)
+            Gap(20)
             VStack(spacing: 0) {
                 ForEach(Array(Looks.ICONS.enumerated()), id: \.offset) { i, e in
                     if i > 0 { Hairline() }
@@ -223,7 +223,7 @@ private struct ProgressPicker: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Txt("How service jobs show what’s left.", T.sheetLead, c.ink2).noteInset()
-            Gap(16)
+            Gap(20)
             VStack(spacing: 10) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 10) {
@@ -283,7 +283,7 @@ private struct LogBody: View {
                 Gap(8)
                 Txt("Nothing yet.", T.sheetLead, c.ink2)
             } else {
-                Gap(16)
+                Gap(20)
                 ForEach(Array(log.reversed().prefix(80).enumerated()), id: \.offset) { i, l in
                     if i > 0 { Hairline() }
                     let warn = l.text.hasPrefix("!")
@@ -317,7 +317,7 @@ private struct ProtocolBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Txt("A byte-for-byte port of PulsarNav’s packet builder. Writes go out one at a time.", T.sheetLead, c.ink2).noteInset()
-            Gap(16)
+            Gap(20)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(chars.enumerated()), id: \.offset) { i, e in
                     if i > 0 { Hairline() }

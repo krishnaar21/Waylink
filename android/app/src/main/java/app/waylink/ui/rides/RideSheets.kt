@@ -146,7 +146,7 @@ private fun TripBody(s: AppState, t: Trip, vm: AppViewModel, nav: SheetNav) {
     val litres = fs.avg?.let { t.km / it }
     val cur = s.country.cur
     Txt("№${t.n.toString().padStart(3, '0')} · ${dMed(t.start)} · ${tShort(t.start)} to ${tShort(t.end)}", T.rowSub, c.ink3, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp), maxLines = 1)
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().card(20.dp)) {
         app.waylink.ui.components.RouteMap(t.pts, Modifier.padding(8.dp).fillMaxWidth().height(210.dp))
         // Distance and time lead in big type; the other four sit in the card's tray (Krishna, 12-13: the six equal

@@ -514,7 +514,7 @@ struct CallOverlay: View {
             Txt(call.ringing ? "Ringing on your bike" : "On a call", T.eyebrow, soft)
             Gap(10)
             Txt(call.name, TStyle(face: .display, size: 38, weight: 400, lineHeight: 44), light, maxLines: 2).multilineTextAlignment(.center)
-            Gap(16)
+            Gap(20)
             TimelineView(.periodic(from: .now, by: 1)) { tl in
                 Txt(call.ringing ? "Tap the handlebar button to answer" : clock(tl.date.timeIntervalSince1970 - Double(call.since) / 1000), T.plate.with(size: 13, tracking: 0), soft)
             }

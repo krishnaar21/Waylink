@@ -21,7 +21,7 @@ struct AutoReplyBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Txt("Replies once to chats while you ride. Groups are skipped.", T.sheetLead, c.ink2).noteInset()
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ListRow("Auto-reply", desc: st.autoReply ? "On" : "Off", icon: "chat", chevron: false, compact: true) {
                     WSwitch(on: st.autoReply, label: "Auto-reply") { m.toggleSetting("autoReply") }
@@ -65,7 +65,7 @@ struct CrashBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             Txt("After a fall, a 30-second alarm starts. Tap I’m OK, or your contact gets called. Bumps won’t trigger it.", T.sheetLead, c.ink2).noteInset()
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 ListRow("Crash detection", desc: st.crashDetect ? "On while you ride" : "Off", icon: "siren", chevron: false, compact: true) {
                     WSwitch(on: st.crashDetect, label: "Crash detection") { m.toggleSetting("crashDetect") }
@@ -215,7 +215,7 @@ struct HandlebarBody: View {
                 ListRow("Hold, over 3 seconds", desc: "Declines or ends it on the display", icon: "hand", chevron: false, compact: true)
             }
             if !Platform.caps.readMessages {
-                Gap(16)
+                Gap(20)
                 ListCard(flat: true) {
                     ListRow("Answer calls without touching the phone", desc: "Auto-Answer and a helmet headset", icon: "phone", compact: true) { nav.open("ios-answer") }
                 }
@@ -327,7 +327,7 @@ struct ClusterSheetBody: View {
             Gap(8)
             Txt("A sample. Your display may look different.", T.sheetLead, c.ink2).noteInset()
             ForEach(parts, id: \.self) { k in
-                Gap(16)
+                Gap(20)
                 SheetEyebrow(k == "call" ? "Incoming call" : k == "missed" ? "Missed calls" : "Next turn")
                 ClusterSample(kind: k, street: streetNames)
                 if k == "turn" {

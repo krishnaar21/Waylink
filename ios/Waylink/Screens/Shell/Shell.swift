@@ -879,7 +879,7 @@ private struct SosSheet: View {
             tel(co.police, "Police", "Police help", "shield"); Hairline()
             tel(co.rsa, "Highway help", "Roadside assistance", "wrench")
         }
-        Gap(16)
+        Gap(20)
         ListCard(flat: true, rows: true) {
             if !p.icePhone.isEmpty {
                 ListRow(p.iceName.ifEmpty("Emergency contact"), desc: "Emergency contact · tap to call", icon: "heart", chevron: false, onClick: { NavApps.dial(p.icePhone) }) {
@@ -982,7 +982,7 @@ private struct AlertItemBody: View {
             Hairline()
             ListRow("\(dMed(ts)), \(tShort(ts))", desc: "When it reached your bike", icon: "clock", chevron: false)
         }
-        Gap(16)
+        Gap(20)
         VStack(spacing: 8) {
             switch kind {
             case "wa", "reply": Btn("Open WhatsApp", icon: "chat", fill: true) { nav.close(); WhatsAppApp.open(nav) }

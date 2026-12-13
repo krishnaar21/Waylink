@@ -199,7 +199,7 @@ private struct GloveBody: View {
         let rest = slots.filter { sw in sw.0 != hot?.0 && s.glove.contains { $0.slot == sw.0 } }
         let missing = slots.first { sw in !s.glove.contains { $0.slot == sw.0 } }
         VStack(alignment: .leading, spacing: 0) {
-            Gap(16)
+            Gap(20)
             if let hot, let d = s.glove.first(where: { $0.slot == hot.0 }), let e = d.expiry {
                 let days = Int((Double(e - now) / Double(DAY_MS)).rounded(.up))
                 let name = DOC_NAMES[hot.0.substringAfter(":")] ?? "Document"
@@ -280,7 +280,7 @@ private struct DocBody: View {
     var body: some View {
         let d = m.s.glove.first { $0.slot == slot }
         VStack(alignment: .leading, spacing: 0) {
-            Gap(16)
+            Gap(20)
             if let d {
                 if d.type.hasPrefix("image/") {
                     ZStack {

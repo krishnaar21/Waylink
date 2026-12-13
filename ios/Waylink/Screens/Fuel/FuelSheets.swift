@@ -46,7 +46,7 @@ private struct FuelBody: View {
             Two(left: { FormField("Litres") { Input(litresB, placeholder: "0.00", suffix: "L", label: "Litres", kind: .decimal) } },
                 right: { FormField("Paid") { Input(costB, placeholder: "0", suffix: cur, label: "Paid", kind: .decimal) } })
             Hint("\(cur)\(f.num(price, 2)) a litre. Fill either one; the other follows.")
-            Gap(16)
+            Gap(20)
             ListCard(flat: true) {
                 // The (i) sits right after the title, so what "to the brim" means is one tap from the words.
                 HStack(spacing: 8) {

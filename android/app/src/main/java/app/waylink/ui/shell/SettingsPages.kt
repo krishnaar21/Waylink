@@ -108,10 +108,15 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                         ListRow("Low fuel nudge", "Pumps nearby when range is low", icon = "fuel", trailing = { Switch(st.fuelNudge, "Low fuel nudge", { act.toggle("fuelNudge") }) })
                     }
                 }
-                // Only for a bike with the Bluetooth display; older bikes skip it.
-                if (s.vehicle.display) {
-                    Spacer(Modifier.height(16.dp))
-                    ListCard(title = "On the bike") {
+                // The Bluetooth display switch lives here (Krishna, 12-13: it looked forced into the bike sheet). It starts from
+                // what the model has; a bike built before its model got Bluetooth turns it off. The rest needs the display.
+                Spacer(Modifier.height(20.dp))
+                val cx = app.waylink.core.Catalog.model(s.vehicle.model).connect
+                ListCard(title = "On the bike") {
+                    ListRow("Bluetooth display", if (cx != null) "${cx.since} models onward" else "Not confirmed for this bike", icon = "bt", chevron = false,
+                        trailing = { Switch(s.vehicle.display, "Bluetooth display", { act.setDisplay(!s.vehicle.display) }) })
+                    if (s.vehicle.display) {
+                        Hairline(66.dp)
                         ListRow("What the bike shows", "Sample display and street names", icon = "bike", onClick = { act.sheet("cluster:all") })
                         // Reading another maps app's turns is Android-only. Opens the same picker as Route.
                         if (app.waylink.core.Platform.caps.readNavApps) {
@@ -168,7 +173,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                     ListRow("Linked computers", "Waylink on the web", icon = "grid", end = if (computers == 0) "None" else "$computers", onClick = { act.sheet("computers") })
                 }
                 // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(20.dp))
                 ListCard(rows = true) {
                     ListRow("Erase & reset", if (s.sample) "Clear the sample data, or start fresh" else "Clear your data, or start fresh", icon = "trash", danger = true, onClick = { act.sheet("wipe") })
                 }
@@ -189,7 +194,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                     // A full made-up garage to try every screen; your own data comes back on Exit (Krishna, 2026-12-13).
                     ListRow("Try with demo data", if (demo) "On · tap to go back to yours" else "Two bikes, rides, papers, alerts", icon = "play", onClick = { act.scenario(if (demo) null else "demo"); back() })
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(20.dp))
                 // .w.sup: a small ask with one button to the plans.
                 Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                     Txt("Support Waylink", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), W.c.ink)
