@@ -59,7 +59,7 @@ struct SearchPage: View {
                             }
                         }
                     } else if groups.isEmpty {
-                        Gap(12)
+                        Gap(16)
                         VStack(alignment: .leading, spacing: 0) {
                             Txt("No results for “\(q.trimmed)”", T.rowTitle, c.ink)
                             Txt("Try a simpler word:", T.rowSub, c.ink3).padding(.top, 4)

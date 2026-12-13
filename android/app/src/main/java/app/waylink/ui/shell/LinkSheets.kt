@@ -168,7 +168,7 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
     // r35: a scan card with a soft pulse, the devices in a titled card, then the simulated bike.
     ScanCard(scanning, all, live.found.isEmpty())
     if (live.found.isNotEmpty()) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         ListCard(flat = true, title = "Nearby devices") {
             live.found.forEachIndexed { i, b ->
                 if (i > 0) Hairline()
@@ -176,7 +176,7 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
             }
         }
     }
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
     ListCard(flat = true, rows = true) {
         ListRow("Use the simulated bike", "Try Waylink without the bike", "bolt", onClick = { vm.simOn(); nav.close() })
     }

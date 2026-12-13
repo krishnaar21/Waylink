@@ -155,7 +155,7 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         "wa-pick" -> SheetSpec("Open which WhatsApp?", "Alerts") { WaPickBody(s, vm, nav, thenOpen = arg != "set") }
         "route-howto" -> SheetSpec("How this works", "Route") {
             val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             HowToSteps(src.name)
             Spacer(Modifier.height(20.dp))
             Txt("On your bike", T.eyebrow, W.c.ink3, Modifier.padding(start = 16.dp, bottom = 8.dp))

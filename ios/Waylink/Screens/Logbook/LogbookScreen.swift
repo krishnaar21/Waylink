@@ -32,7 +32,7 @@ struct LogbookScreen: View {
             .card(20)
             if DummyAds.top(s) { AdBanner(slot: 2) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
 
-            Gap(12)
+            Gap(16)
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Reminders · most urgent first") { LinkText("+ Add") { nav.openSheet("svc-edit:new") } }
                 if list.isEmpty { Empty("No reminders yet. Tap + to add one.") }
@@ -104,7 +104,7 @@ struct LogbookScreen: View {
             }
             .card(20, empty: recs.isEmpty)
 
-            Gap(12)
+            Gap(16)
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("For the mechanic") { Txt("\(v.checklist.filter { !$0.done }.count) open", T.rowSub, c.ink3) }
                 ForEach(Array(v.checklist.enumerated()), id: \.element.id) { i, x in

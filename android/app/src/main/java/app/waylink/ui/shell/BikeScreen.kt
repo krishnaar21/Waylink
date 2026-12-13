@@ -118,7 +118,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
 
         // Care: the two nearest jobs with how much of their interval is used.
         if (list.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                 CardTitle("Care") { LinkText("Logbook", { page("logbook") }) }
                 list.take(2).forEachIndexed { i, r ->
@@ -142,7 +142,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
         }
 
         // Fuel: mileage with its trend over the last tanks.
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).pressable(label = "Fuel", scale = 0.99f) { page("fuel") }.padding(16.dp)) {
             CardTitle("Fuel") { LinkText("All fills", { page("fuel") }) }
             Row(verticalAlignment = Alignment.Bottom) {
@@ -154,7 +154,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         ListCard {
             ListRow("Logbook", if (due == 0) "Service and checks" else "$due need care", icon = "wrench", onClick = { page("logbook") })
             Hairline(66.dp)
@@ -167,7 +167,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
         val lastFill = v.fuel.maxByOrNull { it.ts }
         val lastRec = v.records.maxByOrNull { it.date }
         if (lastFill != null || lastRec != null) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             ListCard(title = "Recent") {
                 if (lastFill != null) ListRow("Fuel · ${f.num(lastFill.litres, 1)} L", "${f.ago(lastFill.ts)} · $cur${f.num(lastFill.cost)}", icon = "fuel", chevron = false)
                 if (lastRec != null) {

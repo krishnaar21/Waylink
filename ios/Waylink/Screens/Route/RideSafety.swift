@@ -215,7 +215,7 @@ struct HandlebarBody: View {
                 ListRow("Hold, over 3 seconds", desc: "Declines or ends it on the display", icon: "hand", chevron: false, compact: true)
             }
             if !Platform.caps.readMessages {
-                Gap(12)
+                Gap(16)
                 ListCard(flat: true) {
                     ListRow("Answer calls without touching the phone", desc: "Auto-Answer and a helmet headset", icon: "phone", compact: true) { nav.open("ios-answer") }
                 }

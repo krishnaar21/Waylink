@@ -47,17 +47,17 @@ struct TodayScreen: View {
             // The bike card: name, link and a sentence of lifetime numbers, with the shortcuts in a tray at its foot.
             BikeCard(fs: fs)
             if s.settings.fuelNudge, let range = fs.range, fs.onReserve || range < 50 {
-                Gap(12)
+                Gap(16)
                 FuelNudge(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
             }
             // Needs you: what's due, then missed calls, in one card with grey icons and one action each.
             let rows = Array((urgent.isEmpty ? list : urgent).prefix(urgent.isEmpty ? 2 : 3))
-            Gap(12)
+            Gap(16)
             NeedsYou(title: urgent.isEmpty && missed.isEmpty ? "Coming up" : "Needs you", count: urgent.count + (missed.isEmpty ? 0 : 1), rows: rows, missed: missed, f: f, verdictLine: verdict.over + verdict.soon > 0 ? line : nil)
             if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
-            Gap(12)
+            Gap(16)
             WeekCard(fs: fs)
-            Gap(12)
+            Gap(16)
             Readings(fs: fs)
             if DummyAds.top(s) { AdBanner(slot: 5) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 34) }
             Gap(24)
@@ -89,7 +89,7 @@ struct CardTitle<Right: View>: View {
         }
         if band {
             row.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 46)
-                .background(c.inkA(c.dark ? 0.05 : 0.03))
+                .background(Rectangle().fill(c.inkA(c.dark ? 0.05 : 0.03))) // a shape, so its corners stay square (like the tray)
                 .overlay(alignment: .bottom) { Rectangle().fill(c.inkA(0.07)).frame(height: 1) }
                 .padding(.horizontal, -16).padding(.top, -16)
                 .padding(.bottom, 14)

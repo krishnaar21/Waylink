@@ -96,28 +96,44 @@ private struct TripBody: View {
             VStack(alignment: .leading, spacing: 0) {
                 Txt("№\(String(format: "%03d", t.n)) · \(dMed(t.start)) · \(tShort(t.start)) to \(tShort(t.end))", T.rowSub, c.ink3, maxLines: 1)
                     .padding(.horizontal, 6).padding(.top, 4)
-                Gap(12)
+                Gap(16)
                 VStack(alignment: .leading, spacing: 0) {
                     RouteMap(pts: t.pts, interactive: true).frame(height: 210)
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .padding(8)
+                    // Distance and time lead in big type; the other four sit in the card's tray (Krishna, 12-13: the six
+                    // equal numbers were hard to scan).
+                    let timeV = t.sec < 3600 ? "\(Int((t.sec / 60).rounded()))" : dur(t.sec)
+                    HStack(alignment: .top, spacing: 0) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Txt("Distance", T.rowSub, c.ink3, maxLines: 1)
+                            BigValue(value: f.num(t.km, 1), unit: "km", size: 30)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Txt("Time", T.rowSub, c.ink3, maxLines: 1)
+                            BigValue(value: timeV, unit: t.sec < 3600 ? "min" : nil, size: 30)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 16)
                     let cells: [(String, String, String)] = [
-                        ("Distance", f.num(t.km, 1), "km"),
-                        ("Time", t.sec < 3600 ? "\(Int((t.sec / 60).rounded()))" : dur(t.sec), t.sec < 3600 ? "min" : ""),
                         ("Average", f.num(t.avg), "km/h"),
-                        ("Top speed", f.num(t.top), "km/h"),
+                        ("Top", f.num(t.top), "km/h"),
                         ("Fuel", litres.map { f.num($0, 1) } ?? "—", "L"),
                         ("Cost", litres.map { "\(cur)\(f.num($0 * fuelPriceOf(s)))" } ?? "—", ""),
                     ]
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .leading), count: 3), alignment: .leading, spacing: 12) {
+                    HStack(alignment: .top, spacing: 8) {
                         ForEach(Array(cells.enumerated()), id: \.offset) { _, x in
                             VStack(alignment: .leading, spacing: 2) {
                                 Txt(x.0, T.rowSub.with(size: 12.5), c.ink3, maxLines: 1)
-                                BigValue(value: x.1, unit: x.2.isEmpty ? nil : x.2, size: 18)
+                                BigValue(value: x.1, unit: x.2.isEmpty ? nil : x.2, size: 17)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .padding(.horizontal, 16).padding(.top, 6).padding(.bottom, 16)
+                    .padding(16)
+                    .trayBg()
                 }
                 .card(20)
                 Gap(12)

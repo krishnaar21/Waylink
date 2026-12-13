@@ -123,7 +123,7 @@ fun Select(text: String, onOpen: () -> Unit, modifier: Modifier = Modifier, labe
 @Composable
 fun PickerList(options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
     val c = W.c
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
     Column(Modifier.fillMaxWidth().card(20.dp, c.raised)) {
         options.forEachIndexed { i, (key, text) ->
             if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(c.line))

@@ -879,7 +879,7 @@ private struct SosSheet: View {
             tel(co.police, "Police", "Police help", "shield"); Hairline()
             tel(co.rsa, "Highway help", "Roadside assistance", "wrench")
         }
-        Gap(12)
+        Gap(16)
         ListCard(flat: true, rows: true) {
             if !p.icePhone.isEmpty {
                 ListRow(p.iceName.ifEmpty("Emergency contact"), desc: "Emergency contact · tap to call", icon: "heart", chevron: false, onClick: { NavApps.dial(p.icePhone) }) {

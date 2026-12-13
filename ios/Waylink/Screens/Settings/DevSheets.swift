@@ -85,7 +85,7 @@ private struct BrandPicker: View {
         let cur = AppIcon.STYLES.contains { $0.0 == st.iconStyle } ? st.iconStyle : "classic"
         let rows = stride(from: 0, to: AppIcon.STYLES.count, by: 4).map { Array(AppIcon.STYLES[$0..<min($0 + 4, AppIcon.STYLES.count)]) }
         VStack(alignment: .leading, spacing: 0) {
-            Gap(12)
+            Gap(16)
             // .brand-final: the LOOP wordmark in a card; tap to play it again
             LoopWordmark(fontSize: 40, animate: true, key: replay)
                 .frame(maxWidth: .infinity).padding(.vertical, 26)
@@ -122,7 +122,7 @@ private struct BrandPicker: View {
             }
             Gap(24)
             Txt("Icon style", T.msT, c.ink)
-            Gap(12)
+            Gap(16)
             VStack(spacing: 0) {
                 ForEach(Array(Looks.ICONS.enumerated()), id: \.offset) { i, e in
                     if i > 0 { Hairline() }

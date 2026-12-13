@@ -76,7 +76,7 @@ private struct RidingPage: View {
 
         // Only for a bike with the Bluetooth display; older bikes skip it.
         if s.vehicle.display {
-            Gap(12)
+            Gap(16)
             ListCard(title: "On the bike") { ListRow("What the bike shows", desc: "Sample display and street names", icon: "bike") { nav.openSheet("cluster:all") } }
         }
     }
@@ -87,7 +87,7 @@ private struct PhonePage: View {
     var body: some View {
         SubHead(title: "Phone & alerts", sub: "Calls, messages and reminders")
         CallsPage()
-        Gap(12)
+        Gap(16)
         AlertsPage()
     }
 }
@@ -180,7 +180,7 @@ private struct DataPage: View {
             ListRow("Linked computers", desc: "Waylink on the web", icon: "grid", end: m.computers.isEmpty ? "None" : "\(m.computers.count)") { nav.openSheet("computers") }
         }
         // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
-        Gap(12)
+        Gap(16)
         ListCard(rows: true) {
             ListRow("Erase & reset", desc: s.sample ? "Clear the sample data, or start fresh" : "Clear your data, or start fresh", icon: "trash", danger: true) { nav.openSheet("wipe") }
         }
@@ -214,7 +214,7 @@ private struct HelpPage: View {
                 m.setScenario(demo ? nil : "demo"); nav.goPage(nil); nav.goTab(.today)
             }
         }
-        Gap(12)
+        Gap(16)
         // .w.sup: a small ask with one button to the plans.
         VStack(alignment: .leading, spacing: 0) {
             Txt("Support Waylink", T.body.with(size: 16, weight: 650), c.ink)

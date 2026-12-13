@@ -152,8 +152,8 @@ fun RouteMap(pts: List<List<Double>>, modifier: Modifier = Modifier) {
         }
         val blue = androidx.compose.ui.graphics.Color(0xFF2F6FD6)
         val ink = c.ink
-        // The map in black and white with only the ride in colour (Krishna, 12-13).
-        val grey = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) }
+        // The map in one warm tone with only the ride in colour (Krishna, 12-13: plain black and white looked odd).
+        val grey = remember { androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToScale(0.98f, 0.94f, 0.87f, 1f); timesAssign(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) }) }
         Canvas(Modifier.matchParentSize().pointerInput(fit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)

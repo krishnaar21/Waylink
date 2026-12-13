@@ -65,7 +65,9 @@ struct RouteMap: View {
                 }
                 .mapStyle(.standard(pointsOfInterest: .excludingAll))
                 .mapControls { if interactive { MapUserLocationButton() } }
+                // One warm tone instead of plain grey (Krishna, 12-13: black and white looked odd).
                 .saturation(0)
+                .colorMultiply(Color(red: 0.98, green: 0.94, blue: 0.87))
                 .onMapCameraChange(frequency: .continuous) { _ in tick &+= 1 }
                 .overlay {
                     Canvas { ctx, _ in

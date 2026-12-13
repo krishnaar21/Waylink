@@ -63,7 +63,7 @@ struct BikeScreen: View {
 
             // Care: the two nearest jobs with how much of their interval is used.
             if !list.isEmpty {
-                Gap(12)
+                Gap(16)
                 VStack(alignment: .leading, spacing: 0) {
                     CardTitle("Care") { LinkText("Logbook") { nav.goPage("logbook") } }
                     ForEach(Array(list.prefix(2).enumerated()), id: \.element.item.id) { i, r in
@@ -94,7 +94,7 @@ struct BikeScreen: View {
             }
 
             // Fuel: mileage with its trend over the last tanks.
-            Gap(12)
+            Gap(16)
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Fuel") { LinkText("All fills") { nav.goPage("fuel") } }
                 HStack(alignment: .bottom, spacing: 12) {
@@ -112,7 +112,7 @@ struct BikeScreen: View {
             .contentShape(Rectangle())
             .pressable(label: "Fuel", scale: 0.99) { nav.goPage("fuel") }
 
-            Gap(12)
+            Gap(16)
             ListCard {
                 ListRow("Logbook", desc: due == 0 ? "Service and checks" : "\(due) need care", icon: "wrench") { nav.goPage("logbook") }
                 Hairline(start: 66)
@@ -125,7 +125,7 @@ struct BikeScreen: View {
             let lastFill = v.fuel.max { $0.ts < $1.ts }
             let lastRec = v.records.max { $0.date < $1.date }
             if lastFill != nil || lastRec != nil {
-                Gap(12)
+                Gap(16)
                 ListCard(title: "Recent") {
                     if let x = lastFill {
                         ListRow("Fuel · \(f.num(x.litres, 1)) L", desc: "\(f.ago(x.ts)) · \(cur)\(f.num(x.cost))", icon: "fuel", chevron: false)

@@ -81,17 +81,17 @@ fun ProfileScreen(s: AppState, back: () -> Unit, sheet: (String) -> Unit, help: 
                 Modifier.fillMaxWidth(), style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         ProfRows("About you", null, listOf(
             Row4("user", "Name", p.name, "prof:about"), Row4("phone", "Phone", maskPhone(p.phone), "prof:about"),
             Row4("mail", "Email", p.email, "prof:about"), Row4("home", "City", p.city, "prof:about"),
         ), sheet)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         ProfRows("Medical ID", { help("medical") }, listOf(
             Row4("drop", "Blood group", p.blood, "prof:medical"), Row4("heart", "Allergies & notes", p.medical.ifBlank { "None" }, "prof:medical"),
             Row4("phone", "Emergency contact", p.iceName.ifBlank { p.icePhone }, "prof:medical"),
         ), sheet)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
             app.waylink.ui.today.CardTitle("Driving licence")
             Row(Modifier.fillMaxWidth().pressable(label = "Driving licence", scale = 0.99f) { sheet("prof:licence") }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -85,7 +85,7 @@ private struct Planner: View {
                         .accessibilityLabel("Destination")
                     // No Paste button: the field takes a pasted link (Krishna, 12-13: too many touch points).
                     if !dest.isEmpty {
-                        Ic("x", size: 14, tint: c.ink3).frame(width: 32, height: 32)
+                        Ic("x", size: 19, tint: c.ink2).frame(width: 38, height: 38)
                             .pressable(label: "Clear", scale: 0.9) { dest = ""; hits = [] }
                     }
                 }
@@ -163,10 +163,10 @@ private struct Planner: View {
             }
             .padding(16)
             .card(20)
-            Gap(12)
+            Gap(16)
             if rides { RidesScreen(embedded: true) }
             // Turns on the bike: trying it at home (r35).
-            Gap(12)
+            Gap(16)
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Turns on the bike").padding(.horizontal, 16)
                 ListRow("Rehearse a route", icon: "route", compact: true) { withAnimation(Motion.spring(400)) { trying.toggle() } }
@@ -179,7 +179,7 @@ private struct Planner: View {
             .card(20)
             if trying {
                 VStack(alignment: .leading, spacing: 0) {
-                    Gap(12)
+                    Gap(16)
                     VStack(alignment: .leading, spacing: 0) {
                         CardTitle("Rehearse a route") { LinkText("Help") { nav.help("rehearse") } }
                         Txt(Rehearsal.NAME, T.title.with(size: 22, lineHeight: 28), c.ink)
@@ -708,7 +708,7 @@ private struct TurnTestBody: View {
                     .padding(.bottom, 8)
                 }
             }
-            Gap(12)
+            Gap(16)
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Txt("Distance", T.eyebrow, c.ink3).frame(maxWidth: .infinity, alignment: .leading)

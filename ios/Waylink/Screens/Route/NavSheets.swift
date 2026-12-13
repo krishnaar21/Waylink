@@ -26,7 +26,7 @@ func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "handlebar": return SheetSpec("Handlebar button", nil) { HandlebarBody(model: s.model) }
     case "route-howto":
         return SheetSpec("How this works", "Route") {
-            Gap(12)
+            Gap(16)
             HowToSteps(srcName: MapsApp.name)
             Gap(20)
             SheetEyebrow("On your bike")

@@ -1,5 +1,6 @@
 package app.waylink.ui.rides
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.toArgb
 
 import android.net.Uri
@@ -145,26 +146,39 @@ private fun TripBody(s: AppState, t: Trip, vm: AppViewModel, nav: SheetNav) {
     val litres = fs.avg?.let { t.km / it }
     val cur = s.country.cur
     Txt("№${t.n.toString().padStart(3, '0')} · ${dMed(t.start)} · ${tShort(t.start)} to ${tShort(t.end)}", T.rowSub, c.ink3, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp), maxLines = 1)
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
     Column(Modifier.fillMaxWidth().card(20.dp)) {
         app.waylink.ui.components.RouteMap(t.pts, Modifier.padding(8.dp).fillMaxWidth().height(210.dp))
+        // Distance and time lead in big type; the other four sit in the card's tray (Krishna, 12-13: the six equal
+        // numbers were hard to scan).
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Txt("Distance", T.rowSub, c.ink3, maxLines = 1)
+                app.waylink.ui.components.BigValue(f.num(t.km, 1), "km", 30f)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Txt("Time", T.rowSub, c.ink3, maxLines = 1)
+                app.waylink.ui.components.BigValue(if (t.sec < 3600) "${Math.round(t.sec / 60)}" else dur(t.sec), if (t.sec < 3600) "min" else null, 30f)
+            }
+        }
         val cells = listOf(
-            Triple("Distance", f.num(t.km, 1), "km"),
-            Triple("Time", if (t.sec < 3600) "${Math.round(t.sec / 60)}" else dur(t.sec), if (t.sec < 3600) "min" else ""),
             Triple("Average", f.num(t.avg), "km/h"),
-            Triple("Top speed", f.num(t.top), "km/h"),
+            Triple("Top", f.num(t.top), "km/h"),
             Triple("Fuel", litres?.let { f.num(it, 1) } ?: "—", "L"),
             Triple("Cost", litres?.let { "$cur${f.num(it * app.waylink.core.fuelPriceOf(s))}" } ?: "—", ""),
         )
-        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            cells.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (k, v, u) ->
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Txt(k, T.rowSub.copy(fontSize = 12.5.sp), c.ink3, maxLines = 1)
-                            app.waylink.ui.components.BigValue(v, u.ifEmpty { null }, 18f)
-                        }
-                    }
+        val trayLine = c.inkA(0.07f)
+        Row(
+            Modifier.fillMaxWidth().background(c.inkA(0.045f)).drawBehind {
+                drawLine(trayLine, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+            }.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            cells.forEach { (k, v, u) ->
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Txt(k, T.rowSub.copy(fontSize = 12.5.sp), c.ink3, maxLines = 1)
+                    app.waylink.ui.components.BigValue(v, u.ifEmpty { null }, 17f)
                 }
             }
         }

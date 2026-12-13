@@ -106,7 +106,7 @@ private struct PickBody: View {
                 // r35: a scan card with a soft pulse, the devices in a titled card, then the simulated bike.
                 ScanCard(scanning: scanning, all: all, none: live.found.isEmpty)
                 if !live.found.isEmpty {
-                    Gap(12)
+                    Gap(16)
                     ListCard(flat: true, title: "Nearby devices") {
                         ForEach(Array(live.found.enumerated()), id: \.element.id) { i, b in
                             if i > 0 { Hairline() }
@@ -114,7 +114,7 @@ private struct PickBody: View {
                         }
                     }
                 }
-                Gap(12)
+                Gap(16)
                 ListCard(flat: true, rows: true) {
                     ListRow("Use the simulated bike", desc: "Try Waylink without the bike", icon: "bolt") { m.simOn(); nav.close() }
                 }

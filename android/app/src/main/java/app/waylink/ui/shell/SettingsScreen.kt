@@ -256,7 +256,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
             ListRow("Protocol", "Service, frames and timings", icon = "protocol", onClick = { act.sheet("protocol") })
         }
         // Preview states: a made-up garage, the real one is put aside and comes back on Exit.
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         Column(Modifier.fillMaxWidth().card(20.dp).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt("Preview states", T.msT, c.ink, Modifier.weight(1f))
