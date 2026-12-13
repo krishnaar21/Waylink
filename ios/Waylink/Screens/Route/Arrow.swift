@@ -99,11 +99,16 @@ struct TurnSay: View {
 
     var body: some View {
         let p = ShortTurn.parts(say, maneuver: maneuver, exit: exit)
-        var a = AttributedString(p.name.isEmpty ? p.lead : p.lead + " ")
-        a.foregroundColor = p.name.isEmpty ? c.ink : c.ink3
-        var b = AttributedString(p.name)
-        b.foregroundColor = c.ink
-        return Text(a + b).tstyle(style).lineLimit(maxLines).truncationMode(.tail)
-            .accessibilityLabel(say.isEmpty ? p.plain : say)
+        // The grey lead on its own line, the road under it a step bigger and bolder (Krishna, 12-13).
+        return VStack(alignment: .leading, spacing: 1) {
+            if p.name.isEmpty {
+                Txt(p.lead, style, c.ink, maxLines: maxLines)
+            } else {
+                Txt(p.lead, style, c.ink3, maxLines: 1)
+                Txt(p.name, style.with(size: style.size + 2, weight: 600, lineHeight: style.lineHeight.map { $0 + 2 }), c.ink, maxLines: maxLines)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(say.isEmpty ? p.plain : say)
     }
 }

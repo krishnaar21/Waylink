@@ -260,7 +260,7 @@ struct LookMoreBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(flat ? 16 : 12)
             ListCard(flat: flat, rows: !flat) {
-                ListRow("Sound effects", desc: st.sounds ? "Engine start, clicks, revs" : "Off. The app stays silent", icon: "volume") {
+                ListRow("Sound effects", icon: "volume") {
                     WSwitch(on: st.sounds, label: "Sound effects") { m.toggleSetting("sounds") }
                 }
                 // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
@@ -370,16 +370,19 @@ private struct VehicleBody: View {
             }
             // Older bikes have a plain display with no Bluetooth; then Waylink hides what it can't send to the bike.
             // The default follows what Bajaj says about this model; the rider can still change it.
-            Gap(8)
-            // The note lives inside the card, under the switch it explains (Krishna, 2026-12-13: it looked loose below).
-            ListCard(flat: true, rows: true) {
-                ListRow("Bluetooth display", desc: cx.map { "\($0.since) models onward" } ?? "Not confirmed for this bike", icon: "bt", chevron: false) {
+            // Bluetooth display reads like the other fields (Krishna, 12-13: the card looked forced in): a label, a
+            // field-shaped row with the switch, and one short grey line under it.
+            FormField("Bluetooth display") {
+                HStack(spacing: 12) {
+                    Txt(cx.map { "\($0.since) models onward" } ?? "Not confirmed for this bike", T.body, c.ink, maxLines: 1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     WSwitch(on: display, label: "Bluetooth display") { display.toggle() }
                 }
-                Hairline()
-                Txt(displayNote(cx), T.row.with(size: 12.5, lineHeight: 17), c.ink3).padding(.vertical, 11)
+                .padding(.leading, 16).padding(.trailing, 10).frame(height: 52)
+                .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                Txt(displayNote(cx), T.row.with(size: 13, lineHeight: 18), c.ink3).padding(.horizontal, 4)
             }
-            Gap(16)
+            Gap(24)
             Btn(id == nil ? "Add to garage" : "Save", fill: true) {
                 if let err = m.saveVehicle(id, model: model, nickname: nick, plate: plate, odo: parseNum(odo), colour: colour, photo: photo, display: display, photoSrc: src) { m.toast(err) } else { nav.close() }
             }
@@ -406,7 +409,7 @@ private struct VehicleBody: View {
         guard let cx else { return "Keep on only if your bike has a Bluetooth display." }
         let parts = [cx.turns ? "Turns" : nil, cx.calls ? "calls" : nil, cx.sms ? "SMS alerts" : nil, cx.music ? "music" : nil].compactMap { $0 }
         let list = parts.joined(separator: ", ")
-        return list.prefix(1).uppercased() + list.dropFirst() + " on the display. Source: \(cx.source)."
+        return list.prefix(1).uppercased() + list.dropFirst() + " on the display."
     }
 
     private func load() {

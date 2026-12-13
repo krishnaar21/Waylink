@@ -75,19 +75,30 @@ func hiName(_ name: String) -> String {
 /// A card title inside the card: small grey words on the left, a link or count on the right.
 struct CardTitle<Right: View>: View {
     let title: String
+    /// A header band across the card's top (Krishna, 12-13): a faint fill edge to edge with a line under it. It bleeds
+    /// out of the card's 16 padding, and the card's clip rounds its top corners. Off for a title in the middle of a card.
+    var band = true
     @ViewBuilder var right: () -> Right
     @Environment(\.w) private var c
-    init(_ title: String, @ViewBuilder right: @escaping () -> Right) { self.title = title; self.right = right }
+    init(_ title: String, band: Bool = true, @ViewBuilder right: @escaping () -> Right) { self.title = title; self.band = band; self.right = right }
     var body: some View {
-        HStack(spacing: 6) {
-            Txt(title, T.rowSub.with(weight: 600), c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
+        let row = HStack(spacing: 6) {
+            Txt(title, band ? T.row.with(size: 15, weight: 600) : T.rowSub.with(weight: 600), band ? c.ink2 : c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             right()
         }
-        .padding(.bottom, 10)
+        if band {
+            row.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 46)
+                .background(c.inkA(c.dark ? 0.05 : 0.03))
+                .overlay(alignment: .bottom) { Rectangle().fill(c.inkA(0.07)).frame(height: 1) }
+                .padding(.horizontal, -16).padding(.top, -16)
+                .padding(.bottom, 14)
+        } else {
+            row.padding(.bottom, 10)
+        }
     }
 }
-extension CardTitle where Right == EmptyView { init(_ title: String) { self.init(title) { EmptyView() } } }
+extension CardTitle where Right == EmptyView { init(_ title: String, band: Bool = true) { self.init(title, band: band) { EmptyView() } } }
 
 /// Bold numbers inside a grey sentence ("12,480 km in 86 rides, averaging 41.2 km/L.").
 func sentence(_ parts: [(String, Bool)], ink: Color, grey: Color, size: CGFloat = 17) -> Text {

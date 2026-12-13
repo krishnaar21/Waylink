@@ -151,9 +151,10 @@ private struct Planner: View {
                     VStack(spacing: 10) {
                         Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
                             .opacity(m.planning ? 0.6 : 1)
-                        HStack(spacing: 20) {
-                            LinkText("Open in \(MapsApp.name)") { openMaps() }
-                            if !s.places.isEmpty { LinkText("Save a place") { nav.openSheet("place:new") } }
+                        // Two quiet buttons in a row, edge to edge with the main one (Krishna, 12-13: loose links looked off).
+                        HStack(spacing: 10) {
+                            Btn(MapsApp.name, kind: .soft, icon: "map", small: true, fill: true) { openMaps() }
+                            if !s.places.isEmpty { Btn("Save place", kind: .soft, icon: "pin", small: true, fill: true) { nav.openSheet("place:new") } }
                         }
                     }
                     .padding(.top, 14)

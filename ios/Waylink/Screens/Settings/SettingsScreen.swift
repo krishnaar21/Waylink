@@ -371,7 +371,7 @@ struct LookCard: View {
                 }
             }
             Hairline().padding(.vertical, 14)
-            CardTitle("Accent") { Txt(accent?.label ?? "", T.rowSub, c.ink3, maxLines: 1) }
+            CardTitle("Accent", band: false) { Txt(accent?.label ?? "", T.rowSub, c.ink3, maxLines: 1) }
             HStack(spacing: 0) {
                 ForEach(Accent.allCases, id: \.self) { a in
                     AccentDot(a: a, on: s.settings.accent == a.rawValue) { m.setAccent(a.rawValue) }
@@ -384,8 +384,9 @@ struct LookCard: View {
     }
 }
 
-/// A theme as a small preview: its page colour, a card with two ink lines, and the name under it. Auto shows its
-/// light and dark pair split on the diagonal.
+/// A theme as a tiny screen (Krishna, 12-13: the tiles needed more care): its page colour, a title bar, a card with
+/// a tile and two lines, and an accent button; the name under it. The picked one gets a ring set off by a gap.
+/// Auto shows its light and dark pair split on the diagonal.
 private struct ThemeTile: View {
     let t: [String]
     var pair: [String]? = nil
@@ -393,40 +394,46 @@ private struct ThemeTile: View {
     let locked: Bool
     @Environment(\.w) private var c
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        VStack(spacing: 6) {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        VStack(spacing: 8) {
             ZStack {
                 if let pair, let a = THEMES.first(where: { $0[0] == pair[0] }), let b = THEMES.first(where: { $0[0] == pair[1] }) {
                     preview(a)
                     preview(b).mask(Diagonal())
                 } else { preview(t) }
             }
-            .frame(height: 58)
+            .frame(height: 86)
             .clipShape(shape)
-            .overlay(shape.strokeBorder(on ? c.accent : c.line, lineWidth: on ? 2 : 1))
+            .overlay(shape.strokeBorder(c.inkA(0.08), lineWidth: 1))
+            .padding(3)
+            .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(on ? c.accent : .clear, lineWidth: 2))
             .overlay(alignment: .topTrailing) {
-                if locked {
-                    Ic("lock", size: 10, tint: c.ink2).frame(width: 20, height: 20).background(c.raised, in: Circle()).padding(5)
-                } else if on {
-                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(c.onAccent)
-                        .frame(width: 18, height: 18).background(c.accent, in: Circle()).padding(5)
-                }
+                if locked { Ic("lock", size: 10, tint: c.ink2).frame(width: 20, height: 20).background(c.raised, in: Circle()).padding(8) }
             }
-            Txt(t[1], T.rowSub.with(size: 13, weight: on ? 600 : 400), on ? c.ink : c.ink3, maxLines: 1)
+            Txt(t[1], T.rowSub.with(size: 13, weight: on ? 650 : 400), on ? c.ink : c.ink2, maxLines: 1)
         }
     }
     private func preview(_ t: [String]) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            hexColor(t[2])
-            VStack(alignment: .leading, spacing: 4) {
-                RoundedRectangle(cornerRadius: 1.5).fill(hexColor(t[4])).frame(width: 26, height: 3)
-                RoundedRectangle(cornerRadius: 1.5).fill(hexColor(t[4]).opacity(0.4)).frame(width: 18, height: 3)
+        let ink = hexColor(t[4])
+        return VStack(alignment: .leading, spacing: 6) {
+            RoundedRectangle(cornerRadius: 1.5).fill(ink.opacity(0.85)).frame(width: 24, height: 4)
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    RoundedRectangle(cornerRadius: 3, style: .continuous).fill(ink.opacity(0.12)).frame(width: 11, height: 11)
+                    VStack(alignment: .leading, spacing: 3) {
+                        RoundedRectangle(cornerRadius: 1).fill(ink.opacity(0.8)).frame(width: 22, height: 3)
+                        RoundedRectangle(cornerRadius: 1).fill(ink.opacity(0.3)).frame(width: 15, height: 3)
+                    }
+                }
+                Capsule().fill(c.accent).frame(width: 26, height: 6)
             }
-            .padding(8)
+            .padding(7)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(hexColor(t[3]), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-            .padding([.leading, .trailing, .bottom], 8).padding(.top, 20)
+            .background(hexColor(t[3]), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
+        .padding(9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(hexColor(t[2]))
     }
 }
 

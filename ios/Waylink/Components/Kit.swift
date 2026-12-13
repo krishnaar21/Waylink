@@ -200,7 +200,7 @@ struct ListCard<Content: View>: View {
         if rows {
             VStack(alignment: .leading, spacing: 0) {
                 // The title's 10 below plus a row's 11 on top would be 21; the mock has 10.
-                if let title { CardTitle(title).padding(.bottom, -11) }
+                if let title { CardTitle(title).padding(.bottom, -11) } // the band's 14 below, less a row's 11 on top
                 content()
             }
             .padding(.horizontal, 16).padding(.vertical, 5)
