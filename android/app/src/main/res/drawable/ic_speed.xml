@@ -6,10 +6,10 @@
   <group android:translateX="1" android:translateY="1">
     <path android:pathData="M9.0,18.0a3.0,3.0 0 1,0 6.0,0a3.0,3.0 0 1,0 -6.0,0"
         android:strokeColor="#FF000000"
-        android:strokeWidth="1.6"/>
+        android:strokeWidth="1.9"/>
     <path android:pathData="M12 15v-5m10 3c0-5.523-4.477-10-10-10S2 7.477 2 13"
         android:strokeColor="#FF000000"
-        android:strokeWidth="1.6"
+        android:strokeWidth="1.9"
         android:strokeLineCap="round"/>
   </group>
 </vector>

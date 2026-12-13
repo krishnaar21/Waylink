@@ -13,7 +13,7 @@ func linkSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         case .connected: title = "Connected"
         case .connecting: title = "Connecting"
         case .scanning, .reconnecting: title = "Searching"
-        default: title = known ? "Paired" : "Not paired"
+        default: title = known ? "Not connected" : "Not paired"
         }
         return SheetSpec(title, "Bluetooth · \(vehicleTitle(s))") { BikeSheetBody() }
     case "pick", "pick-all":
@@ -40,6 +40,8 @@ private struct BikeSheetBody: View {
             case .reconnecting: return "Bike went quiet. Switch on the ignition to reconnect."
             default:
                 if !m.btSupported { return "No Bluetooth LE here. Try the simulated bike." }
+                // Paired before: say so, and lead with Reconnect, not "Pair a bike" (Krishna, 12-13: mixed labels).
+                if known { return "Paired with \(s.vehicle.bike.name ?? "your bike"). Switch on the ignition, then reconnect." }
                 return "Switch on the ignition, then pick your bike."
             }
         }()
@@ -55,8 +57,12 @@ private struct BikeSheetBody: View {
                     Btn(st == .connecting ? "Cancel" : "Stop", kind: .line, fill: true) { m.disconnect() }
                 default:
                     if m.btSupported {
-                        Btn("Pair a bike", icon: "bt", fill: true) { nav.open("pick") }
-                        if known { Btn("Reconnect", kind: .line, fill: true) { m.reconnect(); nav.close() } }
+                        if known {
+                            Btn("Reconnect", icon: "bt", fill: true) { m.reconnect(); nav.close() }
+                            Btn("Pair another bike", kind: .line, fill: true) { nav.open("pick") }
+                        } else {
+                            Btn("Pair a bike", icon: "bt", fill: true) { nav.open("pick") }
+                        }
                     }
                 }
                 if !live.simulated || st != .connected {

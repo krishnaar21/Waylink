@@ -67,7 +67,7 @@ struct BigValue: View {
 
 extension View {
     /// The web app's Paper card: card colour, hairline ring, faint glow (light themes only).
-    func card(_ radius: CGFloat = 20, color: Color? = nil) -> some View { modifier(CardMod(radius: radius, color: color)) }
+    func card(_ radius: CGFloat = 20, color: Color? = nil, empty: Bool = false) -> some View { modifier(CardMod(radius: radius, color: color, empty: empty)) }
 
     /// Press feedback used everywhere instead of highlights: a slight shrink, like the web app's :active scale.
     func pressable(label: String? = nil, scale: CGFloat = 0.975, enabled: Bool = true, action: @escaping () -> Void) -> some View {
@@ -101,11 +101,16 @@ let CORNER: CGFloat = 0.8
 struct CardMod: ViewModifier {
     let radius: CGFloat
     let color: Color?
+    /// Empty states (Krishna, 12-13): no fill or shadow, a dashed outline.
+    var empty = false
     @Environment(\.w) private var c
     @Environment(\.cardBase) private var base
     func body(content: Content) -> some View {
         // Every card's corners are 20 % tighter than the number asked for (Krishna, 2026-12-12: too rounded).
         let shape = RoundedRectangle(cornerRadius: radius * CORNER, style: .continuous)
+        if empty {
+            content.overlay(shape.strokeBorder(c.inkA(0.18), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
+        } else {
         // Widgets look (Krishna, 2026-12-13): a raised card on the page or sheet, no outline, and a soft low shadow in
         // light themes only. A card given its own colour (a tinted hero) keeps that fill.
         content
@@ -114,6 +119,22 @@ struct CardMod: ViewModifier {
             // A wide, faint, smooth shadow (Krishna, 2026-12-13: smoothen it a lot).
             .shadow(color: c.dark ? .clear : Color(red: 60/255, green: 40/255, blue: 20/255).opacity(0.02), radius: 2, y: 1)
             .shadow(color: c.dark ? .clear : Color(red: 60/255, green: 40/255, blue: 20/255).opacity(0.055), radius: 18, y: 8)
+        }
+    }
+}
+
+/// An empty state on its own: a dashed outline, a grey title and lighter text, centred.
+struct EmptyCard: View {
+    var title: String? = nil
+    let text: String
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(spacing: 4) {
+            if let title { Txt(title, T.rowTitle.with(size: 16), c.ink3) }
+            Txt(text, T.row, c.ink3.opacity(0.8)).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity).padding(.horizontal, 22).padding(.vertical, 28)
+        .card(20, empty: true)
     }
 }
 

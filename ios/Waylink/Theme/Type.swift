@@ -41,12 +41,22 @@ enum Fonts {
 
     private static var cache: [String: UIFont] = [:]
 
+    /// Readable sizes (Krishna, 12-13: text read as tiny). Body and mono text under 18 grows by up to 1.5 pt,
+    /// less as it nears 18, so 13 becomes 14.5, 15 becomes 16.5, 16 becomes 17 and 18+ stays. Display faces keep their size.
+    static func readable(_ size: CGFloat, _ face: Face) -> CGFloat {
+        if face == .display { return size }
+        if size < 10 { return size + 1 }
+        return size + min(1.5, max(0, 1.5 - max(0, size - 15) * 0.5))
+    }
+
     static func uiFont(_ s: TStyle, looks: Looks) -> UIFont {
         let weight: CGFloat
         switch s.face {
         case .display: weight = s.weight ?? titleWeight(looks.titleFont)
         default: weight = s.weight ?? 400
         }
+        var s = s
+        s.size = readable(s.size, s.face)
         let key = "\(s.face)|\(looks.titleFont)|\(looks.bodyFont)|\(s.size)|\(weight)"
         if let f = cache[key] { return f }
         let f: UIFont
@@ -96,7 +106,7 @@ enum Fonts {
 
     static func tracking(_ s: TStyle, looks: Looks) -> CGFloat {
         let em = s.tracking ?? (s.face == .display ? titleTracking(looks.titleFont) : 0)
-        return em * s.size
+        return em * readable(s.size, s.face)
     }
 }
 
@@ -150,7 +160,7 @@ struct TStyleMod: ViewModifier {
     @Environment(\.looks) private var looks
     func body(content: Content) -> some View {
         let f = Fonts.uiFont(s, looks: looks)
-        let lh = s.lineHeight ?? f.lineHeight
+        let lh = s.lineHeight.map { $0 * f.pointSize / max(1, s.size) } ?? f.lineHeight
         let extra = max(0, lh - f.lineHeight)
         content
             .font(Font(f))

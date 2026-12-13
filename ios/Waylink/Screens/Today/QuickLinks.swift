@@ -55,7 +55,7 @@ enum QuickLinks {
             return Link(key: key, icon: "wxPart", title: "Weather", sub: sub, go: "weather")
         case "garage": return Link(key: key, icon: "garage", title: "Garage", sub: s.vehicles.count == 1 ? "1 vehicle" : "\(s.vehicles.count) vehicles", go: "garage")
         case "bike-link":
-            let sub = live.link == .connected ? "Connected" : live.link == .idle ? (v.bike.id != nil ? "Paired" : "Pair once") : "Linking…"
+            let sub = live.link == .connected ? "Connected" : live.link == .idle ? (v.bike.id != nil ? "Not connected" : "Pair once") : "Linking…"
             return Link(key: key, icon: "bt", title: "Bike link", sub: sub, go: "pair", dot: live.link == .connected ? true : nil)
         case "speed": return Link(key: key, icon: "alert", title: "Speed alert", sub: s.settings.speedAlert > 0 ? "\(s.settings.speedAlert) km/h" : "Off", go: "speed")
         case "turn-test": return Link(key: key, icon: "turnRight", title: "Test a turn", sub: "Check the arrow", go: "turn-test")

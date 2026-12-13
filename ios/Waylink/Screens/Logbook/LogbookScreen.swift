@@ -7,6 +7,7 @@ func clip(_ t: String, _ n: Int) -> String { t.count > n ? String(t.prefix(n - 1
 struct LogbookScreen: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
+    @Environment(\.barBack) private var barBack
     @Environment(\.w) private var c
 
     var body: some View {
@@ -17,7 +18,7 @@ struct LogbookScreen: View {
         Page(bottom: TABBAR_H) {
             // r35 Logbook: odometer card, reminders with progress, visits with a spend sentence, the mechanic's list.
             PageHead("Logbook", sub: "Service", onBack: { nav.goPage(nil) }) {
-                CircleBtn("plus", "Add reminder") { nav.openSheet("svc-edit:new") }
+                if !barBack { CircleBtn("plus", "Add reminder") { nav.openSheet("svc-edit:new") } }
             }
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -59,7 +60,7 @@ struct LogbookScreen: View {
                 }
             }
             .padding(16)
-            .card(20)
+            .card(20, empty: list.isEmpty)
 
             Gap(12)
             let recs = v.records.sorted { $0.date > $1.date }
@@ -98,11 +99,10 @@ struct LogbookScreen: View {
                         .lineSpacing(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .background(c.inkA(0.045))
-                        .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+                        .trayBg()
                 }
             }
-            .card(20)
+            .card(20, empty: recs.isEmpty)
 
             Gap(12)
             VStack(alignment: .leading, spacing: 0) {
@@ -131,7 +131,7 @@ struct Empty: View {
     @Environment(\.w) private var c
     init(_ text: String) { self.text = text }
     var body: some View {
-        Txt(text, T.row.with(size: 14.5, lineHeight: 21.75), c.ink3).multilineTextAlignment(.center)
+        Txt(text, T.row.with(size: 14.5, lineHeight: 21.75), c.ink3.opacity(0.8)).multilineTextAlignment(.center)
             .frame(maxWidth: .infinity).padding(.horizontal, 22).padding(.vertical, 30)
     }
 }

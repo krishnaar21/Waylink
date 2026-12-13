@@ -36,6 +36,13 @@ extension View {
     }
 }
 
+/// A page that comes back from under a sliding page is already in place: no rise as it appears.
+@MainActor enum PageRise {
+    private static var until = Date.distantPast
+    static func skip() { until = Date().addingTimeInterval(0.6) }
+    static var skipping: Bool { Date() < until }
+}
+
 /// A scrolling page under the status bar with the tab bar's room at the bottom. Its PageHead sticks, small, once it scrolls.
 struct Page<Content: View>: View {
     let bottom: CGFloat
@@ -61,7 +68,7 @@ struct Page<Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .overlayPreferenceValue(StickyKey.self) { head in StickyBar(head: head, stuck: y > 6) }
-        .onAppear { withAnimation(Motion.spring(550)) { risen = true } }
+        .onAppear { if PageRise.skipping { risen = true } else { withAnimation(Motion.spring(550)) { risen = true } } }
         .onChange(of: y) { _, v in pull?.report(-v); fold?.report(v) }
     }
 }
@@ -118,14 +125,15 @@ struct PageHead<Action: View>: View {
                 CircleBtn("back", "Back", action: onBack).padding(.bottom, 14)
             }
             HStack(alignment: .center, spacing: 6) {
+                // No grey line over the title on tab and sub pages (Krishna, 12-13); only Today keeps its date line.
                 VStack(alignment: .leading, spacing: 3) {
-                    if let sub { Txt(sub, T.eyebrow.with(weight: 400), c.ink3, maxLines: 1) }
                     Txt(title, T.title.with(size: 26, lineHeight: 31), c.ink).accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 action()
             }
-            .padding(.horizontal, 6)
+            // Title starts where card content starts, 16 inside the card edge (Krishna, 12-13).
+            .padding(.leading, 16).padding(.trailing, 6)
             Spacer().frame(height: 20)
         }
         .stickyInfo(title, onBack: onBack, end: hasAction ? AnyView(action()) : nil)
@@ -622,5 +630,19 @@ extension View {
 
 extension View {
     /// Text above or below a rounded card starts where the card's corner ends, not at its outer edge.
-    func noteInset() -> some View { padding(.horizontal, 12) }
+    /// 16: notes start where card content starts (Krishna, 12-13).
+    func noteInset() -> some View { padding(.horizontal, 16) }
+}
+
+/// The tinted tray at a card's foot (r35): full width, square on top under a dashed line; the card rounds its bottom.
+private struct TrayBg: ViewModifier {
+    @Environment(\.w) private var c
+    func body(content: Content) -> some View {
+        content
+            .background(c.inkA(0.045))
+            .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+    }
+}
+extension View {
+    func trayBg() -> some View { modifier(TrayBg()) }
 }

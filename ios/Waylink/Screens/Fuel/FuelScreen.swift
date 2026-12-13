@@ -7,6 +7,7 @@ private let WORDS = ["no", "one", "two", "three"]
 struct FuelScreen: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
+    @Environment(\.barBack) private var barBack
     @Environment(\.w) private var c
     @State private var showAll = false
 
@@ -21,7 +22,7 @@ struct FuelScreen: View {
         let n = fs.tanks.count
         Page(bottom: TABBAR_H) {
             PageHead("Fuel", sub: "Full tank to full tank", onBack: { nav.goPage(nil) }) {
-                CircleBtn("plus", "Log fuel") { nav.openSheet("fuel:new") }
+                if !barBack { CircleBtn("plus", "Log fuel") { nav.openSheet("fuel:new") } }
             }
             // Range card (Widgets, Krishna 2026-12-13): km left with a reserve chip, the 6-bar E–F gauge,
             // one line on how it was worked out, then Log fuel and Pumps nearby.
@@ -105,7 +106,7 @@ struct FuelScreen: View {
                     }
                 }
                 if entries.isEmpty {
-                    Txt("No fill-ups yet. Tap Log fuel at the pump.", T.row.with(size: 14.5), c.ink3)
+                    Txt("No fill-ups yet. Tap + at the pump.", T.row.with(size: 14.5), c.ink3.opacity(0.8))
                 } else {
                     let ads = DummyAds.lists(s)
                     let shown = showAll ? entries : Array(entries.prefix(5))
@@ -130,7 +131,7 @@ struct FuelScreen: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .card(20).padding(.top, 12)
+            .card(20, empty: entries.isEmpty).padding(.top, 12)
 
             // Running costs kept from the old Cost section, so nothing is lost.
             let service = v.records.reduce(0) { $0 + $1.cost }

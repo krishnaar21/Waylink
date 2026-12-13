@@ -39,6 +39,7 @@ struct TodayScreen: View {
                     .accessibilityIdentifier("bell")
                 CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }
             }
+            .padding(.leading, 16).padding(.trailing, 6)
             .stickyInfo(hello, end: AnyView(CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }))
             AttentionChip { nav.openKey($0) }
             if let sc = live.scenario { Gap(26); PreviewBar(kind: sc) { m.setScenario(nil) } }
@@ -220,8 +221,7 @@ private struct Tray: View {
         }
         .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 14)
         .frame(maxWidth: .infinity)
-        .background(c.inkA(0.045))
-        .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+        .trayBg()
     }
 }
 

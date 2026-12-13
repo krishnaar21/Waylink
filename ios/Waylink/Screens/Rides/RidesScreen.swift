@@ -71,11 +71,7 @@ struct RidesScreen: View {
                 SectionHead("Rides") { Txt("Newest first", T.eyebrow.with(size: 14), c.ink3) }
             } else if live.rec != nil { Gap(12) }
             if v.trips.isEmpty {
-                VStack(spacing: 6) {
-                    Txt("No rides yet", T.tileTitle.with(size: 20), c.ink)
-                    Txt("Your first ride shows up here, route and all.", T.row.with(size: 14.5), c.ink3).multilineTextAlignment(.center)
-                }
-                .frame(maxWidth: .infinity).padding(.horizontal, 22).padding(.vertical, 30).card(20)
+                EmptyCard(title: "No rides yet", text: "Your first ride shows up here, route and all.")
             } else if embedded, let last = v.trips.first {
                 // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.
                 LastRide(t: last, f: f) { nav.openSheet("trip-detail:\(last.id)") }
@@ -103,8 +99,7 @@ struct RidesScreen: View {
                         .lineSpacing(3)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(16)
-                        .background(c.inkA(0.045))
-                        .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+                        .trayBg()
                         .padding(.top, 6)
                 }
                 .card(20)

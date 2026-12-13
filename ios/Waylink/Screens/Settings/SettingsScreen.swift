@@ -11,7 +11,7 @@ func connText(_ s: AppState, _ live: Live) -> String {
     case .connected: return live.simulated ? "Simulated" : "Connected"
     case .connecting: return "Connecting"
     case .scanning, .reconnecting: return "Searching"
-    default: return s.vehicle.bike.id != nil ? "Paired" : "Not paired"
+    default: return s.vehicle.bike.id != nil ? "Not connected" : "Not paired"
     }
 }
 
@@ -261,7 +261,6 @@ private struct ProfileCard: View {
         if !p.blood.isBlank { rows.append(("drop", "Blood", p.blood)) }
         if !p.iceName.isBlank { rows.append(("phone", "Emergency contact", p.iceName)) }
         if !p.medical.isBlank { rows.append(("hospital", "Medical notes", p.medical)) }
-        let half = rows.filter { $0.1 != "Medical notes" }, wide = rows.filter { $0.1 == "Medical notes" }
         return VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Avatar(key: p.avatar, photo: p.photo)
@@ -287,18 +286,17 @@ private struct ProfileCard: View {
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .rowPress(label: "Emergency info") { withAnimation(.easeInOut(duration: 0.2)) { open.toggle() } }
                 if open {
-                    // .pc-grid: two columns of soft cells, medical notes full width
-                    VStack(spacing: 8) {
-                        ForEach(Array(stride(from: 0, to: half.count, by: 2)), id: \.self) { i in
-                            HStack(spacing: 8) {
-                                PcCell(row: half[i])
-                                if i + 1 < half.count { PcCell(row: half[i + 1]) } else { Color.clear.frame(maxWidth: .infinity, maxHeight: 1) }
-                            }
-                            .fixedSize(horizontal: false, vertical: true)
+                    // A tray at the card's foot (Krishna, 12-13: the soft cells looked bad): one row each, grey tile,
+                    // small label over the value, dashed lines between; the contact calls on tap.
+                    VStack(spacing: 0) {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
+                            if i > 0 { Hairline().padding(.horizontal, 16) }
+                            PcRow(row: r, call: r.1 == "Emergency contact" && !p.icePhone.isBlank ? { NavApps.dial(p.icePhone) } : nil)
                         }
-                        ForEach(Array(wide.enumerated()), id: \.offset) { _, r in PcCell(row: r) }
                     }
-                    .padding(.horizontal, 12).padding(.bottom, 12)
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity)
+                    .trayBg()
                     .transition(.opacity)
                 }
             }
@@ -307,20 +305,23 @@ private struct ProfileCard: View {
     }
 }
 
-private struct PcCell: View {
+private struct PcRow: View {
     let row: (String, String, String)
+    var call: (() -> Void)? = nil
     @Environment(\.w) private var c
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Ic(row.0, size: 14, tint: c.ink3)
-                Txt(row.1, T.rowSub.with(size: 12, lineHeight: 18), c.ink3, maxLines: 1)
+        HStack(spacing: 12) {
+            IconTile(row.0, size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+            VStack(alignment: .leading, spacing: 1) {
+                Txt(row.1, T.rowSub, c.ink3, maxLines: 1)
+                Txt(row.2, T.rowTitle, c.ink, maxLines: row.1 == "Medical notes" ? 3 : 1)
             }
-            Txt(row.2, T.row.with(size: 14.5, lineHeight: 19.6), c.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if call != nil { Ic("phone", size: 17, tint: c.ink2).frame(width: 36, height: 36).background(c.inkA(0.06), in: Circle()) }
         }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(c.inkA(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .if(call != nil) { $0.pressable(label: "Call \(row.2)", scale: 0.99) { call?() } }
     }
 }
 

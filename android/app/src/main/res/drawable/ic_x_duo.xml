@@ -12,7 +12,7 @@
         android:strokeLineJoin="round"/>
     <path android:pathData="M18 6L6 18m12 0L6 6"
         android:strokeColor="#FF000000"
-        android:strokeWidth="1.6"
+        android:strokeWidth="1.9"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"/>
   </group>

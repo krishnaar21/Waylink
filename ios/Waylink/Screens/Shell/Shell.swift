@@ -23,7 +23,11 @@ enum Tab: String, CaseIterable, Identifiable {
 }
 
 /// Room the tab bar takes at the bottom of every page.
-let TABBAR_H: CGFloat = 80
+let TABBAR_H: CGFloat = 88
+/// Floating bar sizes, 10 % up from 64 / 54 / 68 (Krishna, 12-13).
+let BAR_H: CGFloat = 70
+let BAR_CIRCLE: CGFloat = 60
+let BAR_ITEM: CGFloat = 75
 
 let PAGES: Set<String> = ["logbook", "fuel", "profile"]
 
@@ -66,6 +70,11 @@ final class Shell: ObservableObject {
         pushed = false
         withAnimation(Motion.ease(200)) { page = nil; tab = t }
         if t.inBar { backTab = t }
+    }
+    /// Back from an inner page or Alerts with no animation of its own: the interactive back slide has already moved it.
+    func popNow() {
+        pushed = false
+        if page != nil { page = nil } else if tab == .alerts { tab = backTab }
     }
     /// From an extra sheet: close the sheets and show an inner page.
     func showPage(_ key: String) { stack = []; goPage(key) }
@@ -180,6 +189,8 @@ private struct MainView: View {
     /// The home indicator's room, read by SwiftUI itself. Asking UIKit for the window's insets while SwiftUI draws
     /// froze every redraw after launch (taps landed, the screen never changed).
     @State private var safeBottom: CGFloat = 0
+    /// The interactive back slide (iOS style): how far the top page has moved right, following the finger.
+    @State private var backDx: CGFloat = 0
     /// Phones with a home indicator: the tab bar and + sit 20 pt into its room, as on Android's gesture bar.
     private var tabDrop: CGFloat { safeBottom > 0 ? 20 : 0 }
 
@@ -195,20 +206,55 @@ private struct MainView: View {
         ZStack {
             PullToRefresh(enabled: nav.stack.isEmpty && !live.rideMode, onRefresh: { if nav.page == nil { m.pullRefresh(tab: nav.tab.rawValue) } }) {
                 ZStack {
-                    screen(key).id(key).transition(nav.pushed ? .pushIn : .fadeIn)
+                    // Under the page while it slides back: the page you go back to, 30 % behind and lightly shaded,
+                    // like UINavigationController's pop (Krishna, 12-13: the back gesture didn't follow the system).
+                    if backDx > 0, let prev = prevKey {
+                        let w = UIScreen.main.bounds.width
+                        screen(prev).id("under-\(prev)")
+                            .background { ZStack { c.bg; Grain() }.ignoresSafeArea() }
+                            .overlay(Color.black.opacity(0.06 * Double(1 - backDx / w)).ignoresSafeArea())
+                            .offset(x: -(w - backDx) * 0.3)
+                            .allowsHitTesting(false)
+                            .transition(.identity)
+                    }
+                    screen(key).id(key)
+                        .background { ZStack { c.bg; Grain() }.ignoresSafeArea() }
+                        .shadow(color: .black.opacity(backDx > 0 ? 0.1 : 0), radius: 12, x: -3)
+                        .offset(x: backDx)
+                        .zIndex(nav.pushed ? 1 : 0)
+                        .transition(nav.pushed ? .pushIn : .fadeIn)
+                }
+                .overlay(alignment: .leading) {
+                    if canPop {
+                        Color.clear.frame(width: 24).contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 6, coordinateSpace: .global)
+                                    .onChanged { v in
+                                        guard v.translation.width > abs(v.translation.height) || backDx > 0 else { return }
+                                        if backDx == 0 { PageRise.skip() }
+                                        backDx = max(0, v.translation.width)
+                                    }
+                                    .onEnded { v in
+                                        let w = UIScreen.main.bounds.width
+                                        if backDx > w * 0.33 || (backDx > 0 && v.predictedEndTranslation.width > w * 0.5) { popAnimated(fast: true) }
+                                        else { withAnimation(Motion.spring(320)) { backDx = 0 } }
+                                    }
+                            )
+                            .accessibilityHidden(true)
+                    }
                 }
                 .environment(\.barFold, s.settings.tabBar == "float" ? fold : nil)
                 .environment(\.barBack, s.settings.tabBar == "float" && inner)
             }
             .onChange(of: key) { _, _ in fold.set(false) }
-            VStack { Spacer(); TabBar(current: tapTab ?? barTab, fold: fold, sub: inner, onBack: { if nav.page != nil { nav.goPage(nil) } else { nav.goTab(nav.backTab) } }, onSwipe: { dir in
+            VStack { Spacer(); TabBar(current: tapTab ?? barTab, fold: fold, sub: inner, onBack: { popAnimated() }, onSwipe: { dir in
                 if let t = order.getOrNull((order.firstIndex(of: barTab) ?? -1) + dir) { m.uiSwipe(dir); select(t) }
             }, onCircle: {
                 // The round button: + opens Quick actions on Today; elsewhere it opens Settings, and closes it again.
                 if barTab == .today && nav.page == nil { nav.openSheet("quick") }
                 else if barTab == .settings { nav.goTab(nav.backTab) }
                 else { nav.goTab(.settings) }
-            }, onCircleLong: { nav.goTab(.settings) }) { t in
+            }, onCircleLong: { nav.goTab(.settings) }, fab: pageFab) { t in
                 let now = Date().timeIntervalSince1970
                 // Tap Today twice to search (Krishna, 2026-12-12).
                 if t == .today && barTab == .today && nav.page == nil && now - lastTap < 0.35 { withAnimation(Motion.spring(260)) { nav.searching = true } }
@@ -249,11 +295,10 @@ private struct MainView: View {
             }
             .ignoresSafeArea(.keyboard)
         )
-        .edgeBack((nav.page != nil || !nav.stack.isEmpty || nav.searching || nav.tab == .alerts) && !live.rideMode && live.call == nil && live.crash == nil) {
+        // Sheets and search keep the plain edge swipe; pages slide back with the finger (above).
+        .edgeBack((!nav.stack.isEmpty || nav.searching) && !live.rideMode && live.call == nil && live.crash == nil) {
             if !nav.stack.isEmpty { nav.stack.count > 1 ? nav.back() : nav.close() }
             else if nav.searching { withAnimation(.easeOut(duration: 0.14)) { nav.searching = false } }
-            else if nav.page != nil { nav.goPage(nil) }
-            else if nav.tab == .alerts { nav.goTab(nav.backTab) }
         }
         // Ride mode opens by itself when you pass 15 km/h, if that's switched on.
         .onChange(of: live.speed) { _, v in
@@ -290,6 +335,39 @@ private struct MainView: View {
     private func select(_ t: Tab) {
         tapTab = t
         DispatchQueue.main.async { nav.goTab(t); tapTab = nil }
+    }
+
+    /// The screen a back goes to: the tab under an inner page, or the last tab under Alerts.
+    private var prevKey: String? {
+        if nav.page != nil { return nav.tab.rawValue }
+        if nav.tab == .alerts { return nav.backTab.rawValue }
+        return nil
+    }
+    private var canPop: Bool {
+        prevKey != nil && nav.stack.isEmpty && !nav.searching && !m.live.rideMode && m.live.call == nil && m.live.crash == nil
+    }
+    /// Slides the page off to the right over the one beneath, then swaps without a second animation.
+    private func popAnimated(fast: Bool = false) {
+        guard prevKey != nil else { return }
+        if Motion.still { nav.popNow(); backDx = 0; return }
+        PageRise.skip()
+        if backDx == 0 { backDx = 0.5 }
+        if fast { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+        withAnimation(.timingCurve(0.2, 0.8, 0.3, 1, duration: fast ? 0.22 : 0.34)) { backDx = UIScreen.main.bounds.width } completion: {
+            var t = Transaction(); t.disablesAnimations = true
+            PageRise.skip()
+            withTransaction(t) { nav.popNow(); backDx = 0 }
+        }
+    }
+
+    /// Inner pages whose main action is adding something: the + sits in the bar's round button.
+    private var pageFab: (label: String, go: () -> Void)? {
+        let nav = nav
+        switch nav.page {
+        case "logbook": return ("Add reminder", { nav.openSheet("svc-edit:new") })
+        case "fuel": return ("Log fuel", { nav.openSheet("fuel:new") })
+        default: return nil
+        }
     }
 
     @ViewBuilder private func screen(_ key: String) -> some View {
@@ -336,10 +414,11 @@ private struct FadeOffset: ViewModifier {
 }
 
 extension AnyTransition {
-    /// .view.push-in: from 26 % right and 20 % opacity over .45 s spring; the old screen fades out quickly.
+    /// iOS push (Krishna, 12-13): the new page slides in from the right edge over the old one, which drifts 30 % left.
     static var pushIn: AnyTransition {
-        .asymmetric(insertion: .modifier(active: FadeOffset(a: 0.2, x: UIScreen.main.bounds.width * 0.26, y: 0), identity: FadeOffset(a: 1, x: 0, y: 0)).animation(Motion.spring(450)),
-                    removal: .opacity.animation(.linear(duration: Motion.still ? 0 : 0.09)))
+        let w = UIScreen.main.bounds.width
+        return .asymmetric(insertion: .modifier(active: FadeOffset(a: 1, x: w, y: 0), identity: FadeOffset(a: 1, x: 0, y: 0)).animation(Motion.spring(420)),
+                           removal: .modifier(active: FadeOffset(a: 0.9, x: -w * 0.3, y: 0), identity: FadeOffset(a: 1, x: 0, y: 0)).animation(Motion.spring(420)))
     }
     /// .view.fade-in: up from a few points and part-visible, so a tab tap reads as instant.
     static var fadeIn: AnyTransition {
@@ -455,6 +534,8 @@ private struct TabBar: View {
     var onSwipe: (Int) -> Void = { _ in }
     var onCircle: () -> Void = {}
     var onCircleLong: () -> Void = {}
+    /// An inner page's main add action, shown as + in the round button on the right (Krishna, 12-13: not up in the header).
+    var fab: (label: String, go: () -> Void)? = nil
     let onTab: (Tab) -> Void
     @EnvironmentObject var m: AppModel
     @Environment(\.w) private var c
@@ -485,15 +566,15 @@ private struct TabBar: View {
                         // Folded: the current tab alone in its pill (the same pill, so it morphs); a tap opens the bar.
                         Button { if sub { onBack() } else { fold.set(false) } } label: {
                             ZStack {
-                                Circle().fill(!on ? c.card : c.dark ? c.inkA(0.16) : c.ink).frame(width: 48, height: 48).matchedGeometryEffect(id: "fpill", in: pill)
-                                TabIcon(icon: sub ? "back" : on ? current.icon : "today", tint: on && !c.dark ? c.bg : c.ink, size: 24)
+                                Circle().fill(!on ? c.card : c.dark ? c.inkA(0.16) : c.ink).frame(width: 53, height: 53).matchedGeometryEffect(id: "fpill", in: pill)
+                                TabIcon(icon: sub ? "back" : on ? current.icon : "today", tint: on && !c.dark ? c.bg : c.ink, size: 26)
                             }
                             .overlay(alignment: .topTrailing) {
                                 if let pip = Tab.bar.lazy.compactMap(pipFor).first {
                                     Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(c.card)).offset(x: -1, y: 1)
                                 }
                             }
-                            .frame(width: sub ? 54 : 64, height: sub ? 54 : 64).contentShape(Circle())
+                            .frame(width: sub ? BAR_CIRCLE : BAR_H, height: sub ? BAR_CIRCLE : BAR_H).contentShape(Circle())
                         }
                         .buttonStyle(TabPress())
                         .accessibilityLabel(sub ? "Back" : "Show tabs")
@@ -501,14 +582,14 @@ private struct TabBar: View {
                         .transition(.opacity)
                     } else {
                         HStack(spacing: 0) {
-                            ForEach(Tab.bar) { t in FloatTabItem(t: t, on: t == current, pip: pipFor(t), pill: pill) { onTab(t) }.frame(width: 68) }
+                            ForEach(Tab.bar) { t in FloatTabItem(t: t, on: t == current, pip: pipFor(t), pill: pill) { onTab(t) }.frame(width: BAR_ITEM) }
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 9)
                         .transition(.opacity)
                     }
                 }
                 // On an inner page the folded circle is a back button the size of the round button on the right.
-                .frame(width: folded ? (sub ? 54 : 64) : 16 + 68 * CGFloat(Tab.bar.count), height: folded && sub ? 54 : 64, alignment: .leading)
+                .frame(width: folded ? (sub ? BAR_CIRCLE : BAR_H) : 18 + BAR_ITEM * CGFloat(Tab.bar.count), height: folded && sub ? BAR_CIRCLE : BAR_H, alignment: .leading)
                 .background(c.card, in: Capsule())
                 .overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
                 .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 14, y: 6)
@@ -516,6 +597,7 @@ private struct TabBar: View {
                 Spacer(minLength: 12)
                 // On an inner page the bar is one circle, the back button (Krishna, 2026-12-13).
                 if !sub { BarCircle(current: current, tap: onCircle, hold: onCircleLong) }
+                else if let fab { BarCircle(current: current, plusLabel: fab.label, tap: fab.go, hold: {}).transition(.opacity.combined(with: .scale(scale: 0.8))) }
             }
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 4) // closer to the edge (Krishna, 2026-12-12: empty space under it)
             .animation(Motion.spring(320), value: current)
@@ -553,21 +635,23 @@ private struct TabBar: View {
 /// On Today it is + for Quick actions, and a long press opens Settings; elsewhere it is Settings, filled while open.
 private struct BarCircle: View {
     let current: Tab
+    /// Set on inner pages: a plain + for the page's own add action.
+    var plusLabel: String? = nil
     let tap: () -> Void
     let hold: () -> Void
     @Environment(\.w) private var c
     @GestureState private var pressed = false
 
     var body: some View {
-        let plus = current == .today
+        let plus = current == .today || plusLabel != nil
         let filled = plus || current == .settings
         ZStack {
             Circle().fill(filled ? (c.dark ? c.inkA(0.16) : c.ink) : c.card)
             if !filled { Circle().strokeBorder(c.line, lineWidth: 1) }
-            Ic(plus ? "plus" : "settings", size: plus ? 24 : 23, tint: filled && !c.dark ? c.bg : c.ink)
+            Ic(plus ? "plus" : "settings", size: plus ? 26 : 25, tint: filled && !c.dark ? c.bg : c.ink)
                 .id(plus).transition(.opacity)
         }
-        .frame(width: 54, height: 54)
+        .frame(width: BAR_CIRCLE, height: BAR_CIRCLE)
         .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 12, y: 5)
         .scaleEffect(pressed ? 0.9 : 1)
         .animation(Motion.spring(220), value: pressed)
@@ -575,17 +659,17 @@ private struct BarCircle: View {
         .contentShape(Circle())
         .onTapGesture(perform: tap)
         .onLongPressGesture(minimumDuration: 0.45, perform: {
-            guard plus else { return }
+            guard plus, plusLabel == nil else { return }
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
             hold()
         })
         .simultaneousGesture(DragGesture(minimumDistance: 0).updating($pressed) { _, st, _ in st = true })
         .accessibilityElement()
-        .accessibilityLabel(plus ? "Quick actions" : "Settings")
+        .accessibilityLabel(plusLabel ?? (plus ? "Quick actions" : "Settings"))
         .accessibilityAddTraits(current == .settings ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { tap() }
         .accessibilityAction(named: "Settings") { hold() }
-        .accessibilityIdentifier(plus ? "quick-all" : "tab-settings")
+        .accessibilityIdentifier(plusLabel != nil ? "page-add" : plus ? "quick-all" : "tab-settings")
     }
 }
 
@@ -604,19 +688,19 @@ private struct FloatTabItem: View {
                 if on {
                     // Fills its slot, so the first and last pills sit 8 from the bar's edge, as from its top and bottom.
                     // Dark themes: a raised pill, not a white one (Krishna, 2026-12-12).
-                    Capsule().fill(c.dark ? c.inkA(0.16) : c.ink).frame(height: 48)
+                    Capsule().fill(c.dark ? c.inkA(0.16) : c.ink).frame(height: 53)
                         .matchedGeometryEffect(id: "fpill", in: pill)
                 }
-                TabIcon(icon: t.icon, tint: on ? (c.dark ? c.ink : c.bg) : c.ink3, size: 24)
+                TabIcon(icon: t.icon, tint: on ? (c.dark ? c.ink : c.bg) : c.ink3, size: 26)
                     .overlay(alignment: .topLeading) {
                         if let pip {
                             Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(on && !c.dark ? c.ink : c.card))
-                                .offset(x: 17, y: -2)
+                                .offset(x: 19, y: -2)
                         }
                     }
                     .animation(.easeInOut(duration: 0.2), value: on)
             }
-            .frame(maxWidth: .infinity).frame(height: 50)
+            .frame(maxWidth: .infinity).frame(height: 55)
             .contentShape(Rectangle())
         }
         .buttonStyle(TabPress())

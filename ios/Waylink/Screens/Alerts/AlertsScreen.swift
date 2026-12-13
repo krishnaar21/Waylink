@@ -254,11 +254,7 @@ private struct Feed: View {
     @Environment(\.w) private var c
     var body: some View {
         if log.isEmpty {
-            Txt("No notifications yet.", T.row.with(size: 14.5), c.ink3)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 22).padding(.vertical, 30)
-                .card(20)
+            EmptyCard(text: "No notifications yet.")
         } else {
             let today = LocalDay.today()
             let days: [String] = log.map { x in

@@ -57,8 +57,7 @@ struct BikeScreen: View {
             }
             .padding(.vertical, 2)
             .frame(maxWidth: .infinity)
-            .background(c.inkA(0.045))
-            .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+            .trayBg()
             }
             .card(20)
 
@@ -127,8 +126,7 @@ struct BikeScreen: View {
             let lastRec = v.records.max { $0.date < $1.date }
             if lastFill != nil || lastRec != nil {
                 Gap(12)
-                VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("Recent")
+                ListCard(title: "Recent") {
                     if let x = lastFill {
                         ListRow("Fuel · \(f.num(x.litres, 1)) L", desc: "\(f.ago(x.ts)) · \(cur)\(f.num(x.cost))", icon: "fuel", chevron: false)
                     }
@@ -137,8 +135,6 @@ struct BikeScreen: View {
                         ListRow(r.title, desc: "\(f.ago(r.date)) · \(f.num(r.odo)) km", icon: "wrench", chevron: false)
                     }
                 }
-                .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 6)
-                .card(20)
             }
         }
     }
