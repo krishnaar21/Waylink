@@ -111,8 +111,9 @@ struct CardMod: ViewModifier {
         content
             .background(color ?? (c.dark ? c.card : c.raised), in: shape)
             .clipShape(shape)
-            .shadow(color: c.dark ? .clear : Color(red: 60/255, green: 40/255, blue: 20/255).opacity(0.03), radius: 1, y: 1)
-            .shadow(color: c.dark ? .clear : Color(red: 60/255, green: 40/255, blue: 20/255).opacity(0.10), radius: 8, y: 5)
+            // A wide, faint, smooth shadow (Krishna, 2026-12-13: smoothen it a lot).
+            .shadow(color: c.dark ? .clear : Color(red: 60/255, green: 40/255, blue: 20/255).opacity(0.02), radius: 2, y: 1)
+            .shadow(color: c.dark ? .clear : Color(red: 60/255, green: 40/255, blue: 20/255).opacity(0.055), radius: 18, y: 8)
     }
 }
 

@@ -38,6 +38,10 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import kotlin.math.tan
 
 /**
@@ -47,6 +51,9 @@ import kotlin.math.tan
 @Composable
 fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int = 17, label: String = "Map of where you parked") {
     val c = W.c
+    // Pinch to zoom in and out a step at a time, 13 to 19 (Krishna, 2026-12-13: maps should zoom).
+    var z by remember(zoom) { mutableStateOf(zoom) }
+    val zoom = z
     // Tile coordinates of the point, as fractions, at this zoom.
     val n = 1 shl zoom
     val fx = (lng + 180.0) / 360.0 * n
@@ -59,7 +66,22 @@ fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int =
         tiles = Tiles.around(zoom, tx, ty)
     }
     val accent = c.accent; val line = c.inkA(0.08f); val card = c.card
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(c.inkA(0.04f)).semantics { contentDescription = label }) {
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(c.inkA(0.04f)).semantics { contentDescription = label }
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                var scale = 1f
+                do {
+                    val ev = awaitPointerEvent()
+                    if (ev.changes.count { it.pressed } >= 2) {
+                        scale *= ev.calculateZoom()
+                        ev.changes.forEach { it.consume() }
+                        if (scale > 1.5f) { z = (z + 1).coerceAtMost(19); scale = 1f }
+                        else if (scale < 0.67f) { z = (z - 1).coerceAtLeast(13); scale = 1f }
+                    }
+                } while (ev.changes.any { it.pressed })
+            }
+        }) {
         Canvas(Modifier.matchParentSize()) {
             val px = 256.dp.toPx() * 0.75f // a 256 tile drawn a little smaller, so streets read at phone size
             val cx = size.width / 2f; val cy = size.height / 2f

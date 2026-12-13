@@ -190,16 +190,18 @@ private struct MainView: View {
         // Alerts has no tab of its own: the bar shows Today, where its bell lives.
         let barTab: Tab = shownTab == .alerts ? .today : shownTab
         let order: [Tab] = s.settings.tabBar == "float" ? Tab.bar : Tab.bar + [.settings]
+        // Inner pages and Alerts show only the back circle (Krishna, 2026-12-13).
+        let inner = nav.page != nil || nav.tab == .alerts
         ZStack {
             PullToRefresh(enabled: nav.stack.isEmpty && !live.rideMode, onRefresh: { if nav.page == nil { m.pullRefresh(tab: nav.tab.rawValue) } }) {
                 ZStack {
                     screen(key).id(key).transition(nav.pushed ? .pushIn : .fadeIn)
                 }
                 .environment(\.barFold, s.settings.tabBar == "float" ? fold : nil)
-                .environment(\.barBack, s.settings.tabBar == "float" && nav.page != nil)
+                .environment(\.barBack, s.settings.tabBar == "float" && inner)
             }
             .onChange(of: key) { _, _ in fold.set(false) }
-            VStack { Spacer(); TabBar(current: tapTab ?? barTab, fold: fold, sub: nav.page != nil, onBack: { nav.goPage(nil) }, onSwipe: { dir in
+            VStack { Spacer(); TabBar(current: tapTab ?? barTab, fold: fold, sub: inner, onBack: { if nav.page != nil { nav.goPage(nil) } else { nav.goTab(nav.backTab) } }, onSwipe: { dir in
                 if let t = order.getOrNull((order.firstIndex(of: barTab) ?? -1) + dir) { m.uiSwipe(dir); select(t) }
             }, onCircle: {
                 // The round button: + opens Quick actions on Today; elsewhere it opens Settings, and closes it again.

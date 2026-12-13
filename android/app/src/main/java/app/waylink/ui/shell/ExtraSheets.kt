@@ -167,8 +167,8 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
                 Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(CircleShape).background(tone))
             }
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Update", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), small = true)
-                Btn("View copy", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), kind = BtnKind.LINE, small = true)
+                Btn("Update", { nav.open("doc:${hot.first}") }, Modifier.weight(1f))
+                Btn("View copy", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), kind = BtnKind.LINE)
             }
         }
         Spacer(Modifier.height(12.dp))

@@ -55,8 +55,8 @@ struct FuelScreen: View {
                         .pressable(label: "What filling to the brim means") { nav.help("brim") }
                 }
                 HStack(spacing: 8) {
-                    Btn("Log fuel", icon: "fuel", small: true, fill: true) { nav.openSheet("fuel:new") }
-                    Btn("Pumps nearby", kind: .line, icon: "pin", small: true, fill: true) { nav.openKey("nearby:fuel") }
+                    Btn("Log fuel", icon: "fuel", fill: true) { nav.openSheet("fuel:new") }
+                    Btn("Pumps nearby", kind: .line, icon: "pin", fill: true) { nav.openKey("nearby:fuel") }
                 }
                 .padding(.top, 16)
             }

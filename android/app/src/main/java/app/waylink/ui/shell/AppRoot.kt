@@ -345,7 +345,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // The screens are the blur source: the tab bar blurs whatever scrolls under it.
         Box(Modifier.fillMaxSize().hazeSource(haze).then(if (s.settings.floatTabBar && !s.settings.classicTabBar) Modifier.nestedScroll(minScroll) else Modifier)) {
         // Pull down at the top of any tab: the wheel rolls and spins; Today fetches fresh weather.
-        androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBarBack provides (s.settings.floatTabBar && !s.settings.classicTabBar && page != null)) {
+        androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBarBack provides (s.settings.floatTabBar && !s.settings.classicTabBar && (page != null || tab == Tab.ALERTS))) {
         app.waylink.ui.components.PullToRefresh(stack.isEmpty() && !live.rideMode, onRefresh = { if (page == null) vm.pullRefresh(tab.key) }) {
         AnimatedContent(
             page ?: tab.key,
@@ -448,9 +448,10 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // Alerts has no tab of its own: the bar shows Today, where its bell lives.
         val barTab = if (shownTab == Tab.ALERTS) Tab.TODAY else shownTab
         var lastTap by remember { mutableStateOf(0L) }
-        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin || (floatBar && page != null), sub = page != null,
-            // On an inner page the bar stays folded, and its circle goes back to the tab's main page (Krishna, 2026-12-12).
-            onExpand = { if (page != null) page = null else barMin = false }, onSwipe = { dir ->
+        val inner = page != null || tab == Tab.ALERTS
+        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin || (floatBar && inner), sub = inner,
+            // On an inner page (and Alerts) the bar stays folded to one back circle (Krishna, 2026-12-12/13).
+            onExpand = { if (page != null) page = null else if (tab == Tab.ALERTS) tab = backTab else barMin = false }, onSwipe = { dir ->
             skipTap = android.os.SystemClock.uptimeMillis()
             order.getOrNull(order.indexOf(barTab) + dir)?.let { vm.uiSwipe(dir); tapTab = it }
         }, onCircle = {

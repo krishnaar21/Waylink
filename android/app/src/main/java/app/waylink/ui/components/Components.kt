@@ -129,7 +129,7 @@ fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card): Modifier {
     val shape = RoundedCornerShape(radius * CORNER)
     val fill = if (color != c.card) color else if (c.dark) c.card else c.raised
     return this
-        .then(if (c.dark) Modifier else Modifier.shadow(5.dp, shape, ambientColor = Color(0x143C2814), spotColor = Color(0x1A3C2814)))
+        .then(if (c.dark) Modifier else Modifier.shadow(12.dp, shape, ambientColor = Color(0x0A3C2814), spotColor = Color(0x103C2814))) // wide and faint (2026-12-13)
         .clip(shape).background(fill)
 }
 

@@ -190,8 +190,8 @@ private struct GloveBody: View {
                     }
                     .frame(height: 6).padding(.top, 12)
                     HStack(spacing: 8) {
-                        Btn("Update", small: true, fill: true) { nav.open("doc:\(hot.0)") }
-                        Btn("View copy", kind: .line, small: true, fill: true) { nav.open("doc:\(hot.0)") }
+                        Btn("Update", fill: true) { nav.open("doc:\(hot.0)") }
+                        Btn("View copy", kind: .line, fill: true) { nav.open("doc:\(hot.0)") }
                     }
                     .padding(.top, 14)
                 }

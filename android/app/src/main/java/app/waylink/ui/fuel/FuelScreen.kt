@@ -137,8 +137,8 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
             )
             if (!hasRange || fs.tanks.size < 3) Txt("What’s “to the brim”?", T.link, c.ink2, Modifier.padding(top = 6.dp).pressable(label = "What filling to the brim means") { act.help("brim") })
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Log fuel", { act.sheet("fuel:new") }, Modifier.weight(1f), icon = "fuel", small = true)
-                Btn("Pumps nearby", { act.sheet("nearby:fuel") }, Modifier.weight(1f), kind = BtnKind.LINE, icon = "pin", small = true)
+                Btn("Log fuel", { act.sheet("fuel:new") }, Modifier.weight(1f), icon = "fuel")
+                Btn("Pumps nearby", { act.sheet("nearby:fuel") }, Modifier.weight(1f), kind = BtnKind.LINE, icon = "pin")
             }
         }
         if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(3, Modifier.padding(top = 14.dp)) { act.sheet(app.waylink.ui.components.DummyAds.REMOVE) }

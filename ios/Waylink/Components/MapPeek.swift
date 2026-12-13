@@ -2,7 +2,7 @@ import MapKit
 import SwiftUI
 import UIKit
 
-/// A small, still map with a pin (Android MapPeek). Apple Maps tiles, no key needed.
+/// A small map with a pin (Android MapPeek): pinch to zoom, drag to look around (Krishna, 2026-12-13). Apple Maps tiles, no key needed.
 struct MapPeek: View {
     let lat: Double
     let lng: Double
@@ -10,7 +10,7 @@ struct MapPeek: View {
     @Environment(\.w) private var c
     var body: some View {
         let at = CLLocationCoordinate2D(latitude: lat, longitude: lng)
-        Map(initialPosition: .region(MKCoordinateRegion(center: at, latitudinalMeters: 350, longitudinalMeters: 350)), interactionModes: []) {
+        Map(initialPosition: .region(MKCoordinateRegion(center: at, latitudinalMeters: 350, longitudinalMeters: 350)), interactionModes: [.zoom, .pan]) {
             Marker("", coordinate: at).tint(c.accent)
         }
         .frame(maxWidth: .infinity).frame(height: height)
