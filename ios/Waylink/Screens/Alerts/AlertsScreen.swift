@@ -31,124 +31,126 @@ struct AlertsScreen: View {
         let s = m.s, live = m.live, f = m.fmt()
         let needs = inbox(s, f).filter { $0.icon != "missed" && $0.icon != "chat" }
         let n = s.alerts.missed.count + s.alerts.wa.count
-        let tabs = AnyView(
-            VStack(spacing: 0) {
-                HStack(alignment: .bottom, spacing: 0) {
-                    LTab(label: "Status", count: needs.count, on: cur == "needs") { pick("needs", 0) }
-                    Spacer().frame(width: 22)
-                    LTab(label: "Notifications", count: n, on: cur == "recent") { pick("recent", 0) }
-                    Spacer(minLength: 0)
-                    Txt("\(f.short(Double(s.alerts.sent))) sent", T.eyebrow.with(size: 14), c.ink3).padding(.bottom, 12)
-                }
-                c.line.frame(height: 1)
-            }
-            .padding(.leading, 10)
-            .environment(\.w, c)
-        )
-        // Opened from the bell on Today, so it has a way back (Krishna, 2026-12-12).
-        let back: () -> Void = { nav.goTab(nav.backTab) }
+        // r35 Alerts: one header (the bar's circle is the way back), then cards with their titles inside.
         Page(bottom: TABBAR_H) {
-            HStack { CircleBtn("back", "Back", action: back); Spacer() }
-                .frame(height: 44).padding(.top, 1).padding(.bottom, 14)
-            Txt("Alerts", T.title, c.ink).accessibilityAddTraits(.isHeader)
-            Txt(needs.isEmpty ? "Nothing needs you right now" : "\(plural(needs.count, "thing needs", "things need")) you", T.subtitle, c.ink3)
-            Gap(26)
-            tabs.stickyInfo("Alerts", onBack: back, below: tabs)
-            Gap(24)
-            Group {
-                if cur == "needs" { status(needs) } else { recent(s, live, f) }
+            PageHead("Alerts", sub: "Calls, chats and texts", onBack: { nav.goTab(nav.backTab) }) {
+                if n > 0 { LinkText("Clear") { nav.openSheet(s.alerts.missed.isEmpty ? "clear:clear-wa" : "clear:clear-missed") } }
             }
-            .opacity(shown)
-            .offset(x: (1 - shown) * 24 * CGFloat(from))
+            if !needs.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardTitle("Needs you") { Txt("\(needs.count)", T.rowSub.with(size: 11.5, weight: 700), .white).padding(.horizontal, 7).frame(minWidth: 20, minHeight: 20).background(c.red, in: Capsule()) }
+                    ForEach(Array(needs.enumerated()), id: \.offset) { i, x in
+                        if i > 0 { Hairline() }
+                        AlertRow(icon: x.icon, title: x.title, sub: x.desc, subColor: x.tone == "red" ? c.red : c.ink3, action: { nav.openKey(x.go) }) {
+                            Ic("chev", size: 15, tint: c.ink4)
+                        }
+                    }
+                }
+                .padding(16).card(20)
+                Gap(12)
+            }
+            // What reached the bike, newest first.
+            let log = Array(s.alerts.log.prefix(30))
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle(log.isEmpty ? "Recent" : dayName(log[0].ts)) { Txt("\(f.short(Double(s.alerts.sent))) sent", T.rowSub, c.ink3) }
+                if let last = s.alerts.missed.last {
+                    let k = s.alerts.missed.count
+                    AlertRow(icon: "missed", title: shortName(last.name), sub: "\(k == 1 ? "Missed call" : "\(k) missed calls") · \(tShort(last.ts))", subColor: c.red, action: {}) {
+                        Ic("phone", size: 16, tint: c.ink).frame(width: 38, height: 38).background(c.inkA(0.06), in: Circle())
+                            .pressable(label: "Call \(last.name)", scale: 0.9) { m.toast("Call from your phone app.") }
+                    }
+                }
+                if let w = s.alerts.wa.last {
+                    if !s.alerts.missed.isEmpty { Hairline() }
+                    AlertRow(icon: "chat", title: shortName(w.name), sub: "\(s.alerts.wa.count == 1 ? "WhatsApp message" : "\(s.alerts.wa.count) WhatsApp messages") · \(tShort(w.ts))", subColor: c.ink3, action: { WhatsAppApp.open(nav) }) {
+                        Ic("chat", size: 16, tint: c.ink).frame(width: 38, height: 38).background(c.inkA(0.06), in: Circle())
+                    }
+                }
+                ForEach(Array(log.enumerated()), id: \.offset) { i, x in
+                    if i > 0 || n > 0 { Hairline() }
+                    let nt = NT[x.kind] ?? NT["call"]!
+                    AlertRow(icon: nt.0, title: x.kind == "button" ? "Handlebar" : shortName(x.name), sub: "\(nt.1) · \(dayName(x.ts) == "Today" ? tShort(x.ts) : dShort(x.ts))", subColor: c.ink3, action: {}) { EmptyView() }
+                }
+                if log.isEmpty && n == 0 { Txt("Nothing has reached your bike yet.", T.rowSub, c.ink3).padding(.vertical, 6) }
+            }
+            .padding(16).card(20)
+
+            if !s.vehicle.display {
+                Gap(12)
+                Txt("\(vehicleTitle(s)) has no Bluetooth display. Turn it on in Garage if it has one.", T.rowSub.with(size: 14, lineHeight: 21), c.ink3)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(16).card(20)
+            } else {
+                let a = s.settings.alerts
+                Gap(12)
+                VStack(alignment: .leading, spacing: 0) {
+                    CardTitle("Show on the bike") { Ic("info", size: 15, tint: c.ink3).pressable(label: "About showing alerts") { nav.help("showbike") } }
+                    AlertRow(icon: "phone", title: "Phone calls", sub: Platform.caps.callerNames ? "Caller name while ringing" : "Ringing and missed calls", subColor: c.ink3, action: { m.toggleAlert("calls") }) {
+                        WSwitch(on: a.calls, label: "Phone calls") { m.toggleAlert("calls") }
+                    }
+                    if Platform.caps.readMessages {
+                        Hairline()
+                        AlertRow(icon: "waCall", title: "WhatsApp calls", sub: "Caller name while ringing", subColor: c.ink3, action: { m.toggleAlert("waCalls") }) { WSwitch(on: a.waCalls, label: "WhatsApp calls") { m.toggleAlert("waCalls") } }
+                        Hairline()
+                        AlertRow(icon: "chat", title: "WhatsApp messages", sub: "Sender name and count", subColor: c.ink3, action: { m.toggleAlert("waMsgs") }) { WSwitch(on: a.waMsgs, label: "WhatsApp messages") { m.toggleAlert("waMsgs") } }
+                        Hairline()
+                        AlertRow(icon: "mail", title: "Messages", sub: "Sender name, never the text", subColor: c.ink3, action: { m.toggleAlert("sms") }) { WSwitch(on: a.sms, label: "Text messages") { m.toggleAlert("sms") } }
+                    } else {
+                        Hairline()
+                        AlertRow(icon: "info", title: "Caller names", sub: "iPhone hides them, so the bike shows “Phone call”", subColor: c.ink3, action: { nav.openSheet("ios-callers") }) { Ic("chev", size: 15, tint: c.ink4) }
+                    }
+                }
+                .padding(16).card(20)
+                Gap(12)
+                VStack(alignment: .leading, spacing: 0) {
+                    CardTitle("Handlebar")
+                    AlertRow(icon: "hand", title: s.model.connect?.button ?? "Mode (M) button", sub: "Answers and declines calls", subColor: c.ink3, action: { nav.openSheet("handlebar") }) { Ic("chev", size: 15, tint: c.ink4) }
+                }
+                .padding(16).card(20)
+                Gap(12)
+                VStack(alignment: .leading, spacing: 0) {
+                    CardTitle("Test the display") { Txt(live.link == .connected ? "Linked" : "Not linked", T.rowSub, c.ink3) }
+                    Input($name, placeholder: "Rohan", label: "Name", maxLength: 32)
+                    Gap(12)
+                    HStack(spacing: 8) {
+                        Btn("Ring", kind: .soft, small: true, fill: true) { m.relay("ring", name) }
+                        Btn("Missed", kind: .soft, small: true, fill: true) { m.relay("missed", name) }
+                        Btn("Chat", kind: .soft, small: true, fill: true) { m.relay("wa", name) }
+                    }
+                }
+                .padding(16).card(20)
+            }
         }
         .environment(\.bigRowIcons, true)
-        .swipeSides(minDx: 50) { dir in pick(dir > 0 ? "recent" : "needs", dir) }
     }
 
-    @ViewBuilder private func status(_ needs: [InboxItem]) -> some View {
-        if needs.isEmpty {
-            Txt("All clear.", T.row.with(size: 14.5), c.ink3)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, 22).padding(.vertical, 30)
-                .card(20)
-        } else {
-            ListCard {
-                ForEach(Array(needs.enumerated()), id: \.offset) { i, x in
-                    if i > 0 { Hairline(start: 66) }
-                    NeedRow(x: x) { nav.openKey(x.go) }
-                }
-            }
-        }
+    private func dayName(_ ts: Int) -> String {
+        let d = LocalDay.of(ts), today = LocalDay.today()
+        return d == today ? "Today" : d == today.minusDays(1) ? "Yesterday" : dShort(ts)
     }
+}
 
-    @ViewBuilder private func recent(_ s: AppState, _ live: Live, _ f: Fmt) -> some View {
-        // Two compact rows: how many are waiting, open the app, clear.
-        ListCard {
-            CountRow(icon: "missed", label: "Missed calls", n: s.alerts.missed.count, f: f, open: nil) { nav.openSheet("clear:clear-missed") }
-            Hairline(start: 66)
-            CountRow(icon: "chat", label: "WhatsApp", n: s.alerts.wa.count, f: f, open: ("Open WhatsApp", "chat", "whatsapp://")) { nav.openSheet("clear:clear-wa") }
+/// An r35 alert row: grey icon tile, name and a line under it, one control on the right.
+private struct AlertRow<V: View>: View {
+    let icon: String
+    let title: String
+    let sub: String
+    let subColor: Color
+    let action: () -> Void
+    @ViewBuilder let trailing: () -> V
+    @Environment(\.w) private var c
+    var body: some View {
+        HStack(spacing: 12) {
+            IconTile(icon, size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+            VStack(alignment: .leading, spacing: 1) {
+                Txt(title, T.rowTitle, c.ink, maxLines: 1)
+                Txt(sub, T.rowSub.with(size: 12.5), subColor, maxLines: 1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trailing()
         }
-        Gap(20)
-        Feed(log: Array(s.alerts.log.prefix(30)))
-
-        if !s.vehicle.display {
-            SectionGap()
-            Txt("\(vehicleTitle(s)) has no Bluetooth display. Turn it on in Garage if it has one.",
-                T.row.with(size: 14.5, lineHeight: 22), c.ink3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20).padding(.vertical, 18)
-                .card(20)
-        } else {
-            let a = s.settings.alerts
-            SectionGap()
-            SectionHead("Show on the bike", help: { nav.help("showbike") })
-            ListCard {
-                ListRow("Phone calls", desc: Platform.caps.callerNames ? "Caller name and missed calls" : "Ringing and missed calls", icon: "phone") {
-                    WSwitch(on: a.calls, label: "Phone calls") { m.toggleAlert("calls") }
-                }
-                if Platform.caps.readMessages {
-                    Hairline(start: 66)
-                    ListRow("WhatsApp calls", desc: "Caller name while ringing", icon: "waCall") { WSwitch(on: a.waCalls, label: "WhatsApp calls") { m.toggleAlert("waCalls") } }
-                    Hairline(start: 66)
-                    ListRow("WhatsApp messages", desc: "Sender name and count", icon: "chat") { WSwitch(on: a.waMsgs, label: "WhatsApp messages") { m.toggleAlert("waMsgs") } }
-                    Hairline(start: 66)
-                    ListRow("Text messages", desc: "Sender name, never the text", icon: "mail") { WSwitch(on: a.sms, label: "Text messages") { m.toggleAlert("sms") } }
-                }
-            }
-            if !Platform.caps.readMessages {
-                VStack(alignment: .leading, spacing: 6) {
-                    Txt("iPhone hides caller names from apps, so the bike shows “Phone call”.",
-                        T.row.with(size: 13.5, lineHeight: 21), c.ink3)
-                    LinkText("About caller names") { nav.openSheet("ios-callers") }
-                }
-                .padding(.top, 10).padding(.horizontal, 4)
-            }
-
-            SectionGap()
-            SectionHead("Handlebar button", help: { nav.openSheet("handlebar") })
-            ListCard {
-                ListRow(s.model.connect?.button ?? "Mode (M) button", desc: "Answers and declines calls", icon: "hand") { nav.openSheet("handlebar") }
-            }
-
-            SectionGap()
-            SectionHead("Test the display", help: { nav.help("send") }) {
-                Txt(live.link == .connected ? "Linked" : "Not linked", T.eyebrow.with(size: 14), c.ink3)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Txt("Name", T.eyebrow, c.ink3)
-                Gap(8)
-                Input($name, placeholder: "Rohan", label: "Name", maxLength: 32)
-                Gap(12)
-                HStack(spacing: 8) {
-                    Btn("Ring", kind: .ghost, small: true, fill: true) { m.relay("ring", name) }
-                    Btn("Missed", kind: .ghost, small: true, fill: true) { m.relay("missed", name) }
-                    Btn("Chat", kind: .ghost, small: true, fill: true) { m.relay("wa", name) }
-                }
-            }
-            .padding(.horizontal, 20).padding(.vertical, 18)
-            .card(20)
-        }
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+        .pressable(label: "\(title), \(sub)", scale: 0.99, action: action)
     }
 }
 
