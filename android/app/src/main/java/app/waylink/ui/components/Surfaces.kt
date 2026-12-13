@@ -181,21 +181,23 @@ fun Sheet(
 
 /** The one Waylink bike picture, or the rider's own photo or sticker. Sits on --bg with a soft ground shadow. */
 @Composable
-fun BikeArt(modifier: Modifier, radius: androidx.compose.ui.unit.Dp, colour: String? = null, photo: String? = null) {
+fun BikeArt(modifier: Modifier, radius: androidx.compose.ui.unit.Dp, colour: String? = null, photo: String? = null, bare: Boolean = false) {
     val c = W.c
+    // No page-colour box behind the bike on the Today and Bike cards (2026-12-13).
+    val back = if (bare) Color.Transparent else c.bg
     // A rider's own photo wins over the drawing (web vehicleArt).
     val pic = rememberPhoto(photo)
     if (pic != null) {
         // A sticker shows whole, border and shadow included; a plain photo fills the frame.
         if (app.waylink.data.StickerMaker.isSticker(photo))
-            Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(c.bg).padding(4.dp), contentScale = ContentScale.Fit)
-        else Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(c.bg), contentScale = ContentScale.Crop)
+            Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(back).padding(4.dp), contentScale = ContentScale.Fit)
+        else Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(back), contentScale = ContentScale.Crop)
         return
     }
     // The bike's body (tank and tail) takes the vehicle's colour: a shading layer tinted by it, then the highlights.
     val paint = colour?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
     val tint by androidx.compose.animation.animateColorAsState(paint ?: Color(0xFFB3261E), androidx.compose.animation.core.tween(250), label = "paint")
-    Box(modifier.clip(RoundedCornerShape(radius)).background(c.bg), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(radius)).background(back), contentAlignment = Alignment.Center) {
         Box(
             Modifier.fillMaxWidth(0.64f).height(6.dp).align(Alignment.BottomCenter).offset(y = (-8).dp)
                 .background(

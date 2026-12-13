@@ -248,6 +248,34 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
                 Spacer(Modifier.height(6.dp))
                 Txt("Your first ride shows up here, route and all.", T.row.copy(fontSize = 14.5.sp, textAlign = TextAlign.Center), c.ink3)
             }
+        } else if (inRide) {
+            // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.
+            val last = v.trips.first()
+            LastRide(last, f) { act.open(last.id) }
+            Spacer(Modifier.height(12.dp))
+            val mStart = java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val mp = periodStats(v.trips, mStart)
+            val mName = java.time.LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
+            var shown by remember { mutableStateOf(if (app.waylink.ui.theme.Motion.still) Int.MAX_VALUE else 12) }
+            LaunchedEffect(v.trips.size) { while (shown < v.trips.size) { androidx.compose.runtime.withFrameNanos { }; shown += 24 } }
+            Column(Modifier.fillMaxWidth().card(24.dp)) {
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+                    app.waylink.ui.today.CardTitle("Earlier") { Txt(plural(v.trips.size - 1, "ride", "rides"), T.eyebrow.copy(fontSize = 14.sp), c.ink3) }
+                }
+                if (v.trips.size > 1) Column(Modifier.padding(horizontal = 4.dp)) {
+                    v.trips.drop(1).take(shown).forEachIndexed { i, t ->
+                        if (i > 0) Hairline(start = 96.dp)
+                        RideRow(t, f) { act.open(t.id) }
+                    }
+                } else Txt("Older rides show up here.", T.rowSub, c.ink3, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                Hairline()
+                androidx.compose.foundation.text.BasicText(
+                    app.waylink.ui.today.sentence(listOf("$mName so far: " to false, "${f.num(mp.km, if (mp.km < 100) 1 else 0)} km" to true, " over " to false,
+                        plural(mp.rides, "ride", "rides") to true, ", ${dur(mp.sec)} in the saddle." to false), c.ink, c.ink3),
+                    Modifier.fillMaxWidth().background(c.inkA(0.045f)).padding(16.dp),
+                    style = T.body.copy(fontSize = 16.sp, lineHeight = 23.sp),
+                )
+            }
         } else Column(Modifier.fillMaxWidth().card(20.dp).padding(4.dp)) {
             // Every ride is listed (as on web), but only the first screenful composes on the frame the tab opens;
             // the rest join a batch per frame, so opening Rides with hundreds of rides stays instant.
@@ -255,23 +283,7 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
             LaunchedEffect(v.trips.size) { while (shown < v.trips.size) { androidx.compose.runtime.withFrameNanos { }; shown += 24 } }
             v.trips.take(shown).forEachIndexed { i, t ->
                 if (i > 0) Hairline(start = 96.dp)
-                Row(
-                    Modifier.fillMaxWidth().pressable(label = "${t.title}, ${dMed(t.start)}") { act.open(t.id) }.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Sketch(t.pts, Modifier.size(74.dp).clip(RoundedCornerShape(12.dp)).background(c.bg), large = false)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Txt("${dMed(t.start)} · ${tShort(t.start)}", T.row.copy(fontSize = 13.5.sp, lineHeight = 20.25.sp), c.ink3, maxLines = 1)
-                        Txt(t.title, T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium, lineHeight = 23.25.sp), c.ink, Modifier.padding(top = 4.dp), maxLines = 1)
-                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            BigValue(f.num(t.km, 1), "km", 22f)
-                            Txt(dur(t.sec), T.row, c.ink2, maxLines = 1)
-                            Txt("top ${f.num(t.top)}", T.row, c.ink2, maxLines = 1)
-                        }
-                    }
-                    Txt("№" + t.n.toString().padStart(3, '0'), T.plate.copy(fontSize = 10.sp, letterSpacing = 0.sp), c.ink3, Modifier.align(Alignment.Top).padding(top = 2.dp))
-                }
+                RideRow(t, f) { act.open(t.id) }
             }
         }
         if (inRide) {
@@ -288,6 +300,55 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
             Spacer(Modifier.height(14.dp))
             app.waylink.ui.components.AdBanner(0) { act.sheet(app.waylink.ui.components.DummyAds.REMOVE) }
         }
+    }
+}
+
+@Composable
+private fun RideRow(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
+    val c = W.c
+    Row(
+        Modifier.fillMaxWidth().pressable(label = "${t.title}, ${dMed(t.start)}", onClick = onClick).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Sketch(t.pts, Modifier.size(74.dp).clip(RoundedCornerShape(12.dp)).background(c.bg), large = false)
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Txt("${dMed(t.start)} · ${tShort(t.start)}", T.row.copy(fontSize = 13.5.sp, lineHeight = 20.25.sp), c.ink3, maxLines = 1)
+            Txt(t.title, T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium, lineHeight = 23.25.sp), c.ink, Modifier.padding(top = 4.dp), maxLines = 1)
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigValue(f.num(t.km, 1), "km", 22f)
+                Txt(dur(t.sec), T.row, c.ink2, maxLines = 1)
+                Txt("top ${f.num(t.top)}", T.row, c.ink2, maxLines = 1)
+            }
+        }
+        Txt("№" + t.n.toString().padStart(3, '0'), T.plate.copy(fontSize = 10.sp, letterSpacing = 0.sp), c.ink3, Modifier.align(Alignment.Top).padding(top = 2.dp))
+    }
+}
+
+/** The newest ride on the Ride tab: its track inset 8 inside the card, then the title and three numbers. */
+@Composable
+private fun LastRide(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
+    val c = W.c
+    Column(Modifier.fillMaxWidth().card(24.dp).pressable(label = "Last ride, ${t.title}", scale = 0.99f, onClick = onClick)) {
+        Sketch(t.pts, Modifier.padding(8.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)).background(c.bg), large = true)
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 16.dp)) {
+            Txt("Last ride · ${dMed(t.start)}, ${tShort(t.start)}", T.rowSub, c.ink3, maxLines = 1)
+            Txt(t.title, T.rowTitle.copy(fontSize = 18.sp, lineHeight = 24.sp), c.ink, Modifier.padding(top = 2.dp), maxLines = 1)
+            Box(Modifier.padding(vertical = 12.dp)) { Hairline() }
+            Row(Modifier.fillMaxWidth()) {
+                LastCell("Distance", f.num(t.km, 1), "km", Modifier.weight(1f))
+                LastCell("Time", dur(t.sec), null, Modifier.weight(1f))
+                LastCell("Top", f.num(t.top), "km/h", Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LastCell(label: String, value: String, unit: String?, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Txt(label, T.rowSub, W.c.ink3, maxLines = 1)
+        BigValue(value, unit, 20f)
     }
 }
 

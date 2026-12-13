@@ -192,7 +192,14 @@ fun SectionGap() = Spacer(Modifier.height(30.dp))
 
 /** A hairline divider, inset from the left like .row + .row::before. */
 @Composable
-fun Hairline(start: Dp = 0.dp) = Box(Modifier.fillMaxWidth().padding(start = start).height(1.dp).background(W.c.line))
+fun Hairline(start: Dp = 0.dp) {
+    // Dashed and lighter inside cards (Krishna, 2026-12-13).
+    val line = W.c.line.copy(alpha = W.c.line.alpha * 0.75f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(start = start).height(1.dp)) {
+        drawLine(line, androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2),
+            strokeWidth = 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+    }
+}
 
 /** .list / .rows: a card whose children are separated by inset hairlines. */
 @Composable
@@ -229,7 +236,7 @@ fun ListRow(
             val tall = if (desc == null) 44.dp else if (compact) 42.dp else 46.dp
             IconTile(
                 icon, size = if (big) tall else 36.dp, radius = if (big) 13.dp else 10.dp, iconSize = if (big) 22.dp else 19.dp,
-                bg = if (danger) c.tintRed else tone?.copy(alpha = if (c.dark) 0.16f else 0.13f) ?: c.inkA(0.07f), tint = if (danger) c.red else tone ?: c.ink,
+                bg = if (danger) c.tintRed else c.inkA(0.06f), tint = if (danger) c.red else c.ink2, // grey icons on cards (Krishna, 2026-12-13)
             )
             Spacer(Modifier.width(14.dp))
         }

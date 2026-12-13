@@ -123,13 +123,14 @@ fun Modifier.paperCard(radius: Dp = 20.dp, color: Color, line: Color, dark: Bool
 
 @Composable
 fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card): Modifier {
-    // Outline cards (Krishna, 2026-12-12, r15 B): one faint hairline, no shadow, and a fill that almost blends with what's
-    // behind (the page, or the sheet inside a sheet). A card given its own colour (a tinted hero) keeps that fill.
+    // Widgets look (Krishna, 2026-12-13): a raised card on the page or sheet, no outline, and a soft low shadow in
+    // light themes only. A card given its own colour (a tinted hero) keeps that fill.
     val c = W.c
-    val line = c.line.copy(alpha = (c.line.alpha * 0.8f).coerceIn(0.07f, 0.10f))
-    if (color != c.card) return paperCard(radius, color, line, true)
     val shape = RoundedCornerShape(radius * CORNER)
-    return this.clip(shape).background(cardFill()).border(1.dp, line, shape)
+    val fill = if (color != c.card) color else if (c.dark) c.card else c.raised
+    return this
+        .then(if (c.dark) Modifier else Modifier.shadow(5.dp, shape, ambientColor = Color(0x143C2814), spotColor = Color(0x1A3C2814)))
+        .clip(shape).background(fill)
 }
 
 /** What a card sits on: the page, or the sheet when inside one. */

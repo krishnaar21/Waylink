@@ -668,7 +668,8 @@ internal fun TabBar(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                BarCircle(current, onCircle, onCircleLong)
+                // On an inner page the bar is one circle, the back button (Krishna, 2026-12-13).
+                if (!sub) BarCircle(current, onCircle, onCircleLong)
             }
         }
         return

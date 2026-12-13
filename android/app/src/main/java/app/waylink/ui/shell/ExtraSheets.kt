@@ -129,33 +129,74 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
             Spacer(Modifier.height(8.dp))
             Btn("Not now", { nav.back() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
         }
-        "glovebox" -> SheetSpec("Papers", clip(vehicleTitle(s))) {
-            val c = W.c
-            val title = vehicleTitle(s)
-            Spacer(Modifier.height(8.dp))
-            Txt("Offline copies of your papers, for a quick check.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(16.dp))
-            ListCard(flat = true) {
-                listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title).forEachIndexed { i, (slot, who) ->
-                    if (i > 0) Hairline(66.dp)
-                    val d = s.glove.firstOrNull { it.slot == slot }
-                    val exp = d?.expiry
-                    val now = System.currentTimeMillis()
-                    val desc = when {
-                        d == null -> "Not added · $who"
-                        exp != null -> (if (exp < now) "Expired " else "Valid till ") + dFull(exp)
-                        else -> "Added ${dShort(d.added)}"
-                    }
-                    ListRow(DOC_NAMES[slot.substringAfter(':')] ?: "Document", desc, icon = "doc", onClick = { nav.open("doc:$slot") }, trailing = {
-                        if (d != null) Box(Modifier.size(8.dp).clip(CircleShape).background(if (exp != null && exp - now < 30L * 86_400_000) c.red else c.sage))
-                    })
-                }
-            }
-        }
+        "glovebox" -> SheetSpec("Papers", clip(vehicleTitle(s))) { GloveBody(s, nav) }
         "doc" -> SheetSpec(DOC_NAMES[arg.substringAfter(':')] ?: "Document", "Papers") { DocBody(s, arg, vm, nav) }
         "quick" -> SheetSpec("Quick actions", "${clip(vehicleTitle(s))} · ${Fmt(s.country.locale).short(v.odo)} km") { QuickBody(s, live, nav, host) }
         else -> null
     }
+}
+
+/** Papers (Krishna's pick, 2026-12-13): a paper ending within 30 days, or expired, leads with its own card; the rest follow. */
+@Composable
+private fun GloveBody(s: AppState, nav: SheetNav) {
+    val c = W.c
+    val v = s.vehicle
+    val title = vehicleTitle(s)
+    val now = System.currentTimeMillis()
+    val day = 86_400_000L
+    val slots = listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title)
+    val hot = slots.firstOrNull { (slot, _) -> s.glove.firstOrNull { it.slot == slot }?.expiry?.let { it - now < 30 * day } ?: false }
+    val rest = slots.filter { it.first != hot?.first }
+    Spacer(Modifier.height(16.dp))
+    val hd = hot?.let { h -> s.glove.firstOrNull { it.slot == h.first } }
+    val e = hd?.expiry
+    if (hot != null && e != null) {
+        val days = kotlin.math.ceil((e - now).toDouble() / day).toInt()
+        val gone = e < now
+        val tone = if (gone) c.red else c.amber
+        Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ic("alert", size = 15.dp, tint = tone)
+                Spacer(Modifier.width(6.dp))
+                Txt(if (gone) "Expired" else "Needs you", T.rowSub.copy(fontWeight = FontWeight.SemiBold), tone)
+            }
+            Txt(DOC_NAMES[hot.first.substringAfter(':')] ?: "Document", T.title.copy(fontSize = 24.sp, lineHeight = 30.sp), c.ink, Modifier.padding(top = 8.dp), maxLines = 1)
+            Txt(if (gone) "Ended ${dFull(e)}" else "Ends ${dFull(e)} · ${if (days == 1) "1 day" else "$days days"} left", T.rowSub, c.ink3, maxLines = 1)
+            val frac = (1 - days.coerceAtLeast(0) / 365f).coerceIn(0.04f, 1f)
+            Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(c.inkA(0.08f))) {
+                Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(CircleShape).background(tone))
+            }
+            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("Update", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), small = true)
+                Btn("View copy", { nav.open("doc:${hot.first}") }, Modifier.weight(1f), kind = BtnKind.LINE, small = true)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+        app.waylink.ui.today.CardTitle(if (hot == null) "Your papers" else "All good")
+        rest.forEachIndexed { i, (slot, who) ->
+            if (i > 0) Hairline()
+            val d = s.glove.firstOrNull { it.slot == slot }
+            val exp = d?.expiry
+            val desc = when {
+                d == null -> "Not added · $who"
+                exp != null -> (if (exp < now) "Expired " else "Valid till ") + dFull(exp)
+                else -> "Added ${dShort(d.added)}"
+            }
+            val name = DOC_NAMES[slot.substringAfter(':')] ?: "Document"
+            Row(Modifier.fillMaxWidth().pressable(label = "$name, $desc", scale = 0.99f) { nav.open("doc:$slot") }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.waylink.ui.components.IconTile("doc", size = 36.dp, radius = 11.dp, iconSize = 17.dp, bg = c.inkA(0.06f), tint = c.ink2)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(name, T.rowTitle, c.ink, maxLines = 1)
+                    Txt(desc, T.rowSub, c.ink3, maxLines = 1)
+                }
+                Ic("chev", size = 15.dp, tint = c.ink4)
+            }
+        }
+    }
+    Txt("Offline copies of your papers, for a quick check.", T.note, c.ink3, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
 }
 
 @Composable
@@ -223,57 +264,64 @@ internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) 
     val c = W.c
     val f = Fmt(s.country.locale)
     val v = s.vehicle
-    val lastFill = v.fuel.maxByOrNull { it.ts }
-    val rec = live.rec
-    val due = sortedService(v).count { it.st.status != Due.OK }
-    // Krishna's mix (2026-12-12): Log fuel and Record as rows with a live line on top (option B), then every other
-    // action as a tinted icon tile with its name under it (option A).
-    val left = app.waylink.core.fuelStats(v).litresLeft
-    val fuelLine = when {
-        lastFill != null && left != null -> "${f.num((v.odo - lastFill.odo).coerceAtLeast(0.0))} km since the last fill · ${f.num(left, 1)} L left"
-        lastFill != null -> "${f.num((v.odo - lastFill.odo).coerceAtLeast(0.0))} km since the last fill"
-        else -> "At the pump"
-    }
-    Spacer(Modifier.height(20.dp))
-    Column(Modifier.fillMaxWidth().card(20.dp).padding(vertical = 4.dp)) {
-        TopAction("fuel", "Log fuel", fuelLine, c.amber) { nav.open("fuel:new") }
-        if (rec != null) TopAction("stop", "End ride", "${f.num(rec.km, 1)} km so far", c.accent) { nav.open("rec-end") }
-        else TopAction("play", "Record a ride", "Asks first, uses GPS", c.sageInk) { nav.open("rec-start") }
-    }
-    val blue = if (c.dark) androidx.compose.ui.graphics.Color(0xFF9DB6DC) else androidx.compose.ui.graphics.Color(0xFF3B5B8C)
-    val rest: List<Triple<Pair<String, androidx.compose.ui.graphics.Color>, String, () -> Unit>> = listOf(
-        Triple("speed" to c.accent, "Ride mode") { nav.close(); host.rideMode() },
-        Triple("parking" to blue, "Parking") { nav.open("parking") },
-        Triple("wrench" to c.amber, "Service") { host.page("logbook") },
-        Triple("fuel" to c.red, "Pumps") { nav.open("nearby:fuel") },
-        Triple("wxPart" to blue, "Weather") { host.open("weather") },
-        Triple("alert" to c.red, "Speed alert") { nav.open("speed") },
-        Triple("folder" to c.sageInk, "Papers") { nav.open("glovebox") },
-        Triple("doc" to c.accent, "Workshop") { nav.open("rec:new") },
+    // Krishna's pick (2026-12-13, r35 C): only what Today's tray doesn't already hold (Fuel, Record, Park, Ride),
+    // and nothing rare or set once in Settings. Soft tiles three to a row: icon, name, a live line.
+    val over = sortedService(v).count { it.st.status == Due.OVERDUE }
+    val papers = s.glove.count { it.slot.startsWith(v.id) || it.slot.startsWith("rider:") }
+    val wd = (live.weather as? app.waylink.data.Weather.State.Ready)?.data
+    val wx = wd?.let { "${kotlin.math.round(it.temp).toInt()}° · ${app.waylink.data.Weather.wmo(it.code, it.day).first.lowercase()}" } ?: "Next hours"
+    val avg = fuelStats(v).avg
+    val road = listOf(
+        QTile("fuel", "Pumps", "Nearest first") { nav.open("nearby:fuel") },
+        QTile("wxPart", "Weather", wx) { host.open("weather") },
+        QTile("alert", "Speed alert", if (s.settings.speedAlert > 0) "${s.settings.speedAlert} km/h" else "Off") { nav.open("speed") },
+        QTile("sos", "SOS", s.country.name) { nav.open("sos") },
+        QTile("hospital", "Hospitals", "Nearest first") { nav.open("nearby:hospital") },
+        QTile("route", "Plan a ride", if (live.nav != null) "En route" else "Where to?") { host.open("tab:ride") },
     )
-    Spacer(Modifier.height(22.dp))
-    rest.chunked(4).forEachIndexed { r, row ->
-        if (r > 0) Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth()) {
-            row.forEach { (look, name, go) ->
-                val (icon, tone) = look
-                Column(Modifier.weight(1f).pressable(label = name, scale = 0.94f, onClick = go), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box {
-                        Box(
-                            Modifier.size(56.dp).clip(RoundedCornerShape(18.dp * app.waylink.ui.components.CORNER)).background(tone.copy(alpha = if (c.dark) 0.16f else 0.13f)),
-                            contentAlignment = Alignment.Center,
-                        ) { Ic(icon, size = 22.dp, tint = tone) }
-                        if (icon == "wrench" && due > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(12.dp).clip(CircleShape).background(c.sheet).padding(2.dp).clip(CircleShape).background(c.red))
+    val bike = listOf(
+        QTile("wrench", "Add visit", if (over > 0) "$over overdue" else "Service log", dot = over > 0) { nav.open("rec:new") },
+        QTile("fuel", "Fuel log", avg?.let { "${f.num(it, 1)} km/L" } ?: "No fills yet") { nav.close(); host.page("fuel") },
+        QTile("folder", "Papers", if (papers > 0) "$papers saved" else "RC, insurance") { nav.open("glovebox") },
+    )
+    Spacer(Modifier.height(18.dp))
+    Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+        Txt("On the road", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3, Modifier.padding(bottom = 8.dp))
+        QGrid(road)
+        Txt("Bike", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3, Modifier.padding(top = 16.dp, bottom = 8.dp))
+        QGrid(bike)
+    }
+    Txt("Fuel, Record, Park and Ride mode are on Today.", T.note, c.ink3, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
+    // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
+    if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 24.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
+}
+
+private class QTile(val icon: String, val name: String, val sub: String, val dot: Boolean = false, val go: () -> Unit)
+
+@Composable
+private fun QGrid(tiles: List<QTile>) {
+    val c = W.c
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { t ->
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 92.dp).clip(RoundedCornerShape(14.dp)).background(c.inkA(0.05f))
+                            .pressable(label = "${t.name}, ${t.sub}", scale = 0.95f, onClick = t.go).padding(12.dp),
+                    ) {
+                        Box {
+                            Ic(t.icon, size = 20.dp, tint = c.ink)
+                            if (t.dot) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).size(7.dp).clip(CircleShape).background(c.red))
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Txt(t.name, T.rowTitle.copy(fontSize = 14.sp, lineHeight = 18.sp), c.ink, maxLines = 1)
+                        Txt(t.sub, T.rowSub.copy(fontSize = 12.sp, lineHeight = 16.sp), c.ink3, maxLines = 1)
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Txt(name, T.row.copy(fontSize = 12.5.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium), c.ink2, maxLines = 1)
                 }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
-    // SOS isn't repeated here: the red button in Today's header is always one tap away.
-    // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
-    if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 24.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
 }
 
 /** A main action as a row: a tinted icon, its name and a live line (Log fuel, Record a ride). */

@@ -671,13 +671,13 @@ private fun SupportBody(vm: AppViewModel, nav: SheetNav, pick: Int? = null) {
         val total = prices[tier.id] ?: "₹${tier.price}"
         Btn(if (have) "Given. Thank you!" else "Pay $total with Google Play", { if (!have) vm.billing.buy(ctx.findActivity(), tier.id) },
             Modifier.fillMaxWidth().then(if (have) Modifier.alpha(0.5f).semantics { disabled() } else Modifier))
-    }
-    Spacer(Modifier.height(10.dp))
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Txt("Restore an earlier purchase", T.link, c.ink2, Modifier.padding(8.dp).pressable(label = "Restore an earlier purchase") { vm.billing.restore(announce = true) })
+        // Restore sits in the card, under Pay (Krishna, 2026-12-13).
+        Box(Modifier.fillMaxWidth().padding(top = 14.dp), contentAlignment = Alignment.Center) {
+            Txt("Restore an earlier purchase", T.link, c.ink2, Modifier.pressable(label = "Restore an earlier purchase") { vm.billing.restore(announce = true) })
+        }
     }
     Spacer(Modifier.height(24.dp))
-    Txt("Free ways to help", T.eyebrow, c.ink3)
+    Txt("Help us grow", T.eyebrow, c.ink3)
     Spacer(Modifier.height(8.dp))
     ListCard {
         ListRow("Share Waylink", "Send the link to a riding group", icon = "copy", onClick = {

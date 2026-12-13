@@ -50,6 +50,7 @@ import app.waylink.core.plural
 import app.waylink.core.vehicleTitle
 import app.waylink.ui.components.BigValue
 import app.waylink.ui.components.Btn
+import app.waylink.ui.components.BtnKind
 import app.waylink.ui.components.CircleBtn
 import app.waylink.ui.components.Hairline
 import app.waylink.ui.components.Ic
@@ -97,46 +98,49 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
             CircleBtn("plus", "Log fuel", { act.sheet("fuel:new") })
         }
 
-        // Range hero
-        val colors = when { !hasRange -> c.heroOff; fs.onReserve -> c.heroBad; else -> c.heroOk }
-        Column(Modifier.fillMaxWidth().card(24.dp, Color.Transparent).background(c.hero(colors)).padding(start = 22.dp, end = 22.dp, top = 22.dp, bottom = 20.dp)) {
-            Txt("Range left", T.eyebrow, c.ink3)
-            Spacer(Modifier.height(10.dp))
-            if (hasRange) BigValue("≈" + f.num(fs.range), "km", 28f) else Txt("—", T.verdict, c.ink)
-            Spacer(Modifier.height(8.dp))
-            val n = fs.tanks.size
-            Txt(
-                when {
-                    hasRange -> "Based on your last ${if (n >= 3) "three" else WORDS.getOrElse(n) { n.toString() }} full ${if (n == 1) "tank" else "tanks"}: ${f.num(fs.avg, 1)}\u00A0km\u2060/\u2060L." + if (fs.onReserve) " You’re on reserve." else ""
-                    v.fuel.isNotEmpty() -> "Fill to the brim once more to see your range."
-                    else -> "Fill to the brim and log it. Range shows after the next one."
-                },
-                T.lead, c.ink2,
-            )
-            if (!hasRange || fs.tanks.size < 3) Row(
-                Modifier.padding(top = 8.dp).pressable(label = "What filling to the brim means") { act.help("brim") },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Ic("info", size = 15.dp, tint = c.ink2)
-                Spacer(Modifier.width(6.dp))
-                Txt("What’s “to the brim”?", T.link, c.ink2)
+        // Range card (Widgets, Krishna 2026-12-13): km left with a reserve chip, the 6-bar E–F gauge,
+        // one line on how it was worked out, then Log fuel and Pumps nearby.
+        Column(Modifier.fillMaxWidth().card(24.dp).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt("Range left", T.eyebrow, c.ink3, Modifier.weight(1f))
+                if (fs.onReserve) Box(Modifier.height(24.dp).clip(RoundedCornerShape(999.dp)).background(c.tintRed).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                    Txt("On reserve", T.eyebrow.copy(fontSize = 12.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.red, maxLines = 1)
+                }
             }
-            Spacer(Modifier.height(18.dp))
-            Segs(List(6) { i -> if (i < (fs.bars ?: 0)) (if (fs.onReserve) Tone.BAD else Tone.NEUTRAL) else null }, height = 7.dp, gap = 4.dp)
+            Spacer(Modifier.height(8.dp))
+            if (hasRange) BigValue("≈" + f.num(fs.range), "km", 34f) else Txt("—", T.verdict, c.ink)
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Txt("E", T.eyebrow.copy(fontSize = 12.sp), c.ink3)
+                Spacer(Modifier.width(8.dp))
+                Segs(List(6) { i -> if (i < (fs.bars ?: 0)) (if (fs.onReserve) Tone.BAD else Tone.NEUTRAL) else null }, Modifier.weight(1f), height = 7.dp, gap = 4.dp)
+                Spacer(Modifier.width(8.dp))
+                Txt("F", T.eyebrow.copy(fontSize = 12.sp), c.ink3)
+            }
             Spacer(Modifier.height(10.dp))
             Txt(
                 (if (fs.litresLeft != null) "≈${f.num(fs.litresLeft, 1)} of $tankL L" else "$tankL L tank · ${f.num(fs.reserve, 1)} L reserve") +
                     (if (fs.sinceFull != null) " · ${f.num(fs.sinceFull)} km since full" else ""),
-                T.eyebrow.copy(fontSize = 14.sp), c.ink3,
+                T.rowSub, c.ink3,
             )
-            // Where reserve starts, and how far it lasts at this bike's own mileage.
-            if (fs.reserve > 0) Txt(
-                "Reserve below ${f.num(fs.reserve, 1)} L" + (fs.avg?.let { ", about ${f.num(fs.reserve * it)} km" } ?: ""),
-                T.eyebrow.copy(fontSize = 14.sp), if (fs.onReserve) c.red else c.ink3, Modifier.padding(top = 4.dp),
+            Spacer(Modifier.height(14.dp))
+            app.waylink.ui.components.Hairline()
+            Spacer(Modifier.height(14.dp))
+            val n = fs.tanks.size
+            Txt(
+                when {
+                    hasRange -> "Based on your last ${if (n >= 3) "three" else WORDS.getOrElse(n) { n.toString() }} full ${if (n == 1) "tank" else "tanks"} at ${f.num(fs.avg, 1)}\u00A0km\u2060/\u2060L."
+                    v.fuel.isNotEmpty() -> "Fill to the brim once more to see your range."
+                    else -> "Log a full tank to see your range."
+                },
+                T.rowSub, c.ink2,
             )
+            if (!hasRange || fs.tanks.size < 3) Txt("What’s “to the brim”?", T.link, c.ink2, Modifier.padding(top = 6.dp).pressable(label = "What filling to the brim means") { act.help("brim") })
+            Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("Log fuel", { act.sheet("fuel:new") }, Modifier.weight(1f), icon = "fuel", small = true)
+                Btn("Pumps nearby", { act.sheet("nearby:fuel") }, Modifier.weight(1f), kind = BtnKind.LINE, icon = "pin", small = true)
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        Btn("Log fuel", { act.sheet("fuel:new") }, Modifier.fillMaxWidth(), icon = "fuel")
         if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(3, Modifier.padding(top = 14.dp)) { act.sheet(app.waylink.ui.components.DummyAds.REMOVE) }
 
         SectionGap()
