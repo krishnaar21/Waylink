@@ -103,7 +103,7 @@ struct BikeScreen: View {
                 }
                 // The last tanks as a soft area chart, full width, with the usual mileage dashed (Krishna, 12-13).
                 let vals = fs.tanks.suffix(8).map(\.kmpl)
-                if vals.count > 1 { FuelTrend(vals: vals, usual: fs.avg, f: f).frame(height: 96).padding(.top, 14) }
+                if vals.count > 1 { TankTrend(vals: vals, usual: fs.avg, f: f).frame(height: 96).padding(.top, 14) }
             }
             .padding(16)
             .card(20)
@@ -164,7 +164,7 @@ struct Spark: Shape {
 
 /// Mileage over the last tanks: a smooth line over a soft fill, a dot on each tank, the last one labelled, and the
 /// usual mileage as a dashed line.
-struct FuelTrend: View {
+struct TankTrend: View {
     let vals: [Double]
     let usual: Double?
     let f: Fmt
