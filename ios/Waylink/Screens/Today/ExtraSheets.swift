@@ -341,8 +341,7 @@ private struct QuickBody: View {
         // and nothing rare or set once in Settings. Soft tiles three to a row: icon, name, a live line.
         let vd = verdictOf(sortedService(v))
         let papers = s.glove.filter { $0.slot.hasPrefix(v.id) || $0.slot.hasPrefix("rider:") }.count
-        var wx = "Next hours"
-        if case .ready(let d) = live.weather { wx = "\(Int(d.temp.rounded()))° · \(Weather.wmo(d.code, day: d.day).0.lowercased())" }
+        let wx: String = { if case .ready(let d) = live.weather { return "\(Int(d.temp.rounded()))° · \(Weather.wmo(d.code, day: d.day).0.lowercased())" }; return "Next hours" }()
         let fs = fuelStats(v)
         let road: [QTile] = [
             QTile(icon: "fuel", name: "Pumps", sub: "Nearest first") { nav.open("nearby:fuel") },
