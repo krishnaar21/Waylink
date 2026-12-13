@@ -15,84 +15,113 @@ struct LogbookScreen: View {
         let verdict = verdictOf(list)
         let cur = s.country.cur
         Page(bottom: TABBAR_H) {
-            PageHead("Service", sub: "Jobs and visits for \(clip(vehicleTitle(s), 24))", onBack: { nav.goPage(nil) }) {
+            // r35 Logbook: odometer card, reminders with progress, visits with a spend sentence, the mechanic's list.
+            PageHead("Logbook", sub: "Service", onBack: { nav.goPage(nil) }) {
                 CircleBtn("plus", "Add reminder") { nav.openSheet("svc-edit:new") }
             }
-            Hero(v: verdict, line: verdict.line)
-            Gap(12)
-            HStack(spacing: 8) {
-                Txt("Odometer now", T.eyebrow, c.ink3).frame(maxWidth: .infinity, alignment: .leading)
-                BigValue(value: f.num(v.odo.rounded(.down)), unit: "km", size: 30)
-                Ic("edit", size: 18, tint: c.ink4)
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    BigValue(value: f.num(v.odo.rounded(.down)), unit: "km", size: 30)
+                    Txt("Odometer now", T.rowSub, c.ink3)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Btn("Edit", kind: .soft, icon: "edit", small: true, compact: true) { nav.openSheet("odo") }
             }
-            .padding(.horizontal, 20).padding(.vertical, 18)
+            .padding(16)
             .card(20)
-            .pressable(label: "Odometer, edit") { nav.openSheet("odo") }
             if DummyAds.top(s) { AdBanner(slot: 2) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
 
-            SectionGap()
-            SectionHead("Reminders · most urgent first", help: { nav.help("reminders") })
-            ListCard {
+            Gap(12)
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle("Reminders · most urgent first") { LinkText("+ Add") { nav.openSheet("svc-edit:new") } }
                 if list.isEmpty { Empty("No reminders yet. Tap + to add one.") }
                 ForEach(Array(list.enumerated()), id: \.element.item.id) { i, r in
-                    if i > 0 { Hairline(start: 20) }
-                    ServiceRowItem(r: r, f: f) { nav.openSheet("svc:\(r.item.id)") }
-                }
-            }
-
-            SectionGap()
-            SectionHead("Workshop visits", help: { nav.help("visits") }) { LinkText("Add visit") { nav.openSheet("rec:new") } }
-            if v.records.isEmpty { ListCard { Empty("Log each visit. A full history helps at resale.") } }
-            else {
-                let ads = DummyAds.lists(s)
-                let recs = v.records.sorted { $0.date > $1.date }
-                ListCard {
-                    ForEach(Array(recs.enumerated()), id: \.element.id) { i, r in
-                        if ads && i == 3 { Hairline(); AdRow(slot: 2, start: 16) }
-                        if i > 0 { Hairline(start: 16) }
-                        HStack(spacing: 12) {
-                            IconTile("wrench", size: 40, iconSize: 19)
-                            VStack(alignment: .leading, spacing: 0) {
-                                HStack(alignment: .top, spacing: 12) {
-                                    Txt(r.title, T.body.with(size: 15.5, weight: 500, lineHeight: 20.15), c.ink, maxLines: 1).frame(maxWidth: .infinity, alignment: .leading)
-                                    if r.cost > 0 { Txt(cur + f.short(r.cost), T.rowTitle, c.ink) }
-                                }
-                                Txt("\(dShort(r.date)) · \(f.short(r.odo)) km", T.rowSub, c.ink3, maxLines: 1)
+                    if i > 0 { Hairline().padding(.vertical, 12) }
+                    let (val, unit) = dueText(r.st, f)
+                    let tone = r.st.status == .OVERDUE ? c.red : r.st.status == .SOON ? c.amber : c.ink
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            Txt(r.item.name, T.rowTitle, c.ink, maxLines: 1)
+                            Spacer(minLength: 8)
+                            Txt(r.st.status == .OVERDUE ? "\(val) \(unit)" : "in \(val) \(unit)", T.rowSub.with(weight: 500), tone == c.ink ? c.ink3 : tone, maxLines: 1)
+                        }
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(c.inkA(0.08))
+                                Capsule().fill(tone).frame(width: g.size.width * max(0.03, min(1, r.st.frac)))
                             }
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 13)
-                        .contentShape(Rectangle())
-                        .pressable(label: r.title) { nav.openSheet("rec:\(r.id)") }
+                        .frame(height: 6).padding(.top, 8)
+                        Txt(r.item.everyKm > 0 ? "Every \(f.num(r.item.everyKm)) km" : r.item.everyDays > 0 ? "Every \(r.item.everyDays) days" : "Once", T.rowSub.with(size: 12.5), c.ink3).padding(.top, 8)
                     }
-                    if ads && recs.count <= 3 { Hairline(); AdRow(slot: 2, start: 16) }
+                    .contentShape(Rectangle())
+                    .pressable(label: r.item.name, scale: 0.99) { nav.openSheet("svc:\(r.item.id)") }
                 }
-                if let sp = serviceSpend(v.records) { SpendChart(sp: sp, cur: cur, f: f) }
-                HStack {
-                    Txt("Spent on service", T.row, c.ink3)
-                    Spacer()
-                    Txt(cur + f.num(v.records.reduce(0) { $0 + $1.cost }), T.row.with(weight: 500), c.ink)
-                }
-                .padding(.horizontal, 4).padding(.top, 12)
             }
+            .padding(16)
+            .card(20)
 
-            SectionGap()
-            SectionHead("For the mechanic", help: { nav.help("mechanic") }) {
-                Txt("\(v.checklist.filter { !$0.done }.count) open", T.eyebrow.with(size: 14), c.ink3)
-            }
-            ListCard {
-                ForEach(Array(v.checklist.enumerated()), id: \.element.id) { i, x in
-                    if i > 0 { Hairline(start: 16) }
-                    HStack(spacing: 14) {
-                        CheckCircle(on: x.done, label: x.text) { m.toggleCheck(x.id) }
-                        Text(verbatim: x.text).tstyle(T.body.with(lineHeight: 22.4)).strikethrough(x.done).foregroundStyle(x.done ? c.ink3 : c.ink)
+            Gap(12)
+            let recs = v.records.sorted { $0.date > $1.date }
+            let ads = DummyAds.lists(s)
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    CardTitle("Workshop visits") { LinkText("+ Add") { nav.openSheet("rec:new") } }
+                    if recs.isEmpty { Empty("Log each visit. A full history helps at resale.") }
+                    ForEach(Array(recs.enumerated()), id: \.element.id) { i, r in
+                        if ads && i == 3 { Hairline(); AdRow(slot: 2, start: 0) }
+                        if i > 0 { Hairline() }
+                        HStack(spacing: 12) {
+                            IconTile("wrench", size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Txt(r.title, T.rowTitle, c.ink, maxLines: 1)
+                                Txt(([r.workshop.substringBefore(",")].filter { !$0.isBlank } + [dShort(r.date), "\(f.short(r.odo)) km"]).joined(separator: " · "), T.rowSub.with(size: 12.5), c.ink3, maxLines: 1)
+                            }
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        CircleBtn("x", "Remove \(x.text)", tint: c.ink2, size: 36, flat: true) { m.deleteCheck(x.id) }
+                            if r.cost > 0 { Txt(cur + f.num(r.cost), T.rowTitle, c.ink, maxLines: 1) }
+                        }
+                        .padding(.vertical, 9)
+                        .contentShape(Rectangle())
+                        .pressable(label: r.title, scale: 0.99) { nav.openSheet("rec:\(r.id)") }
                     }
-                    .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 14)
+                    if let sp = serviceSpend(v.records) { SpendChart(sp: sp, cur: cur, f: f) }
                 }
-                if !v.checklist.isEmpty { Hairline(start: 16) }
-                AddCheck { m.addCheck($0) }
+                .padding(16)
+                if !recs.isEmpty {
+                    let yr = LocalDay.today().year
+                    let thisYear = recs.filter { LocalDay.of($0.date).year == yr }
+                    let spent = thisYear.reduce(0) { $0 + $1.cost }
+                    sentence(thisYear.isEmpty
+                             ? [("\(cur)\(f.num(recs.reduce(0) { $0 + $1.cost }))", true), (" spent on service over ", false), (plural(recs.count, "workshop visit", "workshop visits"), true), (".", false)]
+                             : [("\(cur)\(f.num(spent))", true), (" spent on service this year over ", false), (plural(thisYear.count, "workshop visit", "workshop visits"), true), (".", false)],
+                             ink: c.ink, grey: c.ink3)
+                        .lineSpacing(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(16)
+                        .background(c.inkA(0.045))
+                        .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
+                }
             }
+            .card(20)
+
+            Gap(12)
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle("For the mechanic") { Txt("\(v.checklist.filter { !$0.done }.count) open", T.rowSub, c.ink3) }
+                ForEach(Array(v.checklist.enumerated()), id: \.element.id) { i, x in
+                    if i > 0 { Hairline() }
+                    HStack(spacing: 12) {
+                        CheckCircle(on: x.done, label: x.text) { m.toggleCheck(x.id) }
+                        Text(verbatim: x.text).tstyle(T.body.with(size: 15, lineHeight: 21)).strikethrough(x.done).foregroundStyle(x.done ? c.ink3 : c.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        CircleBtn("x", "Remove \(x.text)", tint: c.ink2, size: 32, flat: true) { m.deleteCheck(x.id) }
+                    }
+                    .padding(.vertical, 8)
+                }
+                if !v.checklist.isEmpty { Hairline() }
+                AddCheck { m.addCheck($0) }.padding(.horizontal, -16)
+            }
+            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 2)
+            .card(20)
         }
     }
 }
