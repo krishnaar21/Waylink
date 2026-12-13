@@ -170,21 +170,59 @@ private struct GloveBody: View {
     var body: some View {
         let s = m.s, v = s.vehicle, title = vehicleTitle(s), now = nowMs()
         let slots: [(String, String)] = [("\(v.id):rc", title), ("\(v.id):insurance", title), ("\(v.id):puc", title), ("rider:licence", "You"), ("\(v.id):other", title)]
+        // Needs you first (Krishna's pick, 2026-12-13): a paper ending within 30 days, or expired, leads with its own card.
+        let hot = slots.first { sw in s.glove.first { $0.slot == sw.0 }?.expiry.map { $0 - now < 30 * DAY_MS } ?? false }
+        let rest = slots.filter { $0.0 != hot?.0 }
         VStack(alignment: .leading, spacing: 0) {
-            Gap(8)
-            Txt("Offline copies of your papers, for a quick check.", T.sheetLead, c.ink2).noteInset()
             Gap(16)
-            ListCard(flat: true) {
-                ForEach(Array(slots.enumerated()), id: \.offset) { i, sw in
-                    if i > 0 { Hairline(start: 66) }
+            if let hot, let d = s.glove.first(where: { $0.slot == hot.0 }), let e = d.expiry {
+                let days = Int((Double(e - now) / Double(DAY_MS)).rounded(.up))
+                let name = DOC_NAMES[hot.0.substringAfter(":")] ?? "Document"
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(spacing: 6) { Ic("alert", size: 15, tint: e < now ? c.red : c.amber); Txt(e < now ? "Expired" : "Needs you", T.rowSub.with(weight: 600), e < now ? c.red : c.amber) }
+                    Txt(name, T.title.with(size: 24, lineHeight: 30), c.ink, maxLines: 1).padding(.top, 8)
+                    Txt(e < now ? "Ended \(dFull(e))" : "Ends \(dFull(e)) · \(days == 1 ? "1 day" : "\(days) days") left", T.rowSub, c.ink3, maxLines: 1)
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(c.inkA(0.08))
+                            Capsule().fill(e < now ? c.red : c.amber).frame(width: g.size.width * max(0.04, min(1, 1 - Double(max(0, days)) / 365)))
+                        }
+                    }
+                    .frame(height: 6).padding(.top, 12)
+                    HStack(spacing: 8) {
+                        Btn("Update", small: true, fill: true) { nav.open("doc:\(hot.0)") }
+                        Btn("View copy", kind: .line, small: true, fill: true) { nav.open("doc:\(hot.0)") }
+                    }
+                    .padding(.top, 14)
+                }
+                .padding(16)
+                .card(24)
+                Gap(12)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle(hot == nil ? "Your papers" : "All good")
+                ForEach(Array(rest.enumerated()), id: \.offset) { i, sw in
+                    if i > 0 { Hairline() }
                     let d = s.glove.first { $0.slot == sw.0 }
                     let exp = d?.expiry
                     let desc: String = d == nil ? "Not added · \(sw.1)" : exp.map { ($0 < now ? "Expired " : "Valid till ") + dFull($0) } ?? "Added \(dShort(d!.added))"
-                    ListRow(DOC_NAMES[sw.0.substringAfter(":")] ?? "Document", desc: desc, icon: "doc", onClick: { nav.open("doc:\(sw.0)") }) {
-                        if d != nil { Circle().fill(exp != nil && exp! - now < 30 * DAY_MS ? c.red : c.sage).frame(width: 8, height: 8) }
+                    HStack(spacing: 12) {
+                        IconTile("doc", size: 36, radius: 11, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Txt(DOC_NAMES[sw.0.substringAfter(":")] ?? "Document", T.rowTitle, c.ink, maxLines: 1)
+                            Txt(desc, T.rowSub, c.ink3, maxLines: 1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Ic("chev", size: 15, tint: c.ink4)
                     }
+                    .padding(.vertical, 10)
+                    .contentShape(Rectangle())
+                    .pressable(label: "\(DOC_NAMES[sw.0.substringAfter(":")] ?? "Document"), \(desc)", scale: 0.99) { nav.open("doc:\(sw.0)") }
                 }
             }
+            .padding(16)
+            .card(24)
+            Txt("Offline copies of your papers, for a quick check.", T.note, c.ink3).padding(.top, 12).noteInset()
         }
     }
 }
@@ -298,61 +336,69 @@ private struct QuickBody: View {
     @Environment(\.w) private var c
 
     var body: some View {
-        let s = m.s, f = m.fmt(), v = s.vehicle
-        let lastFill = v.fuel.max { $0.ts < $1.ts }
-        let rec = m.live.rec
-        let due = sortedService(v).contains { $0.st.status != .OK }
-        // Krishna's mix (2026-12-12): Log fuel and Record as rows with a live line on top (option B), then every other
-        // action as a tinted icon tile with its name under it (option A).
-        let left = fuelStats(v).litresLeft
-        let since = lastFill.map { max(0, v.odo - $0.odo) }
-        let fuelLine = since.map { "\(f.num($0)) km since the last fill" + (left.map { " · \(f.num($0, 1)) L left" } ?? "") } ?? "At the pump"
-        let blue = c.dark ? Color(argb: 0xFF9DB6DC) : Color(argb: 0xFF3B5B8C)
-        let rest: [(String, Color, String, () -> Void)] = [
-            ("speed", c.accent, "Ride mode", { nav.close(); m.openRideMode(true) }),
-            ("parking", blue, "Parking", { nav.open("parking") }),
-            ("wrench", c.amber, "Service", { nav.close(); nav.goPage("logbook") }),
-            ("fuel", c.red, "Pumps", { nav.open("nearby:fuel") }),
-            ("wxPart", blue, "Weather", { nav.close(); nav.openKey("weather") }),
-            ("alert", c.red, "Speed alert", { nav.open("speed") }),
-            ("folder", c.sageInk, "Papers", { nav.open("glovebox") }),
-            ("doc", c.accent, "Workshop", { nav.open("rec:new") }),
+        let s = m.s, f = m.fmt(), v = s.vehicle, live = m.live
+        // Krishna's pick (2026-12-13, r35 C): only what Today's tray doesn't already hold (Fuel, Record, Park, Ride),
+        // and nothing rare or set once in Settings. Soft tiles three to a row: icon, name, a live line.
+        let vd = verdictOf(sortedService(v))
+        let papers = s.glove.filter { $0.slot.hasPrefix(v.id) || $0.slot.hasPrefix("rider:") }.count
+        var wx = "Next hours"
+        if case .ready(let d) = live.weather { wx = "\(Int(d.temp.rounded()))° · \(Weather.wmo(d.code, day: d.day).0.lowercased())" }
+        let fs = fuelStats(v)
+        let road: [QTile] = [
+            QTile(icon: "fuel", name: "Pumps", sub: "Nearest first") { nav.open("nearby:fuel") },
+            QTile(icon: "wxPart", name: "Weather", sub: wx) { nav.close(); nav.openKey("weather") },
+            QTile(icon: "alert", name: "Speed alert", sub: s.settings.speedAlert > 0 ? "\(s.settings.speedAlert) km/h" : "Off") { nav.open("speed") },
+            QTile(icon: "sos", name: "SOS", sub: s.country.name) { nav.open("sos") },
+            QTile(icon: "hospital", name: "Hospitals", sub: "Nearest first") { nav.open("nearby:hospital") },
+            QTile(icon: "route", name: "Plan a ride", sub: live.nav != nil ? "En route" : "Where to?") { nav.close(); nav.goTab(.ride) },
+        ]
+        let bike: [QTile] = [
+            QTile(icon: "wrench", name: "Add visit", sub: vd.over > 0 ? "\(vd.over) overdue" : "Service log", dot: vd.over > 0) { nav.open("rec:new") },
+            QTile(icon: "fuel", name: "Fuel log", sub: fs.avg.map { "\(f.num($0, 1)) km/L" } ?? "No fills yet") { nav.close(); nav.goPage("fuel") },
+            QTile(icon: "folder", name: "Papers", sub: papers > 0 ? "\(papers) saved" : "RC, insurance") { nav.open("glovebox") },
         ]
         VStack(alignment: .leading, spacing: 0) {
-            Gap(20)
-            VStack(spacing: 0) {
-                TopAction(icon: "fuel", title: "Log fuel", desc: fuelLine, tone: c.amber) { nav.open("fuel:new") }
-                if let rec {
-                    TopAction(icon: "stop", title: "End ride", desc: "\(f.num(rec.km, 1)) km so far", tone: c.accent) { nav.open("rec-end") }
-                } else {
-                    TopAction(icon: "play", title: "Record a ride", desc: "Asks first, uses GPS", tone: c.sageInk) { nav.open("rec-start") }
-                }
+            Gap(18)
+            VStack(alignment: .leading, spacing: 0) {
+                Txt("On the road", T.rowSub.with(weight: 600), c.ink3).padding(.bottom, 8)
+                QGrid(tiles: road)
+                Txt("Bike", T.rowSub.with(weight: 600), c.ink3).padding(.top, 16).padding(.bottom, 8)
+                QGrid(tiles: bike)
             }
-            .padding(.vertical, 4)
-            .card(20)
-            Gap(22)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 4), spacing: 18) {
-                ForEach(Array(rest.enumerated()), id: \.offset) { _, it in
-                    VStack(spacing: 8) {
-                        Ic(it.0, size: 22, tint: it.1)
-                            .frame(width: 56, height: 56)
-                            .background(it.1.opacity(c.dark ? 0.16 : 0.13), in: RoundedRectangle(cornerRadius: 18 * CORNER, style: .continuous))
-                            .overlay(alignment: .topTrailing) {
-                                if it.0 == "wrench" && due {
-                                    Circle().fill(c.red).frame(width: 8, height: 8).padding(2).background(Circle().fill(c.sheet)).offset(x: 3, y: -3)
-                                }
-                            }
-                        Txt(it.2, T.row.with(size: 12.5, weight: 500, lineHeight: 16), c.ink2, maxLines: 1)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-                    .pressable(label: it.2, scale: 0.94, action: it.3)
-                    .accessibilityIdentifier(it.0 == "speed" ? "quick-ride" : "quick-\(it.0)")
-                }
-            }
-            // SOS isn't repeated here: the red button in Today's header is always one tap away.
-            // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
+            .padding(16)
+            .card(24)
+            Txt("Fuel, Record, Park and Ride mode are on Today.", T.note, c.ink3).padding(.top, 12).noteInset()
             if DummyAds.top(s) { AdBanner(slot: 4) { nav.open(DummyAds.REMOVE) }.padding(.top, 24) }
+        }
+    }
+}
+
+private struct QTile {
+    let icon, name, sub: String
+    var dot = false
+    let go: () -> Void
+}
+
+private struct QGrid: View {
+    let tiles: [QTile]
+    @Environment(\.w) private var c
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+            ForEach(Array(tiles.enumerated()), id: \.offset) { _, t in
+                VStack(alignment: .leading, spacing: 0) {
+                    Ic(t.icon, size: 20, tint: c.ink)
+                        .overlay(alignment: .topTrailing) { if t.dot { Circle().fill(c.red).frame(width: 7, height: 7).offset(x: 4, y: -2) } }
+                    Spacer(minLength: 12)
+                    Txt(t.name, T.rowTitle.with(size: 14, lineHeight: 18), c.ink, maxLines: 1)
+                    Txt(t.sub, T.rowSub.with(size: 12, lineHeight: 16), c.ink3, maxLines: 1)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+                .background(c.inkA(0.05), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .contentShape(Rectangle())
+                .pressable(label: "\(t.name), \(t.sub)", scale: 0.95, action: t.go)
+                .accessibilityIdentifier("quick-\(t.icon)")
+            }
         }
     }
 }

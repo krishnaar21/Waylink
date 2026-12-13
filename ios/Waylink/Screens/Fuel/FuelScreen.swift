@@ -22,42 +22,47 @@ struct FuelScreen: View {
             PageHead("Fuel", sub: "Fill-ups for \(clip(vehicleTitle(s), 24))", onBack: { nav.goPage(nil) }) {
                 CircleBtn("plus", "Log fuel") { nav.openSheet("fuel:new") }
             }
-            // Range hero
-            let colors = !hasRange ? c.heroOff : fs.onReserve ? c.heroBad : c.heroOk
+            // Range card (Widgets, Krishna 2026-12-13): km left with a reserve chip, the 6-bar E–F gauge,
+            // one line on how it was worked out, then Log fuel and Pumps nearby.
             VStack(alignment: .leading, spacing: 0) {
-                Txt("Range left", T.eyebrow, c.ink3)
-                Gap(10)
-                if hasRange { BigValue(value: "≈" + f.num(fs.range), unit: "km", size: 28) } else { Txt("—", T.verdict, c.ink) }
-                Gap(8)
-                Txt(hasRange ? "Based on your last \(n >= 3 ? "three" : WORDS.getOrNull(n) ?? "\(n)") full \(n == 1 ? "tank" : "tanks"): \(f.num(fs.avg, 1))\u{00A0}km\u{2060}/\u{2060}L." + (fs.onReserve ? " You’re on reserve." : "")
-                    : !v.fuel.isEmpty ? "Fill to the brim once more to see your range." : "Log a full tank to see your range.",
-                    T.lead, c.ink2)
-                if !hasRange || fs.tanks.count < 3 {
-                    HStack(spacing: 6) {
-                        Ic("info", size: 15, tint: c.ink2)
-                        Txt("What’s “to the brim”?", T.link, c.ink2)
+                HStack(alignment: .center) {
+                    Txt("Range left", T.eyebrow, c.ink3)
+                    Spacer(minLength: 8)
+                    if fs.onReserve {
+                        Txt("On reserve", T.eyebrow.with(size: 12.5, weight: 600), c.red, maxLines: 1)
+                            .padding(.horizontal, 10).frame(height: 24)
+                            .background(c.tintRed, in: Capsule())
                     }
-                    .padding(.top, 8)
-                    .pressable(label: "What filling to the brim means") { nav.help("brim") }
                 }
-                Gap(18)
-                Segs(tones: (0..<6).map { i in i < (fs.bars ?? 0) ? (fs.onReserve ? Tone.bad : Tone.neutral) : nil }, height: 7, gap: 4)
+                Gap(8)
+                if hasRange { BigValue(value: "≈" + f.num(fs.range), unit: "km", size: 34) } else { Txt("—", T.verdict, c.ink) }
+                Gap(14)
+                HStack(spacing: 8) {
+                    Txt("E", T.eyebrow.with(size: 12), c.ink3)
+                    Segs(tones: (0..<6).map { i in i < (fs.bars ?? 0) ? (fs.onReserve ? Tone.bad : Tone.neutral) : nil }, height: 7, gap: 4)
+                    Txt("F", T.eyebrow.with(size: 12), c.ink3)
+                }
                 Gap(10)
                 Txt((fs.litresLeft.map { "≈\(f.num($0, 1)) of \(tankL) L" } ?? "\(tankL) L tank · \(f.num(fs.reserve, 1)) L reserve") +
-                    (fs.sinceFull.map { " · \(f.num($0)) km since full" } ?? ""), T.eyebrow.with(size: 14), c.ink3)
-                // Where reserve starts, and how far it lasts at this bike's own mileage.
-                if fs.reserve > 0 {
-                    Txt("Reserve below \(f.num(fs.reserve, 1)) L" + (fs.avg.map { ", about \(f.num(fs.reserve * $0)) km" } ?? ""),
-                        T.eyebrow.with(size: 14), fs.onReserve ? c.red : c.ink3).padding(.top, 4)
+                    (fs.sinceFull.map { " · \(f.num($0)) km since full" } ?? ""), T.rowSub, c.ink3)
+                Hairline().padding(.vertical, 14)
+                Txt(hasRange ? "Based on your last \(n >= 3 ? "three" : WORDS.getOrNull(n) ?? "\(n)") full \(n == 1 ? "tank" : "tanks") at \(f.num(fs.avg, 1))\u{00A0}km\u{2060}/\u{2060}L."
+                    : !v.fuel.isEmpty ? "Fill to the brim once more to see your range." : "Log a full tank to see your range.",
+                    T.rowSub, c.ink2)
+                if !hasRange || fs.tanks.count < 3 {
+                    Txt("What’s “to the brim”?", T.link, c.ink2)
+                        .padding(.top, 6)
+                        .pressable(label: "What filling to the brim means") { nav.help("brim") }
                 }
+                HStack(spacing: 8) {
+                    Btn("Log fuel", icon: "fuel", small: true, fill: true) { nav.openSheet("fuel:new") }
+                    Btn("Pumps nearby", kind: .line, icon: "pin", small: true, fill: true) { nav.openKey("nearby:fuel") }
+                }
+                .padding(.top, 16)
             }
-            .padding(.horizontal, 22).padding(.top, 22).padding(.bottom, 20)
+            .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .card(24, color: .clear)
-            Gap(12)
-            Btn("Log fuel", icon: "fuel", fill: true) { nav.openSheet("fuel:new") }
+            .card(24)
             if DummyAds.top(s) { AdBanner(slot: 3) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 14) }
 
             SectionGap()

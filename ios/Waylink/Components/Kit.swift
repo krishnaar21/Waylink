@@ -146,7 +146,16 @@ struct Gap: View {
 struct Hairline: View {
     var start: CGFloat = 0
     @Environment(\.w) private var c
-    var body: some View { c.line.frame(height: 1).padding(.leading, start) }
+    // Dashed and lighter inside cards (Krishna, 2026-12-13).
+    var body: some View {
+        DashLine().stroke(c.line.opacity(0.75), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            .frame(height: 1).padding(.leading, start)
+    }
+}
+
+/// A horizontal line through the middle of its frame, for dashed rules.
+struct DashLine: Shape {
+    func path(in r: CGRect) -> Path { var p = Path(); p.move(to: CGPoint(x: r.minX, y: r.midY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY)); return p }
 }
 
 /// .list / .rows: a card whose children are separated by inset hairlines.
@@ -191,7 +200,7 @@ struct ListRow<Trailing: View>: View {
                 let tall: CGFloat = desc == nil ? 44 : compact ? 42 : 46
                 let large = big || desc != nil
                 IconTile(icon, size: large ? tall : 36, radius: large ? 13 : 10, iconSize: large ? 22 : 19,
-                         bg: danger ? c.tintRed : tone.map { $0.opacity(c.dark ? 0.16 : 0.13) } ?? c.inkA(0.07), tint: danger ? c.red : tone ?? c.ink)
+                         bg: danger ? c.tintRed : c.inkA(0.06), tint: danger ? c.red : c.ink2) // grey icons on cards (Krishna, 2026-12-13)
                 Spacer().frame(width: 14)
             }
             VStack(alignment: .leading, spacing: 0) {

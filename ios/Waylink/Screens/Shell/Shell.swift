@@ -512,7 +512,8 @@ private struct TabBar: View {
                 .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 14, y: 6)
                 .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
                 Spacer(minLength: 12)
-                BarCircle(current: current, tap: onCircle, hold: onCircleLong)
+                // On an inner page the bar is one circle, the back button (Krishna, 2026-12-13).
+                if !sub { BarCircle(current: current, tap: onCircle, hold: onCircleLong) }
             }
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 4) // closer to the edge (Krishna, 2026-12-12: empty space under it)
             .animation(Motion.spring(320), value: current)

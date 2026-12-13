@@ -37,10 +37,8 @@ final class TapTests: XCTestCase {
         need(all.isHittable, "+ button not hittable", app)
         all.tap()
         need(app.staticTexts["Quick actions"].firstMatch.waitForExistence(timeout: 5), "Quick actions sheet didn't open", app)
-        let ride = el(app, "quick-ride")
-        need(ride.waitForExistence(timeout: 5), "Ride mode missing in the sheet", app)
-        ride.tap()
-        need(el(app, "ride-leave").waitForExistence(timeout: 5), "Ride mode didn't open", app)
+        // Ride mode moved to Today's tray (2026-12-13); the sheet keeps the rest.
+        need(el(app, "quick-sos").waitForExistence(timeout: 5), "SOS missing in the sheet", app)
     }
 
     private func shot(_ app: XCUIApplication, _ name: String) {

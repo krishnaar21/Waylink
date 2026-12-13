@@ -125,20 +125,23 @@ struct BikeArt: View {
     var radius: CGFloat
     var colour: String? = nil
     var photo: String? = nil
+    /// No page-colour box behind the bike (the Today and Bike cards, 2026-12-13).
+    var bare = false
     @Environment(\.w) private var c
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let back = bare ? Color.clear : c.bg
         if let pic = Photos.load(photo) {
             if Photos.isSticker(photo) {
-                Image(uiImage: pic).resizable().scaledToFit().padding(4).frame(maxWidth: .infinity, maxHeight: .infinity).background(c.bg).clipShape(shape)
+                Image(uiImage: pic).resizable().scaledToFit().padding(4).frame(maxWidth: .infinity, maxHeight: .infinity).background(back).clipShape(shape)
             } else {
-                Color.clear.overlay(Image(uiImage: pic).resizable().scaledToFill()).background(c.bg).clipShape(shape)
+                Color.clear.overlay(Image(uiImage: pic).resizable().scaledToFill()).background(back).clipShape(shape)
             }
         } else {
             let paint = colour.flatMap { Color(hex: $0) }
             ZStack(alignment: .bottom) {
-                c.bg
+                back
                 Ellipse()
                     .fill(RadialGradient(colors: [Color.black.opacity(c.dark ? 0.35 : 0.22), .clear], center: .center, startRadius: 0, endRadius: 80))
                     .frame(height: 6).scaleEffect(x: 0.64, y: 1).padding(.bottom, 8)

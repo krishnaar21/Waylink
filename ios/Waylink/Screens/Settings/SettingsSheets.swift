@@ -707,14 +707,14 @@ private struct SupportInner: View {
                 Btn(have ? "Given. Thank you!" : "Pay \(total) with the App Store", fill: true) { if !have { billing.buy(tier.id) } }
                     .opacity(have ? 0.5 : 1)
                     .disabled(have)
+                // Restore sits in the card, under Pay (Krishna, 2026-12-13).
+                LinkText("Restore an earlier purchase", color: c.ink2) { billing.restore(announce: true) }
+                    .padding(.top, 14).frame(maxWidth: .infinity)
             }
             .padding(18)
             .card(20)
-            Gap(10)
-            LinkText("Restore an earlier purchase", color: c.ink2) { billing.restore(announce: true) }
-                .padding(8).frame(maxWidth: .infinity)
             Gap(24)
-            Txt("Free ways to help", T.eyebrow, c.ink3)
+            Txt("Help us grow", T.eyebrow, c.ink3)
             Gap(8)
             ListCard {
                 ListRow("Share Waylink", desc: "Send the link to a riding group", icon: "copy") {

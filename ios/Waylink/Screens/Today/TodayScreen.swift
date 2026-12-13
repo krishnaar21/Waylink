@@ -22,16 +22,18 @@ struct TodayScreen: View {
         let now = Date(), cal = Calendar.current
         let weekday = WEEKDAYS[cal.component(.weekday, from: now) - 1]
         Page(bottom: TABBAR_H) {
-            // Header (Krishna, 2026-12-12): a small date line over a greeting, the alerts bell and SOS on the right.
-            // Search opens with a double tap on the Today tab.
-            let hello = greeting(s.profile.name)
+            // Header (Krishna, 2026-12-13): "Sun, 13 Dec · 27° clear" over "Hi, Krishna"; search, bell and SOS on the right.
+            let hello = hiName(s.profile.name)
+            let w: Weather.Data? = { switch live.weather { case .ready(let x): return x; case .loading(let x): return x; default: return nil } }()
+            let wx = w.map { " · \(Int($0.temp.rounded()))° \(Weather.wmo($0.code, day: $0.day).0.lowercased())" } ?? ""
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     if s.sample || live.simulated || live.scenario != nil { DemoPill() }
-                    else { Txt("\(weekday), \(cal.component(.day, from: now)) \(String(MONTHS[cal.component(.month, from: now) - 1].prefix(3)))", T.subtitle, c.ink3) }
+                    else { Txt("\(String(weekday.prefix(3))), \(cal.component(.day, from: now)) \(String(MONTHS[cal.component(.month, from: now) - 1].prefix(3)))\(wx)", T.subtitle, c.ink3, maxLines: 1) }
                     Txt(hello, T.title, c.ink, maxLines: 1).accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                SearchCircle { nav.openKey("search") }
                 let news = s.alerts.missed.count + s.alerts.wa.count
                 HeadCircle(icon: "bell", label: news > 0 ? "Alerts, \(news) new" : "Alerts", pip: news > 0) { nav.goTab(.alerts) }
                     .accessibilityIdentifier("bell")
@@ -39,34 +41,184 @@ struct TodayScreen: View {
             }
             .stickyInfo(hello, end: AnyView(CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }))
             AttentionChip { nav.openKey($0) }
-            // .preview-bar sits 26 under the header and 14 above the bike card
             if let sc = live.scenario { Gap(26); PreviewBar(kind: sc) { m.setScenario(nil) } }
             Gap(live.scenario != nil ? 14 : 20)
-            // One hero holds the bike, the verdict and the link: the three things that used to be three boxes.
-            HeroCard(v: verdict, line: line, reserve: fs.onReserve)
-            // Low fuel nudge: range under 50 km or on reserve, with pumps nearby or straight navigation to the nearest.
+            // The bike card: name, link and a sentence of lifetime numbers, with the shortcuts in a tray at its foot.
+            BikeCard(fs: fs)
             if s.settings.fuelNudge, let range = fs.range, fs.onReserve || range < 50 {
                 Gap(12)
                 FuelNudge(range: range, f: f, browse: { nav.openKey("nearby:fuel") }, go: { nav.openKey("fuel-go") })
             }
-            // To do: what's due, then missed calls, in one list.
-            Gap(22)
-            SectionHead(urgent.isEmpty ? "Coming up" : "To do") { LinkText("See all") { nav.goPage("logbook") } }
-            TodoList(rows: Array((urgent.isEmpty ? list : urgent).prefix(urgent.isEmpty ? 2 : 3)), missed: missed, f: f)
-            // Ad under To do, seen without scrolling.
+            // Needs you: what's due, then missed calls, in one card with grey icons and one action each.
+            let rows = Array((urgent.isEmpty ? list : urgent).prefix(urgent.isEmpty ? 2 : 3))
+            Gap(12)
+            NeedsYou(title: urgent.isEmpty && missed.isEmpty ? "Coming up" : "Needs you", count: urgent.count + (missed.isEmpty ? 0 : 1), rows: rows, missed: missed, f: f, verdictLine: verdict.over + verdict.soon > 0 ? line : nil)
             if DummyAds.top(s) { AdBanner(slot: 0) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 12) }
-            // This week: distance, mileage, fuel cost and weather at a glance.
-            Gap(26)
-            SectionHead("This week") { LinkText("Rides") { nav.goTab(.ride) } }
-            WeekStats(fs: fs)
-            Gap(30)
-            SectionHead("Readings", help: { nav.help("readings") }) { Txt(s.model.series, T.eyebrow, c.ink3) }
+            Gap(12)
+            WeekCard(fs: fs)
+            Gap(12)
             Readings(fs: fs)
-            // A second ad at the very bottom, after everything the rider came for.
             if DummyAds.top(s) { AdBanner(slot: 5) { nav.openKey(DummyAds.REMOVE) }.padding(.top, 34) }
             Gap(24)
             Txt("No account needed. Your data is private and never sold.", T.note, c.ink3).multilineTextAlignment(.center).frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// "Hi, Krishna"; just "Hi" without a name (Krishna, 2026-12-13).
+func hiName(_ name: String) -> String {
+    let first = name.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init) ?? ""
+    return first.isEmpty ? "Hi there" : "Hi, \(first)"
+}
+
+/// A card title inside the card: small grey words on the left, a link or count on the right.
+struct CardTitle<Right: View>: View {
+    let title: String
+    @ViewBuilder var right: () -> Right
+    @Environment(\.w) private var c
+    init(_ title: String, @ViewBuilder right: @escaping () -> Right) { self.title = title; self.right = right }
+    var body: some View {
+        HStack(spacing: 6) {
+            Txt(title, T.rowSub.with(weight: 600), c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            right()
+        }
+        .padding(.bottom, 10)
+    }
+}
+extension CardTitle where Right == EmptyView { init(_ title: String) { self.init(title) { EmptyView() } } }
+
+/// Bold numbers inside a grey sentence ("12,480 km in 86 rides, averaging 41.2 km/L.").
+func sentence(_ parts: [(String, Bool)], ink: Color, grey: Color, size: CGFloat = 16) -> Text {
+    parts.reduce(Text("")) { t, p in
+        t + Text(verbatim: p.0).font(.system(size: size, weight: p.1 ? .semibold : .regular)).foregroundColor(p.1 ? ink : grey)
+    }
+}
+
+private struct BikeCard: View {
+    let fs: FuelStats
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let s = m.s, veh = s.vehicle, f = m.fmt(), cur = s.country.cur
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Txt(vehicleTitle(s), T.rowTitle.with(size: 18, lineHeight: 24), c.ink, maxLines: 1)
+                        Circle().fill(c.inkA(0.06)).frame(width: 24, height: 24).overlay(Ic("updown", size: 14, tint: c.ink2))
+                    }
+                    .contentShape(Rectangle())
+                    .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
+                    if veh.display { LinkLine() } else { Txt(veh.plate.isBlank ? modelName(s, s.model) : veh.plate, T.rowSub, c.ink3, maxLines: 1) }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                BikeArt(radius: 0, colour: veh.colour, photo: veh.photo, bare: true).frame(width: 92, height: 80)
+                    .pressable(label: "Bike page") { nav.goTab(.bike) }
+            }
+            Hairline().padding(.top, 14)
+            // Lifetime numbers as one sentence (Krishna's pick D, 2026-12-13).
+            Txt("Since you got it", T.rowSub.with(weight: 600), c.ink3).padding(.top, 12)
+            let parts = lifetimeParts(veh: veh, fs: fs, f: f, cur: cur)
+            sentence(parts, ink: c.ink, grey: c.ink3).lineSpacing(3).padding(.top, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Tray()
+        }
+        .padding(.horizontal, 16).padding(.top, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(24)
+    }
+}
+
+private func lifetimeParts(veh: Vehicle, fs: FuelStats, f: Fmt, cur: String) -> [(String, Bool)] {
+    let rides = veh.trips.count
+    var parts: [(String, Bool)] = [("\(f.num(veh.odo)) km", true)]
+    if rides > 0 { parts += [(" in ", false), (rides == 1 ? "1 ride" : "\(rides) rides", true)] }
+    if let a = fs.lifetime ?? fs.avg { parts += [(", averaging ", false), ("\(f.num(a, 1)) km/L", true)] }
+    parts += [(". ", false)]
+    if fs.totalSpent > 0 { parts += [("\(cur)\(f.short(fs.totalSpent))", true), (" on fuel so far.", false)] }
+    return parts
+}
+
+/// The link state under the bike name, and its one action as a small pill.
+private struct LinkLine: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+    @State private var dim = false
+
+    var body: some View {
+        let s = m.s, live = m.live, st = live.link
+        let connected = st == .connected
+        let known = s.vehicle.bike.id != nil
+        let busy = st == .connecting || st == .scanning || st == .reconnecting
+        let title: String = {
+            switch st {
+            case .connected: return live.simulated ? "Connected · simulated" : "Connected"
+            case .connecting: return "Connecting…"
+            case .scanning: return "Pick your bike"
+            case .reconnecting: return "Searching…"
+            case .idle: return known ? "Not connected" : "No bike linked"
+            }
+        }()
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 7) {
+                Dot(color: connected ? c.sage : busy ? c.amber.opacity(dim ? 0.35 : 1) : c.ink4, size: 7)
+                Txt(title, T.rowSub.with(size: 14), c.ink3, maxLines: 1)
+            }
+            .contentShape(Rectangle())
+            .pressable(label: "Bike link details") { nav.openSheet("pair") }
+            Group {
+                if connected { Btn("Ride", kind: .accent, icon: "speed", small: true, compact: true) { m.openRideMode(true) } }
+                else if busy { Btn(st == .connecting ? "Cancel" : "Stop", kind: .line, small: true, compact: true) { m.disconnect() } }
+                else if known { Btn("Connect", kind: c.dark ? .line : .ink, icon: "bt", small: true, compact: true) { m.reconnect() } }
+                else { Btn("Pair", kind: c.dark ? .line : .ink, icon: "bt", small: true, compact: true) { nav.openSheet("pair-intro") } }
+            }
+        }
+        .padding(.top, 2)
+        .onChange(of: busy, initial: true) { _, b in
+            if b && !Motion.still { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true } } else { withAnimation(nil) { dim = false } }
+        }
+    }
+}
+
+/// The shortcuts in a tinted tray at the foot of the bike card: white tiles with an icon and a short name.
+private struct Tray: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let rec = m.live.rec != nil
+        let items: [(String, String, String)] = [
+            ("fuel", "Fuel", "fuel:new"),
+            rec ? ("stop", "End", "rec-end") : ("play", "Record", "rec-start"),
+            ("parking", "Park", "parking"),
+            ("speed", "Ride", "ride"),
+            ("grid", "More", "quick"),
+        ]
+        HStack(spacing: 6) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, it in
+                let (icon, name, go) = it
+                let live = go == "rec-end"
+                VStack(spacing: 6) {
+                    Ic(icon, size: 20, tint: live ? c.onAccent : c.ink)
+                    Txt(name, T.rowSub.with(size: 11.5, weight: 500), live ? c.onAccent : c.ink2, maxLines: 1)
+                }
+                .frame(maxWidth: .infinity).padding(.top, 12).padding(.bottom, 10)
+                .background(live ? c.accent : (c.dark ? c.inkA(0.06) : c.raised), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .shadow(color: c.dark ? .clear : .black.opacity(0.05), radius: 1, y: 1)
+                .contentShape(Rectangle())
+                .pressable(label: name, scale: 0.94) { nav.openKey(go) }
+                .accessibilityIdentifier(go == "quick" ? "tray-more" : "short-\(icon)")
+            }
+        }
+        .padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 14)
+        .background(c.inkA(0.045))
+        .overlay(alignment: .top) { Hairline() }
+        .padding(.horizontal, -16).padding(.top, 14)
     }
 }
 
@@ -183,151 +335,6 @@ struct Magnifier: View {
     }
 }
 
-/// The hero: bike (tap to switch), the verdict with its segment bar, and the bike link with its one button (Android HeroCard).
-private struct HeroCard: View {
-    let v: Verdict
-    let line: String
-    let reserve: Bool
-    @EnvironmentObject var m: AppModel
-    @EnvironmentObject var nav: Shell
-    @Environment(\.w) private var c
-
-    var body: some View {
-        let s = m.s, veh = s.vehicle, f = m.fmt()
-        let colors = v.tone == .OVERDUE ? c.heroBad : (v.tone == .SOON || reserve) ? c.heroSoon : c.heroOk
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 12) {
-                BikeArt(radius: 11, colour: veh.colour, photo: veh.photo).frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 0) {
-                    Txt(vehicleTitle(s), T.rowTitle.with(size: 16), c.ink, maxLines: 1)
-                    Txt("\(veh.nickname.isBlank ? s.model.series : modelName(s, s.model)) · \(f.short(veh.odo)) km", T.rowSub, c.ink2, maxLines: 1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Circle().fill(c.inkA(0.06)).frame(width: 30, height: 30).overlay(Ic("updown", size: 16, tint: c.ink2))
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .contentShape(Rectangle())
-            .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
-            VStack(alignment: .leading, spacing: 0) {
-                // Lean (Krishna, 2026-12-12): the verdict word, and only what needs doing as small chips. No extra lines.
-                let chips: [(Color, String)] = (v.over > 0 ? [(c.red, v.over == 1 ? "1 overdue" : "\(v.over) overdue")] : [])
-                    + (v.soon > 0 ? [(c.amber, "\(v.soon) due soon")] : [])
-                    + (reserve ? [(c.amber, "Fuel on reserve")] : [])
-                // All good: no verdict and no chips, just the bike (Krishna, 2026-12-12). Only a problem earns a line.
-                if !chips.isEmpty {
-                    Gap(16)
-                    Txt(v.word, T.verdict.with(size: 24, lineHeight: 28), c.ink).accessibilityAddTraits(.isHeader)
-                    HStack(spacing: 6) {
-                        ForEach(Array(chips.enumerated()), id: \.offset) { _, ch in
-                            HStack(spacing: 6) {
-                                Circle().fill(ch.0).frame(width: 6, height: 6)
-                                Txt(ch.1, T.rowSub.with(size: 12.5, weight: 500), c.ink, maxLines: 1)
-                            }
-                            .padding(.leading, 9).padding(.trailing, 11).padding(.vertical, 5)
-                            .background(ch.0.opacity(0.12), in: Capsule())
-                        }
-                    }
-                    .padding(.top, 10)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .pressable(label: "\(v.word). \(line)") { nav.goPage("logbook") }
-            // The four most used actions sit inside the bike card, one card instead of two (Krishna, 2026-12-12).
-            Gap(14)
-            Shortcuts()
-            // No Bluetooth display on this bike: nothing to link, so the link line goes.
-            if veh.display {
-                Gap(2)
-                HeroLink()
-            }
-        }
-        .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Color.lerp(Color.lerp(c.bg, c.card, 0.35), colors.first ?? c.bg, 0.4), Color.lerp(c.bg, c.card, 0.35)], startPoint: .top, endPoint: .bottom))
-        .clipShape(RoundedRectangle(cornerRadius: 24 * CORNER, style: .continuous))
-        .card(24, color: .clear)
-    }
-}
-
-/// The bike link inside the hero: a dot, the state, and Ride, Pair, Connect or Cancel.
-private struct HeroLink: View {
-    @EnvironmentObject var m: AppModel
-    @EnvironmentObject var nav: Shell
-    @Environment(\.w) private var c
-    @State private var dim = false
-
-    var body: some View {
-        let s = m.s, live = m.live
-        let st = live.link
-        let connected = st == .connected
-        let known = s.vehicle.bike.id != nil
-        let title: String = {
-            switch st {
-            case .connected: return live.simulated ? "Connected · simulated" : "Connected · \(live.linkName ?? s.vehicle.bike.name ?? "Bike cluster")"
-            case .connecting: return "Connecting…"
-            case .scanning: return "Pick your bike in the list"
-            case .reconnecting: return "Searching. Switch on the ignition."
-            case .idle: return known ? "Not connected" : "No bike linked"
-            }
-        }()
-        let busy = st == .connecting || st == .scanning || st == .reconnecting
-        HStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Dot(color: connected ? c.sage : busy ? c.amber.opacity(dim ? 0.35 : 1) : c.ink4, size: 7)
-                Txt(title, T.row.with(weight: 500), c.ink2, maxLines: 1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .pressable(label: "Bike link details") { nav.openSheet("pair") }
-            if connected { Btn("Ride", kind: .accent, icon: "speed", small: true, compact: true) { m.openRideMode(true) } }
-            else if busy { Btn(st == .connecting ? "Cancel" : "Stop", kind: .line, small: true, compact: true) { m.disconnect() } }
-            else if known { Btn("Connect", kind: c.dark ? .line : .ink, icon: "bt", small: true, compact: true) { m.reconnect() } }
-            else { Btn("Pair", kind: c.dark ? .line : .ink, icon: "bt", small: true, compact: true) { nav.openSheet("pair-intro") } }
-        }
-        .padding(.top, 12)
-        .onChange(of: busy, initial: true) { _, b in
-            if b && !Motion.still { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true } } else { withAnimation(nil) { dim = false } }
-        }
-    }
-}
-
-/// Four quiet shortcuts and All: 46 pt circles, small grey names, the last circle in ink.
-private struct Shortcuts: View {
-    @EnvironmentObject var m: AppModel
-    @EnvironmentObject var nav: Shell
-    @Environment(\.w) private var c
-
-    var body: some View {
-        let rec = m.live.rec != nil
-        let items: [(String, String, String)] = [
-            ("fuel", "Log fuel", "fuel:new"),
-            rec ? ("stop", "End ride", "rec-end") : ("play", "Record a ride", "rec-start"),
-            ("parking", "Parking", "parking"),
-            ("speed", "Ride mode", "ride"),
-            ("grid", "All", "quick"),
-        ]
-        // One soft toolbar under the hero (Krishna's pick, 2026-12-12): icons split by hairlines.
-        // All (Pill and Classic only: the floating bar has its own +) is a plain icon like the rest (Krishna, 2026-12-12).
-        let tools = m.s.settings.tabBar == "float" ? Array(items.dropLast()) : items
-        HStack(spacing: 0) {
-            ForEach(Array(tools.enumerated()), id: \.offset) { i, it in
-                let (icon, name, go) = it
-                let live = go == "rec-end"
-                if i > 0 { Rectangle().fill(c.line).frame(width: 1, height: 20) }
-                Ic(icon, size: 21, tint: live ? c.onAccent : c.ink)
-                    .frame(maxWidth: .infinity).frame(height: 44)
-                    .background(live ? c.accent : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    .contentShape(Rectangle())
-                    .pressable(label: name, scale: 0.92) { nav.openKey(go) }
-                    .accessibilityIdentifier(go == "quick" ? "quick-all" : "short-\(icon)")
-            }
-        }
-        .padding(.horizontal, 4).frame(height: 52)
-        .background(c.inkA(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
-}
-
 /// "106 km late", "16 days": the number big, the rest small.
 private func dueValue(_ st: ServiceStatus, _ f: Fmt) -> (String, String) {
     let over = st.status == .OVERDUE
@@ -337,33 +344,48 @@ private func dueValue(_ st: ServiceStatus, _ f: Fmt) -> (String, String) {
     return (f.short(st.remKm), "km")
 }
 
-/// What's due and missed calls in one card of rows.
-private struct TodoList: View {
+/// Needs you: what's due and missed calls in one card, grey icons, one action on the right of each.
+private struct NeedsYou: View {
+    let title: String
+    let count: Int
     let rows: [ServiceRow]
     let missed: [NamedEvent]
     let f: Fmt
+    let verdictLine: String?
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle(title) {
+                if count > 0 {
+                    Txt("\(count)", T.rowSub.with(size: 11.5, weight: 700), .white).padding(.horizontal, 7).frame(minWidth: 20, minHeight: 20).background(c.red, in: Capsule())
+                } else { LinkText("See all") { nav.goPage("logbook") } }
+            }
             ForEach(Array(rows.enumerated()), id: \.element.item.id) { i, r in
-                if i > 0 { Hairline(start: 70) }
+                if i > 0 { Hairline() }
                 let (value, unit) = dueValue(r.st, f)
-                let (tag, tone): (String, Color) = r.st.status == .OVERDUE ? ("Overdue", c.red) : r.st.status == .SOON ? ("Due soon", c.amber) : ("On track", c.ink3)
-                TodoRow(icon: r.item.icon.isEmpty ? "wrench" : r.item.icon, title: r.item.name, sub: tag, subColor: tone, red: false,
-                        label: "\(r.item.name), \(tag), \(value) \(unit)", onClick: { nav.openSheet("svc:\(r.item.id)") }) {
-                    BigValue(value: value, unit: unit, size: 20)
+                let over = r.st.status == .OVERDUE, soon = r.st.status == .SOON
+                let sub = over ? "\(value) \(unit)" : soon ? "Due in \(value) \(unit)" : "In \(value) \(unit)"
+                TodoRow(icon: r.item.icon.isEmpty ? "wrench" : r.item.icon, title: r.item.name, sub: sub, subColor: over ? c.red : soon ? c.amber : c.ink3, red: false,
+                        label: "\(r.item.name), \(sub)", onClick: { nav.openSheet("svc:\(r.item.id)") }) {
+                    Txt(over ? "Done" : "Plan", T.rowSub.with(size: 13, weight: 600), over && !c.dark ? c.bg : c.ink, maxLines: 1)
+                        .padding(.horizontal, 13).frame(height: 34)
+                        .background(over ? (c.dark ? c.inkA(0.14) : c.ink) : c.inkA(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
             }
             if let last = missed.last {
-                if !rows.isEmpty { Hairline(start: 70) }
+                if !rows.isEmpty { Hairline() }
                 let n = missed.count
-                TodoRow(icon: "missed", title: n == 1 ? "1 missed call" : "\(n > 99 ? "99+" : "\(n)") missed calls", sub: last.name, subColor: c.ink3, red: true,
-                        label: "\(n) missed calls, last from \(last.name)", onClick: { nav.goTab(.alerts) }) { EmptyView() }
+                TodoRow(icon: "missed", title: last.name, sub: n == 1 ? "Missed call" : "\(n > 99 ? "99+" : "\(n)") missed calls", subColor: c.red, red: false,
+                        label: "\(n) missed calls, last from \(last.name)", onClick: { nav.goTab(.alerts) }) {
+                    Ic("phone", size: 16, tint: c.ink).frame(width: 38, height: 38).background(c.inkA(0.06), in: Circle())
+                }
             }
+            if rows.isEmpty && missed.isEmpty { Txt("Nothing needs you right now.", T.row, c.ink3).padding(.vertical, 6) }
         }
-        .card(20)
+        .padding(16)
+        .card(24)
     }
 }
 
@@ -380,7 +402,7 @@ private struct TodoRow<V: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            IconTile(icon, size: 42, radius: 12, iconSize: 20, bg: red ? c.tintRed : c.inkA(0.07), tint: red ? c.red : c.ink)
+            IconTile(icon, size: 40, radius: 12, iconSize: 18, bg: c.inkA(0.06), tint: c.ink2)
             Spacer().frame(width: 12)
             VStack(alignment: .leading, spacing: 0) {
                 Txt(title, T.rowTitle, c.ink, maxLines: 1)
@@ -389,11 +411,9 @@ private struct TodoRow<V: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             Spacer().frame(width: 10)
             value()
-            Spacer().frame(width: 6)
-            Ic("chev", size: 16, tint: c.ink4)
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .frame(minHeight: 64)
+        .padding(.vertical, 10)
+        .frame(minHeight: 60)
         .contentShape(Rectangle())
         .pressable(label: label, scale: 0.99, action: onClick)
     }
@@ -405,8 +425,8 @@ private func dur(_ sec: Double) -> String {
     return m >= 60 ? "\(m / 60) h \(m % 60) m" : "\(m) m"
 }
 
-/// This week at a glance: km ridden, mileage, fuel cost and weather, a 2 × 2 grid in one card.
-private struct WeekStats: View {
+/// This week: the distance big, a bar per day, then ride time, average speed and fuel cost.
+private struct WeekCard: View {
     let fs: FuelStats
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
@@ -414,41 +434,54 @@ private struct WeekStats: View {
 
     var body: some View {
         let s = m.s, f = m.fmt(), cur = s.country.cur
-        let wk = periodStats(s.vehicle.trips, from: weekStart())
-        let w = m.live.weather
-        let d: Weather.Data? = { switch w { case .ready(let x): return x; case .loading(let x): return x; default: return nil } }()
-        let (wLabel, wIcon) = d.map { Weather.wmo($0.code, day: $0.day) } ?? ("", "wxPart")
-        let wSub: String = {
-            if let d {
-                let rain = d.hours.map(\.rain).max() ?? 0
-                return "\(d.place) · " + (rain >= 20 ? "\(rain)% rain" : "no rain")
+        let start = weekStart()
+        let wk = periodStats(s.vehicle.trips, from: start)
+        let day = 86_400_000
+        let days: [Double] = (0..<7).map { i in s.vehicle.trips.filter { $0.start >= start + i * day && $0.start < start + (i + 1) * day }.reduce(0) { $0 + $1.km } }
+        let today = min(6, max(0, (nowMs() - start) / day))
+        let best = days.firstIndex(of: days.max() ?? 0)
+        let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        let mx = max(days.max() ?? 0, 1)
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle("This week") { LinkText("Rides") { nav.goTab(.ride) } }
+            BigValue(value: f.num(wk.km), unit: "km", size: 30)
+            Txt(wk.rides == 0 ? "No rides yet" : "\(wk.rides == 1 ? "1 ride" : "\(wk.rides) rides")" + ((days.max() ?? 0) > 0 && best != nil ? " · best day \(names[best!])" : ""), T.rowSub, c.ink3, maxLines: 1).padding(.top, 2)
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(0..<7, id: \.self) { i in
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(i == best && days[i] > 0 ? c.ink : c.inkA(0.10))
+                            .frame(maxWidth: 22).frame(height: max(4, CGFloat(days[i] / mx) * 60))
+                        Txt(["M", "T", "W", "T", "F", "S", "S"][i], T.rowSub.with(size: 10.5, weight: 600), i == today ? c.ink : c.ink4)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
             }
-            switch w { case .need: return "Add your city"; case .error: return "Offline"; default: return "Checking…" }
-        }()
-        VStack(spacing: 0) {
+            .frame(height: 86).padding(.top, 10)
+            Hairline().padding(.top, 12)
             HStack(spacing: 0) {
-                Stat(icon: "trips", label: "Ridden", sub: wk.rides > 0 ? "\(wk.rides == 1 ? "1 ride" : "\(wk.rides) rides") · \(dur(wk.sec))" : "No rides yet", onClick: { nav.goTab(.ride) }) {
-                    BigValue(value: f.num(wk.km), unit: "km", size: 24)
-                }
-                c.line.frame(width: 1)
-                Stat(icon: "fuel", label: "Mileage", sub: fs.avg != nil ? "Last 3 tanks" : "Log 2 full tanks", onClick: { nav.goPage("fuel") }) {
-                    BigValue(value: fs.avg.map { f.num($0, 1) } ?? "—", unit: "km/L", size: 24)
-                }
+                WeekStat(label: "Ride time", value: dur(wk.sec), unit: "")
+                WeekStat(label: "Avg speed", value: wk.sec > 0 ? f.num(wk.km / (wk.sec / 3600)) : "—", unit: " km/h")
+                WeekStat(label: "Fuel cost", value: fs.costPerKm.map { "\(cur)\(f.num($0, 1))" } ?? "—", unit: "/km")
             }
-            .fixedSize(horizontal: false, vertical: true)
-            Hairline()
-            HStack(spacing: 0) {
-                Stat(icon: "rupee", label: "Fuel cost", sub: fs.last30.cost > 0 ? "\(cur)\(f.num(fs.last30.cost)) in 30 days" : "No fill-ups yet", onClick: { nav.goPage("fuel") }) {
-                    BigValue(value: fs.costPerKm.map { "\(cur)\(f.num($0, 1))" } ?? "—", unit: "/km", size: 24)
-                }
-                c.line.frame(width: 1)
-                Stat(icon: wIcon, label: "Weather", sub: wSub, onClick: { nav.openKey("weather") }) {
-                    BigValue(value: d.map { "\(Int($0.temp.rounded()))°" } ?? "—", unit: wLabel.isEmpty ? nil : wLabel, size: 24)
-                }
-            }
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 12)
         }
+        .padding(16)
         .card(24)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct WeekStat: View {
+    let label: String, value: String, unit: String
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Txt(label, T.rowSub, c.ink3, maxLines: 1)
+            BigValue(value: value, unit: unit.isEmpty ? nil : unit.trimmingCharacters(in: .whitespaces), size: 17)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -513,6 +546,7 @@ private struct Readings: View {
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle
         VStack(spacing: 0) {
+            CardTitle("Readings") { Txt(s.model.series, T.rowSub, c.ink3) }.padding(.top, 16).padding(.bottom, -10)
             // The label sits over the number, like every other reading in the card.
             VStack(alignment: .leading, spacing: 8) {
                 Txt("Odometer", T.eyebrow, c.ink3)
@@ -540,8 +574,8 @@ private struct Readings: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 6)
-        .card(20)
+        .padding(.horizontal, 16).padding(.bottom, 6)
+        .card(24)
     }
 }
 
