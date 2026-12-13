@@ -90,7 +90,7 @@ struct CardTitle<Right: View>: View {
 extension CardTitle where Right == EmptyView { init(_ title: String) { self.init(title) { EmptyView() } } }
 
 /// Bold numbers inside a grey sentence ("12,480 km in 86 rides, averaging 41.2 km/L.").
-func sentence(_ parts: [(String, Bool)], ink: Color, grey: Color, size: CGFloat = 16) -> Text {
+func sentence(_ parts: [(String, Bool)], ink: Color, grey: Color, size: CGFloat = 17) -> Text {
     parts.reduce(Text("")) { t, p in
         t + Text(verbatim: p.0).font(.system(size: size, weight: p.1 ? .semibold : .regular)).foregroundColor(p.1 ? ink : grey)
     }
@@ -107,9 +107,10 @@ private struct BikeCard: View {
         VStack(spacing: 0) {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+                // Bigger name with more room above the link line (Krishna, 12-13).
+                VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 6) {
-                        Txt(vehicleTitle(s), T.rowTitle.with(size: 18, lineHeight: 24), c.ink, maxLines: 1)
+                        Txt(vehicleTitle(s), T.rowTitle.with(size: 21, weight: 650, lineHeight: 26), c.ink, maxLines: 1)
                         Circle().fill(c.inkA(0.06)).frame(width: 24, height: 24).overlay(Ic("updown", size: 14, tint: c.ink2))
                     }
                     .contentShape(Rectangle())
@@ -141,7 +142,9 @@ private func lifetimeParts(veh: Vehicle, fs: FuelStats, f: Fmt, cur: String) -> 
     var parts: [(String, Bool)] = [("\(f.num(veh.odo)) km", true)]
     if rides > 0 { parts += [(" in ", false), (rides == 1 ? "1 ride" : "\(rides) rides", true)] }
     if let a = fs.lifetime ?? fs.avg { parts += [(", averaging ", false), ("\(f.num(a, 1)) km/L", true)] }
-    parts += [(". ", false)]
+    parts += [(".", false)]
+    // Fuel spend on its own line (Krishna, 12-13).
+    if fs.totalSpent > 0 { parts += [("\n", false)] }
     if fs.totalSpent > 0 { parts += [("\(cur)\(f.short(fs.totalSpent))", true), (" on fuel so far.", false)] }
     return parts
 }

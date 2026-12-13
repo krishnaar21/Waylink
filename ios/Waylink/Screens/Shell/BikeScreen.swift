@@ -22,9 +22,9 @@ struct BikeScreen: View {
             VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
-                            Txt(vehicleTitle(s), T.rowTitle.with(size: 18, lineHeight: 24), c.ink, maxLines: 1)
+                            Txt(vehicleTitle(s), T.rowTitle.with(size: 21, weight: 650, lineHeight: 26), c.ink, maxLines: 1)
                             Circle().fill(c.inkA(0.06)).frame(width: 24, height: 24).overlay(Ic("updown", size: 14, tint: c.ink2))
                         }
                         .contentShape(Rectangle())
