@@ -346,9 +346,10 @@ struct LookCard: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Txt("Match the phone", T.body.with(weight: 600), c.ink, maxLines: 1)
-                        Txt(!auto ? "Off. Pick a theme below" : sup ? "Paper by day, Paper dark at night" : "Light by day, Dark at night", T.rowSub, c.ink3, maxLines: 2)
+                    IconTile("palette", size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Txt("Match the phone", T.body.with(size: 15.5, weight: 550, lineHeight: 21), c.ink, maxLines: 1)
+                        Txt(!auto ? "Off. Pick a theme below" : sup ? "Paper by day, Paper dark at night" : "Light by day, Dark at night", T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 2)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     WSwitch(on: auto, label: "Match the phone") { m.setTheme(auto ? (sysDark ? pair[1] : pair[0]) : "auto") }
@@ -372,9 +373,9 @@ struct LookCard: View {
                         if t != THEMES.last { Spacer(minLength: 0) }
                     }
                 }
-                Gap(24)
-                Txt("Accent", T.eyebrow, c.ink3)
-                Gap(12)
+                Gap(16)
+                Txt("Accent", T.rowSub.with(weight: 600), c.ink3)
+                Gap(10)
                 HStack(spacing: 0) {
                     ForEach(Accent.allCases, id: \.self) { a in
                         AccentDot(a: a, on: s.settings.accent == a.rawValue) { m.setAccent(a.rawValue) }
@@ -382,7 +383,7 @@ struct LookCard: View {
                     }
                 }
             }
-            .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 20)
+            .padding(16)
         }
         .card(20)
     }

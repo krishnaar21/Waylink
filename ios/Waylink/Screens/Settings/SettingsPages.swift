@@ -46,12 +46,12 @@ private struct RidingPage: View {
         let s = m.s, live = m.live, st = s.settings
         SubHead(title: "Riding", sub: "What happens on a ride", help: "riding")
         // The ride mode hint lands here (goto-riding), then a 1.6 s accent ring (secFlash).
-        ListCard {
+        ListCard(title: "By itself") {
             // The three ride-mode switches live together in one sheet.
             let autoOn = [st.autoRide, st.autoRecord, st.wakeLock].filter { $0 }.count
             ListRow("Ride mode", desc: "What happens by itself", icon: "speed", end: autoOn == 0 ? "Off" : "\(autoOn) on") { nav.openSheet("ride-auto") }
             Hairline(start: 66)
-            ListRow("Speed alert", desc: "Buzz when you pass a speed", icon: "alert", end: st.speedAlert > 0 ? "\(st.speedAlert) km/h" : "Off") { nav.openSheet("speed") }
+            ListRow("Speed alert", desc: st.speedAlert > 0 ? "Buzz when you pass \(st.speedAlert) km/h" : "Buzz when you pass a speed", icon: "alert", end: st.speedAlert > 0 ? "\(st.speedAlert) km/h" : "Off") { nav.openSheet("speed") }
             Hairline(start: 66)
             ListRow("Crash detection", desc: "A hard fall starts SOS", icon: "siren", end: st.crashDetect ? "On" : "Off") { nav.openSheet("crash") }
             Hairline(start: 66)
@@ -60,7 +60,7 @@ private struct RidingPage: View {
             }
         }
         .overlay(
-            RoundedRectangle(cornerRadius: 21.5, style: .continuous)
+            RoundedRectangle(cornerRadius: 17.5, style: .continuous)
                 .strokeBorder(c.accent.opacity(0.45 * flash), lineWidth: 3)
                 .padding(-1.5)
                 .allowsHitTesting(false)
@@ -76,9 +76,8 @@ private struct RidingPage: View {
 
         // Only for a bike with the Bluetooth display; older bikes skip it.
         if s.vehicle.display {
-            SectionGap()
-            SectionHead("On the bike")
-            ListCard { ListRow("What the bike shows", desc: "Sample display and street names", icon: "bike") { nav.openSheet("cluster:all") } }
+            Gap(12)
+            ListCard(title: "On the bike") { ListRow("What the bike shows", desc: "Sample display and street names", icon: "bike") { nav.openSheet("cluster:all") } }
         }
     }
 }
@@ -87,10 +86,8 @@ private struct RidingPage: View {
 private struct PhonePage: View {
     var body: some View {
         SubHead(title: "Phone & alerts", sub: "Calls, messages and reminders")
-        SectionHead("Calls & messages")
         CallsPage()
-        SectionGap()
-        SectionHead("Alerts & permissions")
+        Gap(12)
         AlertsPage()
     }
 }
@@ -101,7 +98,7 @@ private struct CallsPage: View {
 
     var body: some View {
         let s = m.s, st = s.settings
-        ListCard {
+        ListCard(title: "Calls & messages") {
             if Platform.caps.readMessages {
                 ListRow("Auto-reply", desc: "Texts back while you ride", icon: "chat", end: st.autoReply ? "On" : "Off") { nav.openSheet("autoreply") }
             } else {
@@ -140,8 +137,8 @@ private struct AlertsPage: View {
         let _ = tick
         let s = m.s, st = s.settings
         let need = Perms.needed(s, m)
-        ListCard {
-            ListRow("Phone reminders", desc: "Fuel, service and papers due", icon: "bell") {
+        ListCard(title: "Alerts & permissions") {
+            ListRow("Phone reminders", desc: "Fuel, service and papers due", icon: "bell", end: st.reminders ? "On" : "Off") {
                 WSwitch(on: st.reminders, label: "Phone reminders") {
                     m.toggleSetting("reminders")
                     // Turning them on without iOS's OK asks, or leads to the permissions list.
@@ -170,47 +167,62 @@ private struct LookPage: View {
 private struct DataPage: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
 
     var body: some View {
         let s = m.s
-        SubHead(title: "Data & region", sub: "Your data, your country", help: "backup")
-        ListCard {
-            ListRow("Country", desc: "Currency and SOS", icon: "globe", end: s.country.name) { nav.openSheet("country") }
+        SubHead(title: "Data & region", sub: "Currency, backup and SOS", help: "backup")
+        ListCard(rows: true) {
+            ListRow("Country", desc: "Currency and SOS numbers", icon: "globe", end: s.country.name) { nav.openSheet("country") }
             Hairline(start: 66)
             ListRow("Backup & restore", desc: "Save, move or bring back your data", icon: "down") { nav.openSheet("backup") }
             Hairline(start: 66)
-            ListRow("Linked computers", desc: "Your garage on a big screen", icon: "grid", end: m.computers.isEmpty ? "None" : "\(m.computers.count)") { nav.openSheet("computers") }
+            ListRow("Linked computers", desc: "Waylink on the web", icon: "grid", end: m.computers.isEmpty ? "None" : "\(m.computers.count)") { nav.openSheet("computers") }
         }
         // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
-        SectionGap()
-        ListCard {
+        Gap(12)
+        ListCard(rows: true) {
             ListRow("Erase & reset", desc: s.sample ? "Clear the sample data, or start fresh" : "Clear your data, or start fresh", icon: "trash", danger: true) { nav.openSheet("wipe") }
         }
+        Txt("Your data is private and never sold.", T.row.with(size: 13.5, lineHeight: 20), c.ink3)
+            .padding(.horizontal, 16).padding(.top, 12)
     }
 }
 
 private struct HelpPage: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
 
     var body: some View {
-        SubHead(title: "Help & about", sub: "Version \(APP_VERSION)")
-        ListCard {
+        let demo = m.live.scenario == "demo"
+        SubHead(title: "Help & about", sub: "Version, credits and licences")
+        ListCard(rows: true) {
             ListRow("Questions and answers", desc: "Pairing, fuel, weather, privacy", icon: "info") { nav.openSheet("faq") }
-            Hairline(start: 66)
-            // A full made-up garage to try every screen; your own data comes back on Exit (Krishna, 2026-12-13).
-            ListRow("Try with demo data", desc: m.live.scenario == "demo" ? "On · tap to go back to yours" : "Two bikes, rides, papers, alerts", icon: "play") {
-                m.setScenario(m.live.scenario == "demo" ? nil : "demo"); nav.goPage(nil); nav.goTab(.today)
-            }
-            Hairline(start: 66)
+            Hairline()
             ListRow("Report a problem", desc: "Copy your app details and tell us", icon: "flag") { nav.openSheet("report") }
-            Hairline(start: 66)
-            ListRow("About Waylink", desc: "Version, credits and licences", icon: "heart") { nav.openSheet("about") }
-            Hairline(start: 66)
+            Hairline()
             ListRow("Refresh the app", desc: "Latest version, data kept", icon: "refresh") {
                 // iPhone has no cached web build to fetch; reloading keeps every bit of data.
                 m.showLoading("Refreshing"); m.refreshWeather()
             }
+            Hairline()
+            ListRow("About Waylink", desc: "Version \(APP_VERSION) · MIT licence", icon: "heart") { nav.openSheet("about") }
+            Hairline()
+            // A full made-up garage to try every screen; your own data comes back on Exit (Krishna, 2026-12-13).
+            ListRow("Try with demo data", desc: demo ? "On · tap to go back to yours" : "Two bikes, rides, papers, alerts", icon: "play") {
+                m.setScenario(demo ? nil : "demo"); nav.goPage(nil); nav.goTab(.today)
+            }
         }
+        Gap(12)
+        // .w.sup: a small ask with one button to the plans.
+        VStack(alignment: .leading, spacing: 0) {
+            Txt("Support Waylink", T.body.with(size: 16, weight: 650), c.ink)
+            Txt("Paper themes thank our supporters.", T.row.with(size: 13.5, lineHeight: 19), c.ink3).padding(.top, 2)
+            Btn("See plans", icon: "love") { nav.openSheet("support") }.padding(.top, 14)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card(20)
     }
 }

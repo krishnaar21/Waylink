@@ -248,24 +248,33 @@ struct LookMoreBody: View {
         let look = Looks.ICONS.first { $0.0 == st.icons }?.1 ?? "Line"
         let title = Fonts.TITLE_NAMES[st.font] ?? "System"
         let bodyF = Fonts.BODIES.first { $0.0 == st.bodyFont }?.1 ?? "System"
+        let chart: String = RIDE_CHARTS[st.rideChart.clamped(0, 2)]
+        let prog: String = Looks.PROGRESS.first { $0.0 == st.progress }?.1 ?? "Fuel gauge"
+        let bar: String = TAB_BARS.first { $0.0 == st.tabBar }?.1 ?? "Pill"
+        // In the sheet the value is a second line; on the Look page it sits at the end (r35).
+        let iconsD: String? = flat ? "\(appIcon) · \(look)" : nil, iconsE: String? = flat ? nil : look
+        let fontD: String? = flat ? "\(title) · \(bodyF)" : nil, fontE: String? = flat ? nil : title
+        let chartD: String? = flat ? chart : nil, chartE: String? = flat ? nil : chart
+        let progD: String? = flat ? prog : nil, progE: String? = flat ? nil : prog
+        let barD: String? = flat ? bar : nil, barE: String? = flat ? nil : bar
         VStack(alignment: .leading, spacing: 0) {
-            Gap(16)
-            ListCard(flat: flat) {
+            Gap(flat ? 16 : 12)
+            ListCard(flat: flat, rows: !flat) {
                 ListRow("Sound effects", desc: st.sounds ? "Engine start, clicks, revs" : "Off. The app stays silent", icon: "volume") {
                     WSwitch(on: st.sounds, label: "Sound effects") { m.toggleSetting("sounds") }
                 }
                 // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
-                Hairline(start: 66)
-                ListRow("Icons", desc: "\(appIcon) · \(look)", icon: "sparkles") { pick("pick-brand") }
-                Hairline(start: 66)
-                ListRow("Fonts", desc: "\(title) · \(bodyF)", icon: "font") { pick("pick-font") }
-                Hairline(start: 66)
-                ListRow("Ride chart", desc: RIDE_CHARTS[st.rideChart.clamped(0, 2)], icon: "trips") { pick("pick-ridechart") }
-                Hairline(start: 66)
-                ListRow("Progress style", desc: Looks.PROGRESS.first { $0.0 == st.progress }?.1 ?? "Fuel gauge", icon: "progress") { pick("pick-progress") }
-                Hairline(start: 66)
                 // A row with the current style; the sheet shows the styles drawn out (Krishna, 2026-12-12).
-                ListRow("Tab bar", desc: TAB_BARS.first { $0.0 == st.tabBar }?.1 ?? "Pill", icon: "grid") { pick("pick-tabbar") }
+                ListRow("Tab bar", desc: barD, icon: "grid", end: barE) { pick("pick-tabbar") }
+                Hairline(start: 66)
+                Hairline(start: 66)
+                ListRow("Icons", desc: iconsD, icon: "sparkles", end: iconsE) { pick("pick-brand") }
+                Hairline(start: 66)
+                ListRow("Fonts", desc: fontD, icon: "font", end: fontE) { pick("pick-font") }
+                Hairline(start: 66)
+                ListRow("Ride chart", desc: chartD, icon: "trips", end: chartE) { pick("pick-ridechart") }
+                Hairline(start: 66)
+                ListRow("Progress style", desc: progD, icon: "progress", end: progE) { pick("pick-progress") }
             }
         }
     }
@@ -351,8 +360,7 @@ private struct VehicleBody: View {
                             Txt(photo != nil ? "Replace" : "Add photo", T.buttonSm, c.ink, maxLines: 1)
                         }
                         .padding(.horizontal, 14).frame(height: 40)
-                        .background(c.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(c.line, lineWidth: 1))
+                        .background(c.inkA(c.dark ? 0.10 : 0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                     .accessibilityLabel(photo != nil ? "Replace photo" : "Add photo")
                     if photo != nil { Btn("Remove", kind: .ghost, small: true) { src = nil; cut = nil } }
@@ -363,13 +371,15 @@ private struct VehicleBody: View {
             // Older bikes have a plain display with no Bluetooth; then Waylink hides what it can't send to the bike.
             // The default follows what Bajaj says about this model; the rider can still change it.
             Gap(8)
-            ListCard(flat: true) {
-                ListRow("Bluetooth display", desc: cx.map { "\($0.since) models onward" } ?? "Not confirmed for this bike", icon: "bt", chevron: false, compact: true) {
+            // The note lives inside the card, under the switch it explains (Krishna, 2026-12-13: it looked loose below).
+            ListCard(flat: true, rows: true) {
+                ListRow("Bluetooth display", desc: cx.map { "\($0.since) models onward" } ?? "Not confirmed for this bike", icon: "bt", chevron: false) {
                     WSwitch(on: display, label: "Bluetooth display") { display.toggle() }
                 }
+                Hairline()
+                Txt(displayNote(cx), T.row.with(size: 12.5, lineHeight: 17), c.ink3).padding(.vertical, 11)
             }
-            Txt(displayNote(cx), T.rowSub.with(size: 12, lineHeight: 16), c.ink3).padding(.horizontal, 16).padding(.top, 8)
-            Gap(24)
+            Gap(16)
             Btn(id == nil ? "Add to garage" : "Save", fill: true) {
                 if let err = m.saveVehicle(id, model: model, nickname: nick, plate: plate, odo: parseNum(odo), colour: colour, photo: photo, display: display, photoSrc: src) { m.toast(err) } else { nav.close() }
             }

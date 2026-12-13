@@ -149,10 +149,11 @@ struct Gap: View {
 struct Hairline: View {
     var start: CGFloat = 0
     @Environment(\.w) private var c
+    @Environment(\.wRows) private var wRows
     // Dashed and lighter inside cards (Krishna, 2026-12-13).
     var body: some View {
         DashLine().stroke(c.line.opacity(0.75), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            .frame(height: 1).padding(.leading, start)
+            .frame(height: 1).padding(.leading, wRows ? 0 : start)
     }
 }
 
@@ -164,14 +165,38 @@ struct DashLine: Shape {
 /// .list / .rows: a card whose children are separated by inset hairlines.
 struct ListCard<Content: View>: View {
     var flat = false
+    /// r35 widget card (.w + .w-rows): 16 inside, an optional grey title, rows flush with full-width dashed lines.
+    var rows = false
+    var title: String? = nil
     @ViewBuilder var content: () -> Content
     @Environment(\.w) private var c
-    init(flat: Bool = false, @ViewBuilder content: @escaping () -> Content) { self.flat = flat; self.content = content }
-    var body: some View {
-        let v = VStack(alignment: .leading, spacing: 0) { content() }.frame(maxWidth: .infinity, alignment: .leading)
-        // Flat lists (in sheets) look like every other card now: soft fill from the sheet colour and a faint line.
-        v.card(flat ? 16 : 20)
+    init(flat: Bool = false, rows: Bool = false, title: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+        self.flat = flat; self.rows = rows || title != nil; self.title = title; self.content = content
     }
+    var body: some View {
+        if rows {
+            VStack(alignment: .leading, spacing: 0) {
+                // The title's 10 below plus a row's 11 on top would be 21; the mock has 10.
+                if let title { CardTitle(title).padding(.bottom, -11) }
+                content()
+            }
+            .padding(.horizontal, 16).padding(.vertical, 5)
+            .padding(.top, title == nil ? 0 : 11)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.wRows, true)
+            .card(flat ? 16 : 20)
+        } else {
+            let v = VStack(alignment: .leading, spacing: 0) { content() }.frame(maxWidth: .infinity, alignment: .leading)
+            // Flat lists (in sheets) look like every other card now: soft fill from the sheet colour and a faint line.
+            v.card(flat ? 16 : 20)
+        }
+    }
+}
+
+private struct WRowsKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// Inside an r35 rows card: rows lose their side padding and lines run the full width.
+    var wRows: Bool { get { self[WRowsKey.self] } set { self[WRowsKey.self] = newValue } }
 }
 
 /// .li: icon tile, title and description, and an end value with a chevron.
@@ -189,6 +214,7 @@ struct ListRow<Trailing: View>: View {
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.w) private var c
     @Environment(\.bigRowIcons) private var big
+    @Environment(\.wRows) private var wRows
 
     init(_ title: String, desc: String? = nil, icon: String? = nil, end: String? = nil, danger: Bool = false, chevron: Bool = true,
          compact: Bool = false, tone: Color? = nil, onClick: (() -> Void)? = nil, @ViewBuilder trailing: @escaping () -> Trailing) {
@@ -197,6 +223,32 @@ struct ListRow<Trailing: View>: View {
     }
 
     var body: some View {
+        if wRows { wRow } else { classic }
+    }
+
+    /// r35 .w-rows row: 36 grey tile, 15.5 title, 13 grey sub, end value and chevron; 11 above and below.
+    @ViewBuilder private var wRow: some View {
+        let row = HStack(spacing: 12) {
+            if let icon {
+                IconTile(icon, size: 36, radius: 9, iconSize: 17, bg: danger ? c.tintRed : c.inkA(0.06), tint: danger ? c.red : c.ink2)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Txt(title, T.body.with(size: 15.5, weight: 550, lineHeight: 21), danger ? c.red : c.ink, maxLines: 2)
+                if let desc { Txt(desc, T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 2) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 6) {
+                if let end { Txt(end, T.row.with(size: 14), c.ink3, maxLines: 1) }
+                trailing()
+                if onClick != nil && chevron { Ic("chev", size: 14, tint: c.ink4) }
+            }
+        }
+        .frame(minHeight: 36)
+        .padding(.vertical, 11)
+        if let onClick { row.rowPress(label: title, action: onClick) } else { row }
+    }
+
+    @ViewBuilder private var classic: some View {
         let row = HStack(spacing: 0) {
             if let icon {
                 // With a second line, the tile is as tall as the two lines of text, so the row looks balanced (Krishna, 2026-12-12).
