@@ -1,4 +1,6 @@
+import QuickLook
 import UIKit
+import UniformTypeIdentifiers
 import WaylinkCore
 
 /// Opens the system share sheet (the Android chooser) over whatever is on screen.
@@ -99,5 +101,32 @@ enum RideCard {
             let bw = ("Waylink" as NSString).size(withAttributes: [.font: brand]).width
             text("Waylink", w - 72 - bw, h - 56, 34, true, accent)
         }
+    }
+}
+
+
+/// Opens a stored paper in Quick Look from the top screen (Krishna, 12-13: it didn't open from inside a sheet).
+@MainActor
+enum DocPreview {
+    private final class Source: NSObject, QLPreviewControllerDataSource {
+        let url: URL
+        init(_ url: URL) { self.url = url }
+        func numberOfPreviewItems(in controller: QLPreviewController) -> Int { 1 }
+        func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem { url as NSURL }
+    }
+    private static var source: Source?
+
+    /// Copies the stored file to a temp file with the right extension (Quick Look needs it), then shows it.
+    static func open(slot: String, type: String, name: String) -> Bool {
+        let ext = type == "application/pdf" ? "pdf" : (UTType(mimeType: type)?.preferredFilenameExtension ?? "jpg")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("papers", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("\(name).\(ext)")
+        try? FileManager.default.removeItem(at: url)
+        guard (try? FileManager.default.copyItem(at: AppModel.docFile(slot), to: url)) != nil, let top = topViewController() else { return false }
+        let s = Source(url); source = s
+        let vc = QLPreviewController(); vc.dataSource = s
+        top.present(vc, animated: true)
+        return true
     }
 }

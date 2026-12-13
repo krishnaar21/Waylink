@@ -57,17 +57,15 @@ struct RouteMap: View {
         let cs = pts.filter { $0.count >= 2 }.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
         let blue = Color(red: 47 / 255, green: 111 / 255, blue: 214 / 255)
         if cs.count >= 2 {
-            // The map in black and white with only the ride in colour (Krishna, 12-13): the map is desaturated and the
-            // route is drawn over it, following the camera.
+            // The route is drawn over the map, following the camera.
             MapReader { proxy in
                 Map(initialPosition: .rect(RouteMap.fit(cs)), interactionModes: interactive ? [.zoom, .pan] : []) {
                     if interactive { UserAnnotation() }
                 }
-                .mapStyle(.standard(pointsOfInterest: .excludingAll))
+                // A road map like the navigation apps (Krishna, 12-13): Apple's muted style keeps the roads clear and the
+                // land quiet, so the blue ride stands out; no shops or traffic.
+                .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll, showsTraffic: false))
                 .mapControls { if interactive { MapUserLocationButton() } }
-                // One warm tone instead of plain grey (Krishna, 12-13: black and white looked odd).
-                .saturation(0)
-                .colorMultiply(Color(red: 0.98, green: 0.94, blue: 0.87))
                 .onMapCameraChange(frequency: .continuous) { _ in tick &+= 1 }
                 .overlay {
                     Canvas { ctx, _ in
@@ -81,9 +79,18 @@ struct RouteMap: View {
                         ctx.fill(Path(ellipseIn: CGRect(x: a.x - 7, y: a.y - 7, width: 14, height: 14)), with: .color(.white))
                         ctx.stroke(Path(ellipseIn: CGRect(x: a.x - 5.25, y: a.y - 5.25, width: 10.5, height: 10.5)), with: .color(blue), lineWidth: 3.5)
                         let b = ps[ps.count - 1]
-                        let pin = ctx.resolve(Image(systemName: "mappin"))
-                        var pc = ctx; pc.addFilter(.colorMultiply(Color(red: 0.12, green: 0.11, blue: 0.1)))
-                        pc.draw(pin, in: CGRect(x: b.x - 8, y: b.y - 26, width: 16, height: 26))
+                        // The end: a dark location pin with a white dot, its tip on the spot (Krishna, 12-13: not a thumbtack).
+                        let r: CGFloat = 8, head = CGPoint(x: b.x, y: b.y - r * 2.2)
+                        var pin = Path()
+                        pin.move(to: b)
+                        pin.addCurve(to: CGPoint(x: head.x - r, y: head.y), control1: CGPoint(x: b.x - r * 0.9, y: b.y - r * 1.1), control2: CGPoint(x: head.x - r, y: head.y + r * 0.6))
+                        pin.addArc(center: head, radius: r, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                        pin.addCurve(to: b, control1: CGPoint(x: head.x + r, y: head.y + r * 0.6), control2: CGPoint(x: b.x + r * 0.9, y: b.y - r * 1.1))
+                        pin.closeSubpath()
+                        let dark = Color(red: 0.12, green: 0.11, blue: 0.1)
+                        ctx.fill(pin, with: .color(dark))
+                        ctx.stroke(pin, with: .color(.white), lineWidth: 1.5)
+                        ctx.fill(Path(ellipseIn: CGRect(x: head.x - r * 0.38, y: head.y - r * 0.38, width: r * 0.76, height: r * 0.76)), with: .color(.white))
                     }
                     .allowsHitTesting(false)
                 }

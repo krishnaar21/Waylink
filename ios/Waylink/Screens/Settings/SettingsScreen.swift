@@ -357,7 +357,7 @@ struct LookCard: View {
         // Redesign (Krishna, 12-13: the Match-the-phone switch looked off): Auto is simply the first theme tile, beside
         // the others, in a 3-column grid of small previews with full names; then the accents.
         VStack(alignment: .leading, spacing: 0) {
-            CardTitle("Theme") { Txt(auto ? "Auto · \(nowName) now" : (THEMES.first { $0[0] == s.settings.theme }?[1] ?? ""), T.rowSub, c.ink3, maxLines: 1) }
+            CardTitle("Theme") { HeadNote(auto ? "Auto · \(nowName) now" : (THEMES.first { $0[0] == s.settings.theme }?[1] ?? "")) }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
                 ForEach(THEMES, id: \.self) { t in
                     let key = t[0]

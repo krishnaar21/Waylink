@@ -93,6 +93,8 @@ final class Shell: ObservableObject {
     }
 
     func beginRec() { needLocation { [weak self] in self?.m?.startRecording() } }
+    /// Start ride (Krishna, 12-13): records the ride and opens the riding screen.
+    func beginRide() { needLocation { [weak self] in self?.m?.startRecording(); self?.m?.openRideMode(true) } }
 
     /// Quick Actions and search targets: "tab:<key>", "page:<key>", "record", "ride", "weather", "search", else a sheet key.
     func openKey(_ key: String) {
@@ -172,6 +174,7 @@ struct RootView: View {
         .onReceive(NotificationCenter.default.publisher(for: .waylinkShot)) { n in
             guard let k = n.object as? String else { return }
             if k == "sheet:svc" { if let it = m.s.vehicle.service.last { nav.openSheet("svc:\(it.id)") } }
+            else if k == "sheet:trip" { if let t = m.s.vehicle.trips.max(by: { $0.start < $1.start }) { nav.openSheet("trip-detail:\(t.id)") } }
             else if k.hasPrefix("sheet:") { nav.openSheet(String(k.dropFirst(6))) } else { nav.openKey(k.contains(":") ? k : "tab:" + k) }
         }
         .onChange(of: phase) { _, p in m.onForeground(p == .active) }
@@ -251,7 +254,7 @@ private struct MainView: View {
                 if let t = order.getOrNull((order.firstIndex(of: barTab) ?? -1) + dir) { m.uiSwipe(dir); select(t) }
             }, onCircle: {
                 // The round button: + opens Quick actions on Today; elsewhere it opens Settings, and closes it again.
-                if barTab == .today && nav.page == nil { nav.openSheet("quick") }
+                if barTab == .today && nav.page == nil { withAnimation(Motion.spring(260)) { nav.searching = true } }
                 else if barTab == .settings { nav.goTab(nav.backTab) }
                 else { nav.goTab(.settings) }
             }, onCircleLong: { nav.goTab(.settings) }, fab: pageFab, quiet: nav.tab == .ride && nav.page == nil && live.nav != nil) { t in
@@ -668,8 +671,12 @@ private struct BarCircle: View {
         ZStack {
             Circle().fill(filled ? (c.dark ? c.inkA(0.16) : c.ink) : c.card)
             if !filled { Circle().strokeBorder(c.line, lineWidth: 1) }
-            Ic(plus ? "plus" : "settings", size: plus ? 26 : 25, tint: filled && !c.dark ? c.bg : c.ink)
-                .id(plus).transition(.opacity)
+            // On Today the round button is search (Krishna, 12-13); Quick actions sit behind More in the bike card.
+            Group {
+                if current == .today && plusLabel == nil { Magnifier(color: filled && !c.dark ? c.bg : c.ink, size: 25, line: 2.2) }
+                else { Ic(plus ? "plus" : "settings", size: plus ? 26 : 25, tint: filled && !c.dark ? c.bg : c.ink) }
+            }
+            .id(plus).transition(.opacity)
         }
         .frame(width: BAR_CIRCLE, height: BAR_CIRCLE)
         .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 12, y: 5)
@@ -685,11 +692,11 @@ private struct BarCircle: View {
         })
         .simultaneousGesture(DragGesture(minimumDistance: 0).updating($pressed) { _, st, _ in st = true })
         .accessibilityElement()
-        .accessibilityLabel(plusLabel ?? (plus ? "Quick actions" : "Settings"))
+        .accessibilityLabel(plusLabel ?? (plus ? "Search" : "Settings"))
         .accessibilityAddTraits(current == .settings ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { tap() }
         .accessibilityAction(named: "Settings") { hold() }
-        .accessibilityIdentifier(plusLabel != nil ? "page-add" : plus ? "quick-all" : "tab-settings")
+        .accessibilityIdentifier(plusLabel != nil ? "page-add" : plus ? "bar-search" : "tab-settings")
     }
 }
 

@@ -216,7 +216,7 @@ struct CircleBtn: View {
         Ic(icon, size: iconSize ?? (flat ? 18 : 20), tint: tint ?? c.ink)
             .frame(width: size, height: size)
             .background(flat ? c.inkA(0.07) : c.raised, in: Circle())
-            .shadow(color: flat ? .clear : Color(argb: 0x260F1623), radius: 4, y: 2)
+            // No shadow on the round buttons (Krishna, 12-13).
             .pressable(label: label, scale: 0.92, action: action)
     }
 }

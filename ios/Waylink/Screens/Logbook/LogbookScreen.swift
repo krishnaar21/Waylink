@@ -34,7 +34,7 @@ struct LogbookScreen: View {
 
             Gap(20)
             VStack(alignment: .leading, spacing: 0) {
-                CardTitle("Reminders · most urgent first") { LinkText("+ Add") { nav.openSheet("svc-edit:new") } }
+                CardTitle("Reminders · most urgent first") { HeadNote("Add", icon: "plus") { nav.openSheet("svc-edit:new") } }
                 if list.isEmpty { Empty("No reminders yet. Tap + to add one.") }
                 ForEach(Array(list.enumerated()), id: \.element.item.id) { i, r in
                     if i > 0 { Hairline().padding(.vertical, 12) }
@@ -67,7 +67,7 @@ struct LogbookScreen: View {
             let ads = DummyAds.lists(s)
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("Workshop visits") { LinkText("+ Add") { nav.openSheet("rec:new") } }
+                    CardTitle("Workshop visits") { HeadNote("Add", icon: "plus") { nav.openSheet("rec:new") } }
                     if recs.isEmpty { Empty("Log each visit. A full history helps at resale.") }
                     ForEach(Array(recs.enumerated()), id: \.element.id) { i, r in
                         if ads && i == 3 { Hairline(); AdRow(slot: 2, start: 0) }
@@ -106,7 +106,7 @@ struct LogbookScreen: View {
 
             Gap(20)
             VStack(alignment: .leading, spacing: 0) {
-                CardTitle("For the mechanic") { Txt("\(v.checklist.filter { !$0.done }.count) open", T.rowSub, c.ink3) }
+                CardTitle("For the mechanic") { HeadNote("\(v.checklist.filter { !$0.done }.count) open") }
                 ForEach(Array(v.checklist.enumerated()), id: \.element.id) { i, x in
                     if i > 0 { Hairline() }
                     HStack(spacing: 12) {

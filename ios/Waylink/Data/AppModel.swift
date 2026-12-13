@@ -123,6 +123,8 @@ final class AppModel: ObservableObject {
         sound.play(.engineStart)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if let s = self?.s { Reminders.check(s) } }
         // A bike paired before links again by itself when the app opens, as the web app's restore().
+        // A ride (recording or route) keeps the bike linked; otherwise a search lasts 10 s (BikeLink.SEARCH_S).
+        link.keepAlive = { [weak self] in self.map { $0.live.rec != nil || $0.live.nav != nil } ?? false }
         if let id = s.vehicle.bike.id {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
                 guard let self, self.live.link == .idle, !self.link.undetermined else { return }

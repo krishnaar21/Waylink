@@ -182,7 +182,13 @@ struct Hairline: View {
 
 /// A horizontal line through the middle of its frame, for dashed rules.
 struct DashLine: Shape {
-    func path(in r: CGRect) -> Path { var p = Path(); p.move(to: CGPoint(x: r.minX, y: r.midY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY)); return p }
+    var vertical = false
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        if vertical { p.move(to: CGPoint(x: r.midX, y: r.minY)); p.addLine(to: CGPoint(x: r.midX, y: r.maxY)) }
+        else { p.move(to: CGPoint(x: r.minX, y: r.midY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY)) }
+        return p
+    }
 }
 
 /// .list / .rows: a card whose children are separated by inset hairlines.
@@ -516,7 +522,7 @@ struct SelectFace: View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         HStack(spacing: 0) {
             Txt(text, T.input, c.ink, maxLines: 1).frame(maxWidth: .infinity, alignment: .leading)
-            if let icon { Ic(icon, size: 17, tint: c.ink2) } else { Ic("chev", size: 14, tint: c.ink3).rotationEffect(.degrees(90)) }
+            if let icon { Ic(icon, size: 21, tint: c.ink2) } else { Ic("chev", size: 14, tint: c.ink3).rotationEffect(.degrees(90)) }
         }
         .padding(.leading, 16).padding(.trailing, 14).frame(height: 52)
         .background(c.raised, in: shape)

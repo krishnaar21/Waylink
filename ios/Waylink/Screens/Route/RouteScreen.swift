@@ -181,7 +181,7 @@ private struct Planner: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Gap(20)
                     VStack(alignment: .leading, spacing: 0) {
-                        CardTitle("Rehearse a route") { LinkText("Help") { nav.help("rehearse") } }
+                        CardTitle("Rehearse a route") { HeadNote(nil, icon: "info") { nav.help("rehearse") } }
                         Txt(Rehearsal.NAME, T.title.with(size: 22, lineHeight: 28), c.ink)
                         Gap(6)
                         Txt("\(f.num(Rehearsal.totalMeters / 1000, 1)) km · \(Rehearsal.STEPS.count) turns · NH 44", T.rowSub, c.ink3)

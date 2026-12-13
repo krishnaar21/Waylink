@@ -33,7 +33,6 @@ struct TodayScreen: View {
                     Txt(hello, T.title, c.ink, maxLines: 1).accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SearchCircle { nav.openKey("search") }
                 let news = s.alerts.missed.count + s.alerts.wa.count
                 HeadCircle(icon: "bell", label: news > 0 ? "Alerts, \(news) new" : "Alerts", pip: news > 0) { nav.goTab(.alerts) }
                     .accessibilityIdentifier("bell")
@@ -83,12 +82,13 @@ struct CardTitle<Right: View>: View {
     init(_ title: String, band: Bool = true, @ViewBuilder right: @escaping () -> Right) { self.title = title; self.band = band; self.right = right }
     var body: some View {
         let row = HStack(spacing: 6) {
-            Txt(title, band ? T.row.with(size: 15, weight: 600) : T.rowSub.with(weight: 600), band ? c.ink2 : c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
+            // The bike name's style on the left (Krishna, 12-13); the right side is always HeadNote.
+            Txt(title, band ? T.rowTitle.with(size: 21, weight: 650, lineHeight: 26) : T.rowSub.with(weight: 600), band ? c.ink : c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             right()
         }
         if band {
-            row.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 46)
+            row.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 52)
                 .background(Rectangle().fill(c.inkA(c.dark ? 0.05 : 0.03))) // a shape, so its corners stay square (like the tray)
                 .overlay(alignment: .bottom) { Rectangle().fill(c.inkA(0.07)).frame(height: 1) }
                 .padding(.horizontal, -16).padding(.top, -16)
@@ -96,6 +96,22 @@ struct CardTitle<Right: View>: View {
         } else {
             row.padding(.bottom, 10)
         }
+    }
+}
+/// The one style for a card header's right side (Krishna, 12-13): a link, a note or a help icon, all grey and the
+/// same size.
+struct HeadNote: View {
+    let text: String?
+    var icon: String? = nil
+    var action: (() -> Void)? = nil
+    @Environment(\.w) private var c
+    init(_ text: String?, icon: String? = nil, action: (() -> Void)? = nil) { self.text = text; self.icon = icon; self.action = action }
+    var body: some View {
+        let v = HStack(spacing: 4) {
+            if let text { Txt(text, T.rowSub.with(size: 14.5, weight: 500), c.ink3, maxLines: 1) }
+            if let icon { Ic(icon, size: 18, tint: c.ink3) }
+        }
+        if let action { v.padding(.vertical, 6).contentShape(Rectangle()).pressable(label: text ?? "About", action: action) } else { v }
     }
 }
 extension CardTitle where Right == EmptyView { init(_ title: String, band: Bool = true) { self.init(title, band: band) { EmptyView() } } }
@@ -225,17 +241,19 @@ private struct Tray: View {
 
     var body: some View {
         let rec = m.live.rec != nil
+        // Record and Ride were one job (Krishna, 12-13): Start begins the ride (recording, then the riding screen); while
+        // a ride is on, the same tile reads Ride and opens the riding screen. The freed tile finds pumps.
         let items: [(String, String, String)] = [
+            rec ? ("speed", "Ride", "ride") : ("play", "Start", "rec-start"),
             ("fuel", "Fuel", "fuel:new"),
-            rec ? ("stop", "End", "rec-end") : ("play", "Record", "rec-start"),
+            ("pin", "Pumps", "nearby:fuel"),
             ("parking", "Park", "parking"),
-            ("speed", "Ride", "ride"),
             ("grid", "More", "quick"),
         ]
         HStack(spacing: 6) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                 let (icon, name, go) = it
-                let live = go == "rec-end"
+                let live = rec && go == "ride"
                 VStack(spacing: 3) { // tighter icon-to-label (Krishna, 12-13)
                     Ic(icon, size: 21, tint: live ? c.onAccent : c.ink)
                     Txt(name, T.rowSub.with(size: 11.5, weight: 500), live ? c.onAccent : c.ink2, maxLines: 1)
@@ -307,7 +325,6 @@ struct HeadCircle: View {
         Ic(icon, size: 20, tint: c.ink)
             .frame(width: 42, height: 42)
             .background(c.raised, in: Circle())
-            .shadow(color: Color(argb: 0x260F1623), radius: 4, y: 2)
             .overlay(alignment: .topTrailing) {
                 if pip { Circle().fill(c.red).frame(width: 7, height: 7).padding(2).background(Circle().fill(c.raised)).offset(x: -6, y: 6) }
             }
@@ -323,7 +340,6 @@ struct SearchCircle: View {
         Magnifier(color: c.ink)
             .frame(width: 42, height: 42)
             .background(c.raised, in: Circle())
-            .shadow(color: Color(argb: 0x260F1623), radius: 4, y: 2)
             .pressable(label: "Search", scale: 0.92, action: onOpen)
             .accessibilityIdentifier("search-open")
     }
@@ -355,14 +371,16 @@ struct SearchLauncher: View {
 
 struct Magnifier: View {
     let color: Color
+    var size: CGFloat = 18
+    var line: CGFloat = 1.8
     var body: some View {
         Canvas { ctx, size in
             let r = min(size.width, size.height) * 0.34, cx = size.width * 0.42, cy = size.height * 0.42
-            ctx.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(color), lineWidth: 1.8)
+            ctx.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(color), lineWidth: line)
             var l = Path(); l.move(to: CGPoint(x: cx + r * 0.72, y: cy + r * 0.72)); l.addLine(to: CGPoint(x: size.width * 0.92, y: size.height * 0.92))
-            ctx.stroke(l, with: .color(color), style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+            ctx.stroke(l, with: .color(color), style: StrokeStyle(lineWidth: line, lineCap: .round))
         }
-        .frame(width: 18, height: 18)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
@@ -392,7 +410,7 @@ private struct NeedsYou: View {
             CardTitle(title) {
                 if count > 0 {
                     Txt("\(count)", T.rowSub.with(size: 11.5, weight: 700), .white).padding(.horizontal, 7).frame(minWidth: 20, minHeight: 20).background(c.red, in: Capsule())
-                } else { LinkText("See all") { nav.goPage("logbook") } }
+                } else { HeadNote("See all") { nav.goPage("logbook") } }
             }
             ForEach(Array(rows.enumerated()), id: \.element.item.id) { i, r in
                 if i > 0 { Hairline() }
@@ -475,7 +493,7 @@ private struct WeekCard: View {
         let names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         let mx = max(days.max() ?? 0, 1)
         VStack(alignment: .leading, spacing: 0) {
-            CardTitle("This week") { LinkText("Rides") { nav.goTab(.ride) } }
+            CardTitle("This week") { HeadNote("Rides") { nav.goTab(.ride) } }
             BigValue(value: f.num(wk.km), unit: "km", size: 30)
             Txt(wk.rides == 0 ? "No rides yet" : "\(wk.rides == 1 ? "1 ride" : "\(wk.rides) rides")" + ((days.max() ?? 0) > 0 && best != nil ? " · best day \(names[best!])" : ""), T.rowSub, c.ink3, maxLines: 1).padding(.top, 2)
             HStack(alignment: .bottom, spacing: 8) {
@@ -578,7 +596,7 @@ private struct Readings: View {
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle
         VStack(spacing: 0) {
-            CardTitle("Readings") { Txt(s.model.series, T.rowSub, c.ink3) }.padding(.top, 16).padding(.bottom, -10)
+            CardTitle("Readings") { HeadNote(s.model.series) }.padding(.top, 16).padding(.bottom, -10)
             // The label sits over the number, like every other reading in the card.
             VStack(alignment: .leading, spacing: 8) {
                 Txt("Odometer", T.eyebrow, c.ink3)

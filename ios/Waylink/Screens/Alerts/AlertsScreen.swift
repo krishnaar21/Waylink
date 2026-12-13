@@ -52,7 +52,7 @@ struct AlertsScreen: View {
             // What reached the bike, newest first.
             let log = Array(s.alerts.log.prefix(30))
             VStack(alignment: .leading, spacing: 0) {
-                CardTitle(log.isEmpty ? "Recent" : dayName(log[0].ts)) { Txt("\(f.short(Double(s.alerts.sent))) sent", T.rowSub, c.ink3) }
+                CardTitle(log.isEmpty ? "Recent" : dayName(log[0].ts)) { HeadNote("\(f.short(Double(s.alerts.sent))) sent") }
                 if let last = s.alerts.missed.last {
                     let k = s.alerts.missed.count
                     AlertRow(icon: "missed", title: shortName(last.name), sub: "\(k == 1 ? "Missed call" : "\(k) missed calls") · \(tShort(last.ts))", subColor: c.red, action: { nav.openSheet("alert-item:missed|\(last.ts)|\(last.name)") }) {
@@ -83,7 +83,7 @@ struct AlertsScreen: View {
                 let a = s.settings.alerts
                 Gap(20)
                 VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("Show on the bike") { Ic("info", size: 15, tint: c.ink3).pressable(label: "About showing alerts") { nav.help("showbike") } }
+                    CardTitle("Show on the bike") { HeadNote(nil, icon: "info") { nav.help("showbike") } }
                     AlertRow(icon: "phone", title: "Phone calls", sub: Platform.caps.callerNames ? "Caller name while ringing" : "Ringing and missed calls", subColor: c.ink3, action: { m.toggleAlert("calls") }) {
                         WSwitch(on: a.calls, label: "Phone calls") { m.toggleAlert("calls") }
                     }
@@ -108,7 +108,7 @@ struct AlertsScreen: View {
                 .padding(16).card(20)
                 Gap(20)
                 VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("Test the display") { Txt(live.link == .connected ? "Linked" : "Not linked", T.rowSub, c.ink3) }
+                    CardTitle("Test the display") { HeadNote(live.link == .connected ? "Linked" : "Not linked") }
                     Input($name, placeholder: "Rohan", label: "Name", maxLength: 32)
                     Gap(12)
                     HStack(spacing: 8) {

@@ -115,7 +115,7 @@ fun Select(text: String, onOpen: () -> Unit, modifier: Modifier = Modifier, labe
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Txt(text, T.input, c.ink, Modifier.weight(1f), maxLines = 1)
-        if (icon != null) Ic(icon, size = 17.dp, tint = c.ink2) else Ic("chev", Modifier.rotate(90f), size = 14.dp, tint = c.ink3)
+        if (icon != null) Ic(icon, size = 21.dp, tint = c.ink2) else Ic("chev", Modifier.rotate(90f), size = 14.dp, tint = c.ink3)
     }
 }
 

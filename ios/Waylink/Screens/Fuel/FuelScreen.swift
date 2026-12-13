@@ -70,7 +70,7 @@ struct FuelScreen: View {
             // Mileage (r35): last tank big, usual beside it, a soft trend line, then three money stats.
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Mileage") {
-                    Ic("info", size: 15, tint: c.ink4).pressable(label: "About mileage") { nav.help("mileage") }
+                    HeadNote(nil, icon: "info") { nav.help("mileage") }
                 }
                 if n == 0 {
                     Txt("Fill to full twice to see km/L.", T.row.with(size: 14.5), c.ink3)
@@ -101,8 +101,7 @@ struct FuelScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Fill-ups") {
                     if entries.count > 5 {
-                        Txt(showAll ? "Fewer" : "All \(entries.count)", T.rowSub.with(weight: 600), c.ink, maxLines: 1)
-                            .pressable(label: showAll ? "Show fewer" : "Show all fill-ups") { withAnimation(.easeOut(duration: 0.2)) { showAll.toggle() } }
+                        HeadNote(showAll ? "Fewer" : "All \(entries.count)") { withAnimation(.easeOut(duration: 0.2)) { showAll.toggle() } }
                     }
                 }
                 if entries.isEmpty {
@@ -137,7 +136,7 @@ struct FuelScreen: View {
             let service = v.records.reduce(0) { $0 + $1.cost }
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Cost to run") {
-                    Ic("info", size: 15, tint: c.ink4).pressable(label: "About cost") { nav.help("cost") }
+                    HeadNote(nil, icon: "info") { nav.help("cost") }
                 }
                 Kv(label: "All fuel", value: cur + f.num(fs.totalSpent))
                 Hairline()

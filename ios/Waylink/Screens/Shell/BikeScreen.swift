@@ -65,7 +65,7 @@ struct BikeScreen: View {
             if !list.isEmpty {
                 Gap(20)
                 VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("Care") { LinkText("Logbook") { nav.goPage("logbook") } }
+                    CardTitle("Care") { HeadNote("Logbook") { nav.goPage("logbook") } }
                     ForEach(Array(list.prefix(2).enumerated()), id: \.element.item.id) { i, r in
                         if i > 0 { Hairline().padding(.vertical, 12) }
                         let (val, unit) = dueText(r.st, f)
@@ -96,16 +96,14 @@ struct BikeScreen: View {
             // Fuel: mileage with its trend over the last tanks.
             Gap(20)
             VStack(alignment: .leading, spacing: 0) {
-                CardTitle("Fuel") { LinkText("All fills") { nav.goPage("fuel") } }
-                HStack(alignment: .bottom, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        BigValue(value: fs.avg.map { f.num($0, 1) } ?? "—", unit: "km/L", size: 30)
-                        Txt(fs.costPerKm.map { "\(cur)\(f.num($0, 1))/km" + (fs.onReserve ? " · on reserve" : "") } ?? "Log 2 full tanks", T.rowSub, c.ink3, maxLines: 1)
-                    }
-                    Spacer(minLength: 0)
-                    Spark(vals: fs.tanks.suffix(6).map(\.kmpl)).stroke(c.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                        .frame(width: 130, height: 40)
+                CardTitle("Fuel") { HeadNote("All fills") { nav.goPage("fuel") } }
+                VStack(alignment: .leading, spacing: 2) {
+                    BigValue(value: fs.avg.map { f.num($0, 1) } ?? "—", unit: "km/L", size: 30)
+                    Txt(fs.costPerKm.map { "\(cur)\(f.num($0, 1))/km" + (fs.onReserve ? " · on reserve" : "") } ?? "Log 2 full tanks", T.rowSub, c.ink3, maxLines: 1)
                 }
+                // The last tanks as a soft area chart, full width, with the usual mileage dashed (Krishna, 12-13).
+                let vals = fs.tanks.suffix(8).map(\.kmpl)
+                if vals.count > 1 { FuelTrend(vals: vals, usual: fs.avg, f: f).frame(height: 96).padding(.top, 14) }
             }
             .padding(16)
             .card(20)
@@ -161,5 +159,47 @@ struct Spark: Shape {
             p.addCurve(to: b, control1: CGPoint(x: mx, y: a.y), control2: CGPoint(x: mx, y: b.y))
         }
         return p
+    }
+}
+
+/// Mileage over the last tanks: a smooth line over a soft fill, a dot on each tank, the last one labelled, and the
+/// usual mileage as a dashed line.
+struct FuelTrend: View {
+    let vals: [Double]
+    let usual: Double?
+    let f: Fmt
+    @Environment(\.w) private var c
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width, h = g.size.height - 18
+            let lo = (vals + [usual ?? vals[0]]).min()! * 0.96, hi = (vals + [usual ?? vals[0]]).max()! * 1.02
+            let span = max(hi - lo, 0.001)
+            let pts = vals.enumerated().map { i, v in CGPoint(x: 6 + (w - 12) * CGFloat(i) / CGFloat(vals.count - 1), y: 18 + h - 6 - (h - 12) * CGFloat((v - lo) / span)) }
+            let line = Path { p in
+                p.move(to: pts[0])
+                for i in 1..<pts.count { let a = pts[i - 1], b = pts[i], mx = (a.x + b.x) / 2; p.addCurve(to: b, control1: CGPoint(x: mx, y: a.y), control2: CGPoint(x: mx, y: b.y)) }
+            }
+            let area = Path { p in p.addPath(line); p.addLine(to: CGPoint(x: pts.last!.x, y: g.size.height)); p.addLine(to: CGPoint(x: pts[0].x, y: g.size.height)); p.closeSubpath() }
+            ZStack(alignment: .topLeading) {
+                area.fill(LinearGradient(colors: [c.accent.opacity(0.18), c.accent.opacity(0)], startPoint: .top, endPoint: .bottom))
+                if let usual {
+                    let y = 18 + h - 6 - (h - 12) * CGFloat((usual - lo) / span)
+                    Path { p in p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: w, y: y)) }
+                        .stroke(c.inkA(0.25), style: StrokeStyle(lineWidth: 1, dash: [3, 4]))
+                    Txt("usual", T.rowSub.with(size: 11), c.ink3).position(x: 18, y: y - 8)
+                }
+                line.stroke(c.accent, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                ForEach(Array(pts.enumerated()), id: \.offset) { i, p in
+                    let last = i == pts.count - 1
+                    Circle().fill(last ? c.accent : c.card).frame(width: last ? 9 : 6, height: last ? 9 : 6)
+                        .overlay(Circle().strokeBorder(c.accent, lineWidth: last ? 0 : 1.5))
+                        .position(p)
+                }
+                Txt("\(f.num(vals.last!, 1))", T.rowSub.with(size: 12, weight: 650), c.ink)
+                    .position(x: min(pts.last!.x, w - 14), y: pts.last!.y - 13)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Mileage over the last \(vals.count) tanks, latest \(f.num(vals.last!, 1)) km per litre")
     }
 }

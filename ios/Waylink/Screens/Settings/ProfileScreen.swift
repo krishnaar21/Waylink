@@ -83,7 +83,7 @@ private struct ProfRows: View {
     @Environment(\.w) private var c
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardTitle(title) { if let help { Ic("info", size: 15, tint: c.ink3).pressable(label: "About \(title)", action: help) } }
+            CardTitle(title) { if let help { HeadNote(nil, icon: "info", action: help) } }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 if i > 0 { Hairline() }
                 HStack(spacing: 12) {

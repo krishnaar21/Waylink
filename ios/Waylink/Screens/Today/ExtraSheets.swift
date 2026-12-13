@@ -16,7 +16,7 @@ func extraSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         if v.parking == nil || arg == "new" { return SheetSpec("Save parking", nil) { ParkingNew() } }
         return SheetSpec("Parking", clip(vehicleTitle(s), 18)) { ParkingBody() }
     case "rec-start":
-        return SheetSpec("Record a ride", clip(vehicleTitle(s), 18)) { RecStartBody() }
+        return SheetSpec("Start ride", clip(vehicleTitle(s), 18)) { RecStartBody() }
     case "glovebox":
         return SheetSpec("Papers", clip(vehicleTitle(s), 18)) { GloveBody() }
     case "doc":
@@ -39,15 +39,15 @@ private struct RecStartBody: View {
                 Circle().fill(c.red).frame(width: 14, height: 14)
                     .frame(width: 48, height: 48)
                     .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Txt("Start recording?", T.body.with(size: 18, weight: 650), c.ink).padding(.top, 10)
-                Txt("Logs your route by GPS. Keep the phone on you.", T.row.with(size: 13.5, lineHeight: 19), c.ink3)
+                Txt("Start a ride?", T.body.with(size: 18, weight: 650), c.ink).padding(.top, 10)
+                Txt("Records your route by GPS and opens the riding screen.", T.row.with(size: 13.5, lineHeight: 19), c.ink3)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .card(20)
             HStack(spacing: 8) {
                 Btn("Not now", kind: .soft, fill: true) { nav.back() }
-                Btn("Start recording", icon: "play", fill: true) { nav.close(); nav.beginRec() }
+                Btn("Start ride", icon: "play", fill: true) { nav.close(); nav.beginRide() }
             }
         }
     }
@@ -216,7 +216,7 @@ private struct GloveBody: View {
                     .frame(height: 6).padding(.top, 12)
                     HStack(spacing: 8) {
                         Btn("Renew", fill: true) { nav.open("doc:\(hot.0)") }
-                        Btn("View copy", kind: .soft, fill: true) { nav.open("doc:\(hot.0)") }
+                        Btn("View copy", kind: .soft, fill: true) { if !DocPreview.open(slot: hot.0, type: d.type, name: name) { m.toast("Couldn’t open this file.") } } // straight to the file (Krishna, 12-13)
                     }
                     .padding(.top, 14)
                 }
@@ -275,7 +275,6 @@ private struct DocBody: View {
     @State private var camera = false
     @State private var library: PhotosPickerItem? = nil
     @State private var libraryOpen = false
-    @State private var preview: URL? = nil
 
     var body: some View {
         let d = m.s.glove.first { $0.slot == slot }
@@ -353,18 +352,10 @@ private struct DocBody: View {
             }
             .ignoresSafeArea()
         }
-        .quickLookPreview($preview)
     }
 
-    /// Quick Look needs a file name with the right extension, so the stored copy is linked into a temp file.
     private func open(_ d: GloveDoc) {
-        let ext = d.type == "application/pdf" ? "pdf" : (UTType(mimeType: d.type)?.preferredFilenameExtension ?? "jpg")
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("papers", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent("\(DOC_NAMES[slot.substringAfter(":")] ?? "Document").\(ext)")
-        try? FileManager.default.removeItem(at: url)
-        do { try FileManager.default.copyItem(at: AppModel.docFile(slot), to: url); preview = url }
-        catch { m.toast("Couldn’t open this file.") }
+        if !DocPreview.open(slot: slot, type: d.type, name: DOC_NAMES[slot.substringAfter(":")] ?? "Document") { m.toast("Couldn’t open this file.") }
     }
 }
 

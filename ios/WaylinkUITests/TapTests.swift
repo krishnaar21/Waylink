@@ -32,9 +32,10 @@ final class TapTests: XCTestCase {
             tab.tap()
             need(el(app, "tab-\(t)").isSelected, "\(t) tab didn't select", app)
         }
-        let all = el(app, "quick-all")
-        need(all.waitForExistence(timeout: 5), "+ button missing", app)
-        need(all.isHittable, "+ button not hittable", app)
+        // Quick actions open from More in the bike card; Today's round button is search (2026-12-13).
+        let all = el(app, "tray-more")
+        need(all.waitForExistence(timeout: 5), "More tile missing", app)
+        need(all.isHittable, "More tile not hittable", app)
         all.tap()
         need(app.staticTexts["Quick actions"].firstMatch.waitForExistence(timeout: 5), "Quick actions sheet didn't open", app)
         // Ride mode moved to Today's tray (2026-12-13); the sheet keeps the rest.

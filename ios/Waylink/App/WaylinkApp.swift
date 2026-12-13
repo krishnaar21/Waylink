@@ -47,7 +47,9 @@ private struct Themed: View {
         RootView()
             .environment(\.w, c)
             .environment(\.looks, Looks(progress: st.progress, icons: st.icons, scene: scene, titleFont: st.font, bodyFont: st.bodyFont))
-            .preferredColorScheme(c.dark ? .dark : .light)
+            // Auto leaves the scheme to the phone: forcing one made the scheme read back the forced value, so Auto stuck
+            // on whatever it first picked (Krishna, 12-13).
+            .preferredColorScheme(st.theme == "auto" ? nil : (c.dark ? .dark : .light))
             .tint(c.accent)
             .onAppear {
                 guard let shot = Launch.shot else { return }

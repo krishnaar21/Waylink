@@ -163,26 +163,14 @@ private struct LastRide: View {
         VStack(alignment: .leading, spacing: 0) {
         VStack(alignment: .leading, spacing: 0) {
             CardTitle("Last ride") {
-                if count > 1 {
-                    HStack(spacing: 4) {
-                        Txt("All \(count)", T.rowSub.with(weight: 600), c.ink, maxLines: 1)
-                        Ic("chev", size: 13, tint: c.ink3)
-                    }
-                    .padding(.horizontal, 10).frame(height: 28)
-                    .background(c.inkA(0.06), in: Capsule())
-                    .pressable(label: "All \(count) rides", action: all)
-                }
+                if count > 1 { HeadNote("All \(count)", action: all) }
             }
             RouteMap(pts: t.pts).frame(height: 168)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             Txt(t.title, T.rowTitle.with(size: 17, lineHeight: 23), c.ink, maxLines: 1).padding(.top, 12)
             Txt("\(dMed(t.start)), \(tShort(t.start)) · \(dur(t.sec))", T.rowSub, c.ink3, maxLines: 1)
             Hairline().padding(.vertical, 12)
-            HStack(alignment: .top, spacing: 0) {
-                cell("Distance", f.num(t.km, 1), "km")
-                cell("Avg speed", t.sec > 0 ? f.num(t.km / (t.sec / 3600)) : "—", "km/h")
-                cell("Top", f.num(t.top), "km/h")
-            }
+            StatGrid(cells: [("Distance", f.num(t.km, 1), "km"), ("Avg speed", t.sec > 0 ? f.num(t.km / (t.sec / 3600)) : "—", "km/h"), ("Top", f.num(t.top), "km/h")])
         }
         .padding(16)
         .contentShape(Rectangle())
@@ -196,12 +184,33 @@ private struct LastRide: View {
         }
         .card(20)
     }
-    private func cell(_ label: String, _ v: String, _ unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Txt(label, T.rowSub.with(size: 12.5), c.ink3, maxLines: 1)
-            BigValue(value: v, unit: unit.isEmpty ? nil : unit, size: 18)
+}
+
+/// A ride's numbers, three to a row (Krishna, 12-13: the same on the Last ride card and the ride sheet): a grey
+/// label over the value, with faint dashed lines between the columns and the rows.
+struct StatGrid: View {
+    let cells: [(String, String, String)]
+    @Environment(\.w) private var c
+    var body: some View {
+        let rows = stride(from: 0, to: cells.count, by: 3).map { Array(cells[$0..<min($0 + 3, cells.count)]) }
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { ri, row in
+                if ri > 0 { Hairline().padding(.vertical, 12) }
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(row.enumerated()), id: \.offset) { i, x in
+                        if i > 0 {
+                            DashLine(vertical: true).stroke(c.inkA(0.10), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(width: 1).padding(.horizontal, 12)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Txt(x.0, T.rowSub.with(size: 13), c.ink3, maxLines: 1)
+                            BigValue(value: x.1, unit: x.2.isEmpty ? nil : x.2, size: 20)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

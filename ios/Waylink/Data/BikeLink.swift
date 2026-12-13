@@ -28,6 +28,12 @@ final class BikeLink: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private var whenOn: (() -> Void)?
 
     static let SCAN_S = 15.0, RECONNECT_S = 4.0, SCAN_PAUSE_S = 15.0
+    /// How long one search for the bike lasts when no ride is on (Krishna, 12-13: the app kept searching whenever
+    /// Bluetooth was on). After that it stops until the next app launch or a tap on Reconnect.
+    static let SEARCH_S = 10.0
+    /// True while a ride is being recorded or navigated: then a drop retries until the bike answers again.
+    var keepAlive: () -> Bool = { false }
+    private var giveUpAt = Date.distantPast
     private static let KEYS: [(String, String)] = [
         ("tbt", ClusterProtocol.Uuid.TBT), ("general", ClusterProtocol.Uuid.GENERAL), ("missedCall", ClusterProtocol.Uuid.MISSED_CALL),
         ("alerts", ClusterProtocol.Uuid.ALERTS), ("buttons", ClusterProtocol.Uuid.BUTTONS),
@@ -96,7 +102,10 @@ final class BikeLink: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     // ---------- Connection ----------
     private var connectTimer: Timer?
 
-    func connect(_ addr: String, name: String?) {
+    func connect(_ addr: String, name: String?) { connect(addr, name: name, fresh: true) }
+
+    private func connect(_ addr: String, name: String?, fresh: Bool) {
+        if fresh { giveUpAt = Date().addingTimeInterval(Self.SEARCH_S) }
         stopScan()
         teardown()
         userDisconnect = false
@@ -112,7 +121,8 @@ final class BikeLink: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         central.connect(p)
         // A cluster that never answers: give up this try and go back to searching.
         connectTimer?.invalidate()
-        connectTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
+        let wait = keepAlive() ? 20 : max(3, min(20, giveUpAt.timeIntervalSinceNow))
+        connectTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
             guard let self, self.state == .connecting, self.address == addr else { return }
             self.onLog("No answer from the bike."); self.drop()
         }
@@ -147,13 +157,18 @@ final class BikeLink: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private func drop() {
         teardown()
         if userDisconnect || address == nil { set(.idle, "Disconnected."); return }
-        let wait = tries < 2 ? Self.RECONNECT_S : Self.SCAN_PAUSE_S
+        // Off a ride, stop once the search window is over; on a ride, keep the bike linked.
+        if !keepAlive() && Date() >= giveUpAt {
+            tries = 0
+            set(.idle, "Couldn’t find the bike. Tap Reconnect to try again."); return
+        }
+        let wait = keepAlive() ? (tries < 2 ? Self.RECONNECT_S : Self.SCAN_PAUSE_S) : 2.0
         tries += 1
         set(.reconnecting, "Bike went quiet. Retrying in \(Int(wait)) s.")
         reconnectTimer?.invalidate()
         reconnectTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { [weak self] _ in
             guard let self, let a = self.address, !self.userDisconnect else { return }
-            self.connect(a, name: self.deviceName)
+            self.connect(a, name: self.deviceName, fresh: false)
         }
     }
 
@@ -171,6 +186,8 @@ final class BikeLink: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
 
     func centralManager(_ c: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?) {
         guard p == peripheral else { return }
+        // A link that was up gets a fresh short search (or, on a ride, as long as it takes).
+        if state == .connected { giveUpAt = Date().addingTimeInterval(Self.SEARCH_S) }
         if state == .connected { onLog("Link dropped\(error.map { " (\($0.localizedDescription))" } ?? "").") }
         peripheral = nil
         drop()
