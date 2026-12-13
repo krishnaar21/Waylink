@@ -52,22 +52,40 @@ struct RouteMap: View {
     let pts: [[Double]]
     var interactive = false
     @Environment(\.w) private var c
+    @State private var tick = 0
     var body: some View {
         let cs = pts.filter { $0.count >= 2 }.map { CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) }
         let blue = Color(red: 47 / 255, green: 111 / 255, blue: 214 / 255)
         if cs.count >= 2 {
-            Map(initialPosition: .rect(RouteMap.fit(cs)), interactionModes: interactive ? [.zoom, .pan] : []) {
-                MapPolyline(coordinates: cs).stroke(blue, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                Annotation("", coordinate: cs[0]) {
-                    Circle().fill(.white).frame(width: 14, height: 14).overlay(Circle().strokeBorder(blue, lineWidth: 3.5))
+            // The map in black and white with only the ride in colour (Krishna, 12-13): the map is desaturated and the
+            // route is drawn over it, following the camera.
+            MapReader { proxy in
+                Map(initialPosition: .rect(RouteMap.fit(cs)), interactionModes: interactive ? [.zoom, .pan] : []) {
+                    if interactive { UserAnnotation() }
                 }
-                Annotation("", coordinate: cs[cs.count - 1], anchor: .bottom) {
-                    Image(systemName: "mappin").font(.system(size: 22, weight: .bold)).foregroundStyle(Color(red: 0.12, green: 0.11, blue: 0.1))
+                .mapStyle(.standard(pointsOfInterest: .excludingAll))
+                .mapControls { if interactive { MapUserLocationButton() } }
+                .saturation(0)
+                .onMapCameraChange(frequency: .continuous) { _ in tick &+= 1 }
+                .overlay {
+                    Canvas { ctx, _ in
+                        _ = tick
+                        let ps = cs.compactMap { proxy.convert($0, to: .local) }
+                        guard ps.count >= 2 else { return }
+                        var line = Path(); line.addLines(ps)
+                        ctx.stroke(line, with: .color(.white.opacity(0.9)), style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
+                        ctx.stroke(line, with: .color(blue), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                        let a = ps[0]
+                        ctx.fill(Path(ellipseIn: CGRect(x: a.x - 7, y: a.y - 7, width: 14, height: 14)), with: .color(.white))
+                        ctx.stroke(Path(ellipseIn: CGRect(x: a.x - 5.25, y: a.y - 5.25, width: 10.5, height: 10.5)), with: .color(blue), lineWidth: 3.5)
+                        let b = ps[ps.count - 1]
+                        let pin = ctx.resolve(Image(systemName: "mappin"))
+                        var pc = ctx; pc.addFilter(.colorMultiply(Color(red: 0.12, green: 0.11, blue: 0.1)))
+                        pc.draw(pin, in: CGRect(x: b.x - 8, y: b.y - 26, width: 16, height: 26))
+                    }
+                    .allowsHitTesting(false)
                 }
-                if interactive { UserAnnotation() }
             }
-            .mapStyle(.standard(pointsOfInterest: .excludingAll))
-            .mapControls { if interactive { MapUserLocationButton() } }
             .accessibilityLabel("Map of the ride")
         } else {
             Sketch(pts: pts, large: true).background(c.inkA(0.05))

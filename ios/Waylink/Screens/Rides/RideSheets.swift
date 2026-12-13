@@ -158,19 +158,39 @@ private struct RenameBody: View {
 private struct AllRidesBody: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
-    @State private var shown = 24
     var body: some View {
         let v = m.s.vehicle, f = m.fmt()
-        ListCard(rows: true) {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(v.trips.prefix(shown).enumerated()), id: \.element.id) { i, t in
-                    if i > 0 { Hairline() }
+        // Week by week, newest first (Krishna, 12-13), each with its rides and distance.
+        let weeks = ridesByWeek(v.trips)
+        ForEach(Array(weeks.enumerated()), id: \.offset) { i, w in
+            if i > 0 { Gap(12) }
+            ListCard(title: "\(w.title) · \(plural(w.trips.count, "ride", "rides")), \(f.num(w.trips.reduce(0) { $0 + $1.km }, 0)) km") {
+                ForEach(Array(w.trips.enumerated()), id: \.element.id) { j, t in
+                    if j > 0 { Hairline() }
                     EarlierRow(t: t, f: f) { nav.open("trip-detail:\(t.id)") }
                 }
             }
         }
-        .task(id: v.trips.count) {
-            while shown < v.trips.count { try? await Task.sleep(nanoseconds: 16_000_000); shown += 24 }
-        }
+    }
+}
+
+/// Rides grouped by week (Monday first): "This week", "Last week", then "1 – 7 Dec".
+func ridesByWeek(_ trips: [Trip]) -> [(title: String, trips: [Trip])] {
+    var cal = Calendar(identifier: .gregorian); cal.firstWeekday = 2
+    let fmt = DateFormatter(); fmt.dateFormat = "d MMM"
+    let dayF = DateFormatter(); dayF.dateFormat = "d"
+    let thisWeek = cal.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
+    var out: [(Date, [Trip])] = []
+    for t in trips.sorted(by: { $0.start > $1.start }) {
+        let d = Date(timeIntervalSince1970: Double(t.start) / 1000)
+        let ws = cal.dateInterval(of: .weekOfYear, for: d)?.start ?? d
+        if let last = out.last, last.0 == ws { out[out.count - 1].1.append(t) } else { out.append((ws, [t])) }
+    }
+    return out.map { ws, ts in
+        let days = cal.dateComponents([.day], from: ws, to: thisWeek).day ?? 0
+        let end = cal.date(byAdding: .day, value: 6, to: ws) ?? ws
+        let sameMonth = cal.component(.month, from: ws) == cal.component(.month, from: end)
+        let title = days == 0 ? "This week" : days == 7 ? "Last week" : "\(sameMonth ? dayF.string(from: ws) : fmt.string(from: ws)) – \(fmt.string(from: end))"
+        return (title, ts)
     }
 }

@@ -78,19 +78,13 @@ private struct Planner: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 12) {
                     Magnifier(color: c.ink3)
-                    TextField("", text: $dest, prompt: Text("Where to?").foregroundColor(c.ink3))
+                    TextField("", text: $dest, prompt: Text("Search or paste a Maps link").foregroundColor(c.ink3))
                         .font(.system(size: 16.5, weight: .medium)).foregroundStyle(c.ink)
                         .textInputAutocapitalization(.words).submitLabel(.go)
                         .onSubmit(rideWaylink)
                         .accessibilityLabel("Destination")
-                    if dest.isEmpty {
-                        Txt("Paste link", T.rowSub.with(size: 12.5, weight: 600), c.ink2, maxLines: 1)
-                            .padding(.horizontal, 11).frame(height: 32)
-                            .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                            .pressable(label: "Paste a Maps link", scale: 0.94) {
-                                if let t = UIPasteboard.general.string?.trimmed, !t.isEmpty { dest = String(t.prefix(600)) } else { m.toast("Nothing to paste.") }
-                            }
-                    } else {
+                    // No Paste button: the field takes a pasted link (Krishna, 12-13: too many touch points).
+                    if !dest.isEmpty {
                         Ic("x", size: 14, tint: c.ink3).frame(width: 32, height: 32)
                             .pressable(label: "Clear", scale: 0.9) { dest = ""; hits = [] }
                     }
@@ -139,25 +133,32 @@ private struct Planner: View {
                             }
                             .onLongPressGesture { nav.openSheet("place-open:\(p.id)") }
                         }
-                        HStack(spacing: 6) {
-                            Ic("plus", size: 15, tint: c.ink2)
-                            if s.places.isEmpty { Txt("Save a place", T.rowSub.with(size: 13.5, weight: 550), c.ink2, maxLines: 1) }
+                        // Only with no places yet; after that, places are added from a place's sheet or the search list.
+                        if s.places.isEmpty {
+                            HStack(spacing: 6) {
+                                Ic("plus", size: 15, tint: c.ink2)
+                                Txt("Save a place", T.rowSub.with(size: 13.5, weight: 550), c.ink2, maxLines: 1)
+                            }
+                            .padding(.horizontal, 12).frame(height: 36)
+                            .background(c.inkA(0.05), in: Capsule())
+                            .pressable(label: "Save a place", scale: 0.95) { nav.openSheet("place:new") }
                         }
-                        .padding(.horizontal, s.places.isEmpty ? 12 : 10).frame(minWidth: 36).frame(height: 36)
-                        .background(c.inkA(0.05), in: Capsule())
-                        .pressable(label: "Add a place", scale: 0.95) { nav.openSheet("place:new") }
                     }
                 }
                 .padding(.top, 14)
-                HStack(spacing: 10) {
-                    Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
-                        .opacity(m.planning ? 0.6 : 1)
-                    Ic("map", size: 20, tint: c.ink)
-                        .frame(width: 52, height: 52)
-                        .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .pressable(label: "Open in \(MapsApp.name)", scale: 0.94) { openMaps() }
+                // The ride buttons show once there's somewhere to go (Krishna, 12-13: too many touch points).
+                if !dest.trimmed.isEmpty {
+                    VStack(spacing: 10) {
+                        Btn(m.planning ? "Finding your route…" : "Ride with Waylink", icon: "nav", fill: true, action: { if !m.planning { rideWaylink() } })
+                            .opacity(m.planning ? 0.6 : 1)
+                        HStack(spacing: 20) {
+                            LinkText("Open in \(MapsApp.name)") { openMaps() }
+                            if !s.places.isEmpty { LinkText("Save a place") { nav.openSheet("place:new") } }
+                        }
+                    }
+                    .padding(.top, 14)
+                    .transition(.opacity)
                 }
-                .padding(.top, 14)
             }
             .padding(16)
             .card(20)
@@ -297,7 +298,7 @@ private struct EnRoute: View {
                     if m.demo { Btn("\(m.demoRate)×", kind: .line, small: true) { m.cycleDemoRate() } }
                     Btn(m.demo ? "Stop" : "Fake", kind: m.demo ? .accent : .line, icon: m.demo ? "stop" : "play", small: true) { m.toggleDemo() }
                 }
-                Btn("End", kind: .line, icon: "x", small: true) { m.endNav(); m.toast("Navigation ended.") }
+                Btn("End", kind: .line, icon: "x", small: true) { nav.openSheet("nav-end") } // asks first (Krishna, 12-13)
             }
             .padding(.top, 7).padding(.bottom, 24)
             VStack(alignment: .leading, spacing: 0) {

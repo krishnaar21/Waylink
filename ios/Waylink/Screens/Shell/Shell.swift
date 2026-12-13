@@ -254,7 +254,7 @@ private struct MainView: View {
                 if barTab == .today && nav.page == nil { nav.openSheet("quick") }
                 else if barTab == .settings { nav.goTab(nav.backTab) }
                 else { nav.goTab(.settings) }
-            }, onCircleLong: { nav.goTab(.settings) }, fab: pageFab) { t in
+            }, onCircleLong: { nav.goTab(.settings) }, fab: pageFab, quiet: nav.tab == .ride && nav.page == nil && live.nav != nil) { t in
                 let now = Date().timeIntervalSince1970
                 // Tap Today twice to search (Krishna, 2026-12-12).
                 if t == .today && barTab == .today && nav.page == nil && now - lastTap < 0.35 { withAnimation(Motion.spring(260)) { nav.searching = true } }
@@ -499,6 +499,15 @@ func buildSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
             Gap(8)
             Btn("Keep them", kind: .line, fill: true) { nav.close() }
         }
+    case "nav-end":
+        return SheetSpec("End this route?", "Navigation") {
+            Gap(12)
+            Lead("Turns stop on the phone and the bike. Your ride keeps recording if it is on.")
+            Gap(24)
+            Btn("End route", kind: .danger, fill: true) { nav.close(); m.endNav(); m.toast("Navigation ended.") }
+            Gap(8)
+            Btn("Keep going", kind: .soft, fill: true) { nav.close() }
+        }
     case "alert-item":
         // A notification on Alerts opens what it was (Krishna, 12-13: taps went nowhere).
         let parts = arg.split(separator: "|", maxSplits: 2).map(String.init)
@@ -542,6 +551,9 @@ private struct TabBar: View {
     var onCircleLong: () -> Void = {}
     /// An inner page's main add action, shown as + in the round button on the right (Krishna, 12-13: not up in the header).
     var fab: (label: String, go: () -> Void)? = nil
+    /// En route (Krishna, 12-13): the bar stays folded to the current tab, with no round button; a tap opens it.
+    var quiet = false
+    @State private var peek = false
     let onTab: (Tab) -> Void
     @EnvironmentObject var m: AppModel
     @Environment(\.w) private var c
@@ -564,13 +576,13 @@ private struct TabBar: View {
             // Floating (Krishna, 2026-12-12): the three tabs in a pill on the left, and one round button on the right:
             // + for Quick actions on Today, Settings on the other pages. Scrolling down folds the tabs into one circle;
             // the round button stays. A tap on the circle, or 5 s of stillness, opens the tabs again.
-            let folded = fold.folded || sub
+            let folded = fold.folded || sub || (quiet && !peek)
             let on = current.inBar && !sub
             HStack(spacing: 0) {
                 ZStack(alignment: .leading) {
                     if folded {
                         // Folded: the current tab alone in its pill (the same pill, so it morphs); a tap opens the bar.
-                        Button { if sub { onBack() } else { fold.set(false) } } label: {
+                        Button { if sub { onBack() } else if quiet { withAnimation(.spring(response: 0.42, dampingFraction: 0.82)) { peek = true } } else { fold.set(false) } } label: {
                             ZStack {
                                 Circle().fill(!on ? c.card : c.inkA(c.dark ? 0.14 : 0.08)).frame(width: 53, height: 53).matchedGeometryEffect(id: "fpill", in: pill)
                                 TabIcon(icon: sub ? "back" : on ? current.icon : "today", tint: c.ink, size: 26)
@@ -602,11 +614,13 @@ private struct TabBar: View {
                 .swipeSides(minDx: 24, ratio: 1.4, maxMs: 700, blockTaps: true, onSwipe: onSwipe)
                 Spacer(minLength: 12)
                 // On an inner page the bar is one circle, the back button (Krishna, 2026-12-13).
-                if !sub { BarCircle(current: current, tap: onCircle, hold: onCircleLong) }
+                if !sub && !quiet { BarCircle(current: current, tap: onCircle, hold: onCircleLong) }
                 else if let fab { BarCircle(current: current, plusLabel: fab.label, tap: fab.go, hold: {}).transition(.opacity.combined(with: .scale(scale: 0.8))) }
             }
             .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 4) // closer to the edge (Krishna, 2026-12-12: empty space under it)
             .animation(Motion.spring(320), value: current)
+            .onChange(of: quiet) { _, _ in peek = false }
+            .onChange(of: current) { _, _ in peek = false }
             .background(alignment: .bottom) {
                 // Stays when folded, so the page never clashes with the circles (Krishna, 2026-12-12).
                 BarBackdrop()

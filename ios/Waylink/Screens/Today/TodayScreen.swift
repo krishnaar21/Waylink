@@ -116,9 +116,13 @@ private struct BikeCard: View {
                     }
                     .contentShape(Rectangle())
                     .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(Array(lifetimeLines(veh: veh, fs: fs, f: f, cur: cur).enumerated()), id: \.offset) { _, line in
-                            sentence(line, ink: c.ink, grey: c.ink3, size: 15.5)
+                    // Grey labels in one column, black values in the next (Krishna, 12-13: mixed colours were hard to read).
+                    Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {
+                        ForEach(Array(lifetimeLines(veh: veh, fs: fs, f: f, cur: cur).enumerated()), id: \.offset) { _, kv in
+                            GridRow {
+                                Txt(kv.0, T.row.with(size: 15), c.ink3, maxLines: 1)
+                                Txt(kv.1, T.row.with(size: 15, weight: 600), c.ink, maxLines: 1)
+                            }
                         }
                     }
                 }
@@ -139,12 +143,12 @@ private struct BikeCard: View {
     }
 }
 
-/// Lifetime numbers as three short lines: distance and rides, mileage, fuel spend.
-private func lifetimeLines(veh: Vehicle, fs: FuelStats, f: Fmt, cur: String) -> [[(String, Bool)]] {
+/// Lifetime numbers as three label / value lines: distance and rides, mileage, fuel spend.
+private func lifetimeLines(veh: Vehicle, fs: FuelStats, f: Fmt, cur: String) -> [(String, String)] {
     let rides = veh.trips.count
-    var out: [[(String, Bool)]] = [[("\(f.num(veh.odo)) km", true)] + (rides > 0 ? [(" in ", false), (rides == 1 ? "1 ride" : "\(rides) rides", true)] : [])]
-    if let a = fs.lifetime ?? fs.avg { out.append([("Averaging ", false), ("\(f.num(a, 1)) km/L", true)]) }
-    if fs.totalSpent > 0 { out.append([("\(cur)\(f.short(fs.totalSpent))", true), (" on fuel so far", false)]) }
+    var out: [(String, String)] = [("Ridden", "\(f.num(veh.odo)) km" + (rides > 0 ? " · \(rides == 1 ? "1 ride" : "\(rides) rides")" : ""))]
+    if let a = fs.lifetime ?? fs.avg { out.append(("Mileage", "\(f.num(a, 1)) km/L")) }
+    if fs.totalSpent > 0 { out.append(("On fuel", "\(cur)\(f.short(fs.totalSpent))")) }
     return out
 }
 

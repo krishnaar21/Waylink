@@ -48,39 +48,35 @@ private struct BikeSheetBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(12)
             Txt(lead, T.sheetLead, c.ink2).noteInset()
-            Gap(24)
-            VStack(spacing: 8) {
-                switch st {
-                case .connected:
-                    Btn("Disconnect", kind: .line, fill: true) { m.disconnect(); nav.close() }
-                case .connecting, .scanning, .reconnecting:
-                    Btn(st == .connecting ? "Cancel" : "Stop", kind: .line, fill: true) { m.disconnect() }
-                default:
-                    if m.btSupported {
-                        if known {
-                            Btn("Reconnect", icon: "bt", fill: true) { m.reconnect(); nav.close() }
-                            Btn("Pair another bike", kind: .line, fill: true) { nav.open("pick") }
-                        } else {
-                            Btn("Pair a bike", icon: "bt", fill: true) { nav.open("pick") }
-                        }
-                    }
+            Gap(20)
+            // One main button; everything else is a quieter row (Krishna, 12-13: every button looked the same).
+            switch st {
+            case .connected:
+                Btn("Disconnect", kind: .line, fill: true) { m.disconnect(); nav.close() }
+            case .connecting, .scanning, .reconnecting:
+                Btn(st == .connecting ? "Cancel" : "Stop", kind: .line, fill: true) { m.disconnect() }
+            default:
+                if m.btSupported {
+                    if known { Btn("Reconnect", icon: "bt", fill: true) { m.reconnect(); nav.close() } }
+                    else { Btn("Pair a bike", icon: "bt", fill: true) { nav.open("pick") } }
+                }
+            }
+            Gap(16)
+            ListCard(rows: true) {
+                if known && m.btSupported && st == .idle {
+                    ListRow("Pair another bike", icon: "bt") { nav.open("pick") }
+                    Hairline()
                 }
                 if !live.simulated || st != .connected {
-                    Btn("Use the simulated bike", kind: .line, fill: true) { m.simOn(); nav.close() }
+                    ListRow("Use the simulated bike", icon: "sparkles", chevron: false) { m.simOn(); nav.close() }
+                    Hairline()
                 }
+                ListRow("Connection log", icon: "list") { nav.open("log") }
                 if known || live.simulated {
-                    Btn("Forget this bike", kind: .danger, fill: true) { m.forgetBike(); nav.close() }
+                    Hairline()
+                    ListRow("Forget this bike", icon: "trash", danger: true, chevron: false) { m.forgetBike(); nav.close() }
                 }
             }
-            Gap(20)
-            Hairline()
-            HStack {
-                Txt("Connection log", T.body.with(size: 16, weight: 500), c.ink).frame(maxWidth: .infinity, alignment: .leading)
-                Ic("chev", size: 16, tint: c.ink3)
-            }
-            .padding(.vertical, 16)
-            .contentShape(Rectangle())
-            .pressable(label: "Connection log", scale: 1) { nav.open("log") }
         }
     }
 }
