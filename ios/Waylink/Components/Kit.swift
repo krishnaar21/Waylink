@@ -639,7 +639,8 @@ private struct TrayBg: ViewModifier {
     @Environment(\.w) private var c
     func body(content: Content) -> some View {
         content
-            .background(c.inkA(0.045))
+            // An explicit square shape: a bare colour background came out with rounded top corners on the phone.
+            .background(Rectangle().fill(c.inkA(0.045)))
             .overlay(alignment: .top) { DashLine().stroke(c.inkA(0.07), style: StrokeStyle(lineWidth: 1, dash: [3, 3])).frame(height: 1) }
     }
 }
