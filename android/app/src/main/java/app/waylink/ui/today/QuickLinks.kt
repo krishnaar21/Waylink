@@ -109,7 +109,7 @@ object QuickLinks {
             "weather" -> Link(key, "wxPart", "Weather", (live.weather as? Weather.State.Ready)?.data?.let { "${it.temp.roundToInt()}° · ${it.place}" } ?: "Next hours", "weather")
             "garage" -> Link(key, "garage", "Garage", if (s.vehicles.size == 1) "1 vehicle" else "${s.vehicles.size} vehicles", "garage")
             "bike-link" -> if (!Platform.caps.bluetooth) null else Link(key, "bt", "Bike link", when (live.link) {
-                LinkState.CONNECTED -> "Connected"; LinkState.IDLE -> if (v.bike.id != null) "Paired" else "Pair once"; else -> "Linking…"
+                LinkState.CONNECTED -> "Connected"; LinkState.IDLE -> if (v.bike.id != null) "Not connected" else "Pair once"; else -> "Linking…"
             }, "pair", if (live.link == LinkState.CONNECTED) true else null)
             "speed" -> Link(key, "alert", "Speed alert", if (s.settings.speedAlert > 0) "${s.settings.speedAlert} km/h" else "Off", "speed")
             "turn-test" -> Link(key, "turnRight", "Test a turn", "Check the arrow", "turn-test")

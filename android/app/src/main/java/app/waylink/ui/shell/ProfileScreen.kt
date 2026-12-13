@@ -78,7 +78,7 @@ fun ProfileScreen(s: AppState, back: () -> Unit, sheet: (String) -> Unit, help: 
                     "${f.num(totalKm)} km" to true, " in " to false, (if (rides == 1) "1 ride" else "${f.num(rides.toDouble())} rides") to true, " on " to false,
                     (if (s.vehicles.size == 1) "1 bike" else "${s.vehicles.size} bikes") to true, "." to false,
                 ), c.ink, c.ink3),
-                Modifier.fillMaxWidth(), style = T.body.copy(fontSize = 16.sp, lineHeight = 23.sp),
+                Modifier.fillMaxWidth(), style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
             )
         }
         Spacer(Modifier.height(12.dp))

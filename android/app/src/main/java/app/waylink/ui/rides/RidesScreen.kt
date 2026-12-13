@@ -239,11 +239,7 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
         SectionHead("Rides") { Txt("Newest first", T.eyebrow.copy(fontSize = 14.sp), c.ink3) }
         } else if (r != null) Spacer(Modifier.height(12.dp))
         if (v.trips.isEmpty()) {
-            Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 22.dp, vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Txt("No rides yet", T.tileTitle.copy(fontSize = 20.sp), c.ink)
-                Spacer(Modifier.height(6.dp))
-                Txt("Your first ride shows up here, route and all.", T.row.copy(fontSize = 14.5.sp, textAlign = TextAlign.Center), c.ink3)
-            }
+            app.waylink.ui.components.EmptyCard("Your first ride shows up here, route and all.", title = "No rides yet")
         } else if (inRide) {
             // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.
             val last = v.trips.first()
@@ -272,7 +268,7 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
                         drawLine(trayLine, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx(),
                             pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
                     }.padding(16.dp),
-                    style = T.body.copy(fontSize = 16.sp, lineHeight = 23.sp),
+                    style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
                 )
             }
         } else Column(Modifier.fillMaxWidth().card(20.dp).padding(4.dp)) {

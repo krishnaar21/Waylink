@@ -69,7 +69,7 @@ internal fun linkSheet(key: String, s: AppState, live: Live, vm: AppViewModel, n
             LinkState.CONNECTED -> "Connected"
             LinkState.CONNECTING -> "Connecting"
             LinkState.SCANNING, LinkState.RECONNECTING -> "Searching"
-            LinkState.IDLE -> if (known) "Paired" else "Not paired"
+            LinkState.IDLE -> if (known) "Not connected" else "Not paired"
         }
         SheetSpec(title, "Bluetooth · ${vehicleTitle(s)}") { BikeSheet(s, live, vm, nav) }
     }
@@ -87,6 +87,8 @@ private fun ColumnScope.BikeSheet(s: AppState, live: Live, vm: AppViewModel, nav
         st == LinkState.CONNECTING -> "Linking with ${live.linkName ?: s.vehicle.bike.name ?: "your bike"}. Keep the ignition on."
         st == LinkState.RECONNECTING -> "Bike went quiet. Switch on the ignition to reconnect."
         !vm.btSupported() -> "No Bluetooth LE here. Try the simulated bike."
+        // Paired before: say so, and lead with Reconnect, not "Pair a bike" (Krishna, 12-13: mixed labels).
+        known -> "Paired with ${s.vehicle.bike.name ?: "your bike"}. Switch on the ignition, then reconnect."
         else -> "Switch on the ignition, then pick your bike."
     }
     Spacer(Modifier.height(12.dp))
@@ -97,8 +99,11 @@ private fun ColumnScope.BikeSheet(s: AppState, live: Live, vm: AppViewModel, nav
         LinkState.CONNECTING, LinkState.SCANNING, LinkState.RECONNECTING ->
             Btn(if (st == LinkState.CONNECTING) "Cancel" else "Stop", { vm.disconnect() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
         LinkState.IDLE -> if (vm.btSupported()) {
-            Btn("Pair a bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
-            if (known) { Spacer(Modifier.height(8.dp)); Btn("Reconnect", { vm.reconnect(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE) }
+            if (known) {
+                Btn("Reconnect", { vm.reconnect(); nav.close() }, Modifier.fillMaxWidth(), icon = "bt")
+                Spacer(Modifier.height(8.dp))
+                Btn("Pair another bike", { nav.open("pick") }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
+            } else Btn("Pair a bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
         }
     }
     if (!live.simulated || st != LinkState.CONNECTED) {

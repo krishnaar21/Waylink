@@ -89,9 +89,11 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
 
     Page(bottom) {
         // r35 Logbook: odometer card, reminders with progress, visits with a spend sentence, the mechanic's list.
-        PageHead("Logbook", "Service", onBack = act::back) {
-            CircleBtn("plus", "Add reminder", { act.sheet("svc-edit:new") })
-        }
+        // The floating bar's round button carries + on this page; other bar styles keep it here.
+        val barBack = app.waylink.ui.components.LocalBarBack.current
+        val plus: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? =
+            if (barBack) null else { { CircleBtn("plus", "Add reminder", { act.sheet("svc-edit:new") }) } }
+        PageHead("Logbook", "Service", onBack = act::back, action = plus)
         Row(Modifier.fillMaxWidth().card(20.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BigValue(f.num(Math.floor(v.odo)), "km", 30f)
@@ -102,7 +104,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
         if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(2, Modifier.padding(top = 12.dp)) { act.sheet(app.waylink.ui.components.DummyAds.REMOVE) }
 
         Spacer(Modifier.height(12.dp))
-        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp, empty = list.isEmpty()).padding(16.dp)) {
             CardTitle("Reminders · most urgent first") { LinkText("+ Add", { act.sheet("svc-edit:new") }) }
             if (list.isEmpty()) Empty("No reminders yet. Tap + to add one.")
             list.forEachIndexed { i, r ->
@@ -127,7 +129,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
         Spacer(Modifier.height(12.dp))
         val recs = v.records.sortedByDescending { it.date }
         val ads = app.waylink.ui.components.DummyAds.lists(s)
-        Column(Modifier.fillMaxWidth().card(20.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp, empty = recs.isEmpty())) {
             Column(Modifier.padding(16.dp)) {
                 CardTitle("Workshop visits") { LinkText("+ Add", { act.sheet("rec:new") }) }
                 if (recs.isEmpty()) Empty("Log each visit. A full history helps at resale.")
@@ -190,7 +192,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
 
 @Composable
 private fun Empty(text: String) =
-    Txt(text, T.row.copy(fontSize = 14.5.sp, lineHeight = 21.75.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), W.c.ink3, Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 30.dp))
+    Txt(text, T.row.copy(fontSize = 14.5.sp, lineHeight = 21.75.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center), W.c.ink3.copy(alpha = 0.8f), Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 30.dp))
 
 /** The last checklist row: a faint tick and an inline field. Return adds the note and keeps focus. */
 @Composable

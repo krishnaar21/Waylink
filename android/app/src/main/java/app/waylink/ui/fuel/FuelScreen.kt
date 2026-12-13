@@ -97,9 +97,11 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
     val hasRange = fs.range != null
 
     Page(bottom) {
-        PageHead("Fuel", "Full tank to full tank", onBack = act::back) {
-            CircleBtn("plus", "Log fuel", { act.sheet("fuel:new") })
-        }
+        // The floating bar's round button carries + on this page; other bar styles keep it here.
+        val barBack = app.waylink.ui.components.LocalBarBack.current
+        val plus: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? =
+            if (barBack) null else { { CircleBtn("plus", "Log fuel", { act.sheet("fuel:new") }) } }
+        PageHead("Fuel", "Full tank to full tank", onBack = act::back, action = plus)
 
         // Range card (Widgets, Krishna 2026-12-13): km left with a reserve chip, the 6-bar E–F gauge,
         // one line on how it was worked out, then Log fuel and Pumps nearby.
@@ -170,12 +172,12 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
 
         // Fill-ups (r35): grey pump tile, litres and cost, when and odometer, a Full / Top-up tag.
         var showAll by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).padding(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp, empty = entries.isEmpty()).padding(16.dp)) {
             app.waylink.ui.today.CardTitle("Fill-ups") {
                 if (entries.size > 5) Txt(if (showAll) "Fewer" else "All ${entries.size}", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink,
                     Modifier.pressable(label = if (showAll) "Show fewer" else "Show all fill-ups") { showAll = !showAll }, maxLines = 1)
             }
-            if (entries.isEmpty()) Txt("No fill-ups yet. Tap Log fuel at the pump.", T.row.copy(fontSize = 14.5.sp), c.ink3)
+            if (entries.isEmpty()) Txt("No fill-ups yet. Tap + at the pump.", T.row.copy(fontSize = 14.5.sp), c.ink3.copy(alpha = 0.8f))
             else {
                 val ads = app.waylink.ui.components.DummyAds.lists(s)
                 val shown = if (showAll) entries else entries.take(5)

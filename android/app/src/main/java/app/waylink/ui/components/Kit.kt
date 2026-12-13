@@ -179,9 +179,9 @@ fun PageHead(title: String, sub: String?, onBack: (() -> Unit)? = null, action: 
         CircleBtn("back", "Back", onBack)
         Spacer(Modifier.height(14.dp))
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            if (sub != null) Txt(sub, T.eyebrow.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal), c.ink3, maxLines = 1)
+    // Title starts where card content starts, 16 inside the card edge; no grey line over it (Krishna, 12-13).
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f)) {
             Txt(title, T.title.copy(fontSize = 26.sp, lineHeight = 31.sp), c.ink, Modifier.semantics { heading() })
         }
         action?.invoke(this)

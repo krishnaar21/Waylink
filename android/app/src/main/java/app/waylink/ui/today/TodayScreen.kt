@@ -155,7 +155,7 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         // Header (Krishna, 2026-12-13): "Sun, 13 Dec · 27° clear" over "Hi, Krishna"; search, bell and SOS on the right.
         val wd = when (val w = live.weather) { is Weather.State.Ready -> w.data; is Weather.State.Loading -> w.last; else -> null }
         val wx = wd?.let { " · ${it.temp.roundToInt()}° ${Weather.wmo(it.code, it.day).first.lowercase()}" } ?: ""
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 val today = LocalDate.now()
                 if (s.sample || live.simulated || live.scenario != null) DemoPill()
@@ -267,7 +267,9 @@ private fun lifetimeParts(v: app.waylink.core.Vehicle, fs: app.waylink.core.Fuel
     val parts = mutableListOf("${f.num(v.odo)} km" to true)
     if (rides > 0) parts += listOf(" in " to false, (if (rides == 1) "1 ride" else "$rides rides") to true)
     (fs.lifetime ?: fs.avg)?.let { parts += listOf(", averaging " to false, "${f.num(it, 1)} km/L" to true) }
-    parts += ". " to false
+    parts += "." to false
+    // Fuel spend on its own line (Krishna, 12-13).
+    if (fs.totalSpent > 0) parts += "\n" to false
     if (fs.totalSpent > 0) parts += listOf("$cur${f.short(fs.totalSpent)}" to true, " on fuel so far." to false)
     return parts
 }
@@ -281,11 +283,12 @@ private fun BikeCard(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelS
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Row(Modifier.pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
-                    Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 18.sp, lineHeight = 24.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
+                    // Bigger name with more room above the link line (Krishna, 12-13).
+                    Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), lineHeight = 26.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
                     Spacer(Modifier.width(6.dp))
                     Box(Modifier.size(24.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) { Ic("updown", size = 14.dp, tint = c.ink2) }
                 }
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(6.dp))
                 if (veh.display) BikeLinkLine(s, live, act)
                 else Txt(veh.plate.ifBlank { modelName(s, s.model) }, T.rowSub, c.ink3, maxLines = 1)
             }
@@ -299,7 +302,7 @@ private fun BikeCard(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelS
         androidx.compose.foundation.text.BasicText(
             sentence(lifetimeParts(veh, fs, f, s.country.cur), c.ink, c.ink3),
             Modifier.fillMaxWidth().padding(top = 6.dp),
-            style = T.body.copy(fontSize = 16.sp, lineHeight = 23.sp),
+            style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
         )
         Tray(live, act)
     }

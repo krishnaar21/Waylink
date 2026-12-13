@@ -152,17 +152,17 @@ fun Sheet(
                         onDragStopped = { if (drag > with(density) { 120.dp.toPx() }) onClose(); drag = 0f },
                     ),
                 ) {
-                    Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), contentAlignment = Alignment.Center) { // more room under the handle (Krishna, 12-13)
                         Box(Modifier.width(36.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.segOff))
                     }
                     // Title starts where card content starts (24 sheet inset + 16 inside the card corner), Krishna 2026-12-12.
                     // .sheet-head: min 42 tall, padding 2 16 8 24 (16 with a back button), 10 apart; title 24/1.1; sub 15 ink-3 right under it
                     Row(
-                        Modifier.fillMaxWidth().padding(start = if (onBack != null) 22.dp else 38.dp, end = 22.dp, top = 2.dp, bottom = 10.dp).heightIn(min = 42.dp),
+                        Modifier.fillMaxWidth().padding(start = if (onBack != null) 22.dp else 38.dp, end = 22.dp, bottom = 12.dp).heightIn(min = 42.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onBack != null) {
-                            CircleBtn("back", "Back", onBack, size = 36.dp, flat = true, iconSize = 17.dp)
+                            CircleBtn("back", "Back", onBack, size = 40.dp, flat = true, iconSize = 20.dp)
                             Spacer(Modifier.width(10.dp))
                         }
                         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
@@ -170,7 +170,7 @@ fun Sheet(
                             if (sub != null) Txt(sub, T.subtitle.copy(fontSize = 14.sp, lineHeight = 19.sp), c.ink3, Modifier.padding(top = 2.dp), maxLines = 2)
                         }
                         Spacer(Modifier.width(10.dp))
-                        CircleBtn("x", "Close", onClose, size = 36.dp, flat = true, iconSize = 17.dp)
+                        CircleBtn("x", "Close", onClose, size = 40.dp, flat = true, iconSize = 20.dp)
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(if (scroll.value > 0) c.line else Color.Transparent))
                 }

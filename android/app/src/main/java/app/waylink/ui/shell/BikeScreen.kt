@@ -80,11 +80,11 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Row(Modifier.pressable(label = "Switch vehicle") { sheet("garage") }, verticalAlignment = Alignment.CenterVertically) {
-                        Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 18.sp, lineHeight = 24.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
+                        Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), lineHeight = 26.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
                         Spacer(Modifier.width(6.dp))
                         Box(Modifier.size(24.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) { Ic("updown", size = 14.dp, tint = c.ink2) }
                     }
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(6.dp))
                     Txt((if (v.nickname.isNotBlank()) modelName(s, s.model) + " · " else "") + v.plate.ifBlank { "No plate" }, T.rowSub, c.ink3, maxLines = 1)
                     Btn("Edit", { sheet("vehicle:${v.id}") }, Modifier.padding(top = 8.dp), kind = BtnKind.LINE, icon = "edit", small = true, compact = true)
                 }
@@ -105,7 +105,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
                 if (ins < now) parts += listOf(" Insurance has " to false, "expired" to true, "." to false)
                 else if (ins - now < 45 * DAY_MS) parts += listOf(" Insurance ends in " to false, "${ceil((ins - now).toDouble() / DAY_MS).toInt()} days" to true, "." to false)
             }
-            BasicText(sentence(parts, c.ink, c.ink3), Modifier.fillMaxWidth().padding(top = 12.dp), style = T.body.copy(fontSize = 16.sp, lineHeight = 23.sp))
+            BasicText(sentence(parts, c.ink, c.ink3), Modifier.fillMaxWidth().padding(top = 12.dp), style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp))
             Column(Modifier.padding(top = 14.dp).bleedX(16)) {
                 TrayLine()
                 Column(Modifier.fillMaxWidth().background(c.inkA(0.045f)).padding(4.dp)) {
@@ -168,8 +168,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
         val lastRec = v.records.maxByOrNull { it.date }
         if (lastFill != null || lastRec != null) {
             Spacer(Modifier.height(12.dp))
-            Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 6.dp)) {
-                CardTitle("Recent")
+            ListCard(title = "Recent") {
                 if (lastFill != null) ListRow("Fuel · ${f.num(lastFill.litres, 1)} L", "${f.ago(lastFill.ts)} · $cur${f.num(lastFill.cost)}", icon = "fuel", chevron = false)
                 if (lastRec != null) {
                     if (lastFill != null) Hairline()

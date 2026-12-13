@@ -303,7 +303,7 @@ private fun Feed(s: AppState) {
     val c = W.c
     val log = s.alerts.log.take(30)
     if (log.isEmpty()) {
-        Txt("No notifications yet.", T.row.copy(fontSize = 14.5.sp, textAlign = TextAlign.Center), c.ink3, Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 22.dp, vertical = 30.dp))
+        app.waylink.ui.components.EmptyCard("No notifications yet.")
         return
     }
     val zone = ZoneId.systemDefault()

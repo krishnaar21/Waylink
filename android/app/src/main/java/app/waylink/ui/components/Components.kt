@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -91,7 +92,26 @@ fun Txt(text: AnnotatedString, style: TextStyle, color: Color = W.c.ink, modifie
 private val CssLeading = androidx.compose.ui.text.style.LineHeightStyle(
     androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
 )
-private fun TextStyle.css(color: Color): TextStyle = copy(color = color, lineHeightStyle = lineHeightStyle ?: CssLeading)
+private fun TextStyle.css(color: Color): TextStyle = readable().copy(color = color, lineHeightStyle = lineHeightStyle ?: CssLeading)
+
+/**
+ * Readable sizes (Krishna, 12-13: text read as tiny), as on iOS: body and mono text under 18 grows by up to 1.5 sp,
+ * less as it nears 18, so 13 becomes 14.5, 15 becomes 16.5, 16 becomes 17 and 18+ stays.
+ */
+fun readableSp(size: Float): Float = when {
+    size < 10f -> size + 1f
+    else -> size + (1.5f - (size - 15f).coerceAtLeast(0f) * 0.5f).coerceIn(0f, 1.5f)
+}
+
+private fun TextStyle.readable(): TextStyle {
+    // Titles are 18 and up, so the size alone keeps them as they are (the system title face can be the body's).
+    if (!fontSize.isSp) return this
+    val from = fontSize.value
+    val to = readableSp(from)
+    if (to == from) return this
+    val lh = if (lineHeight.isSp) (lineHeight.value * to / from).sp else lineHeight
+    return copy(fontSize = to.sp, lineHeight = lh)
+}
 
 /** A big reading with its small unit: "41,520 km". */
 @Composable
@@ -122,7 +142,19 @@ fun Modifier.paperCard(radius: Dp = 20.dp, color: Color, line: Color, dark: Bool
 }
 
 @Composable
-fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card): Modifier {
+fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card, empty: Boolean = false): Modifier {
+    if (empty) {
+        // Empty states (Krishna, 12-13): no fill or shadow, a dashed outline.
+        val line = W.c.inkA(0.18f)
+        val r = radius * CORNER
+        return this.drawBehind {
+            val st = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+            val inset = st.width / 2
+            drawRoundRect(line, topLeft = androidx.compose.ui.geometry.Offset(inset, inset),
+                size = androidx.compose.ui.geometry.Size(size.width - st.width, size.height - st.width),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(r.toPx()), style = st)
+        }
+    }
     // Widgets look (Krishna, 2026-12-13): a raised card on the page or sheet, no outline, and a soft low shadow in
     // light themes only. A card given its own colour (a tinted hero) keeps that fill.
     val c = W.c
@@ -131,6 +163,16 @@ fun Modifier.card(radius: Dp = 20.dp, color: Color = W.c.card): Modifier {
     return this
         .then(if (c.dark) Modifier else Modifier.shadow(12.dp, shape, ambientColor = Color(0x0A3C2814), spotColor = Color(0x103C2814))) // wide and faint (2026-12-13)
         .clip(shape).background(fill)
+}
+
+/** An empty state on its own: a dashed outline, a grey title and lighter text, centred. */
+@Composable
+fun EmptyCard(text: String, title: String? = null) {
+    val c = W.c
+    Column(Modifier.fillMaxWidth().card(20.dp, empty = true).padding(horizontal = 22.dp, vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (title != null) { Txt(title, T.rowTitle.copy(fontSize = 16.sp), c.ink3); Spacer(Modifier.height(4.dp)) }
+        Txt(text, T.row.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), c.ink3.copy(alpha = 0.8f))
+    }
 }
 
 /** What a card sits on: the page, or the sheet when inside one. */

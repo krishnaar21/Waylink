@@ -74,6 +74,7 @@ import app.waylink.ui.components.SectionHead
 import app.waylink.ui.components.Switch
 import app.waylink.ui.components.Txt
 import app.waylink.ui.components.card
+import app.waylink.ui.components.IconTile
 import app.waylink.ui.components.pressable
 import app.waylink.ui.theme.Accent
 import app.waylink.ui.theme.Serif
@@ -119,7 +120,7 @@ fun connText(s: AppState, live: Live) = when {
     live.link == LinkState.CONNECTED -> if (live.simulated) "Simulated" else "Connected"
     live.link == LinkState.CONNECTING -> "Connecting"
     live.link == LinkState.SCANNING || live.link == LinkState.RECONNECTING -> "Searching"
-    s.vehicle.bike.id != null -> "Paired"
+    s.vehicle.bike.id != null -> "Not connected"
     else -> "Not paired"
 }
 
@@ -343,17 +344,25 @@ private fun ProfileCard(s: AppState, onOpen: () -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 Ic("chev", Modifier.rotate(turn), size = 17.dp, tint = c.ink3)
             }
-            // .pc-grid: two columns of soft cells, medical notes full width
+            // A tray at the card's foot (Krishna, 12-13: the soft cells looked bad): one row each, grey tile,
+            // small label over the value, dashed lines between; the contact calls on tap.
+            val ctx = androidx.compose.ui.platform.LocalContext.current
             AnimatedVisibility(open) {
-                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val (wide, half) = rows.partition { it.second == "Medical notes" }
-                    half.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            pair.forEach { PcCell(it, Modifier.weight(1f).fillMaxHeight()) }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
-                        }
+                val edge = c.inkA(0.07f)
+                Column(
+                    Modifier.fillMaxWidth().background(c.inkA(0.045f)).drawBehind {
+                        drawLine(edge, androidx.compose.ui.geometry.Offset(0f, 0.5f), androidx.compose.ui.geometry.Offset(size.width, 0.5f), 1.dp.toPx(),
+                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+                    }.padding(vertical = 4.dp),
+                ) {
+                    rows.forEachIndexed { i, r ->
+                        if (i > 0) Box(Modifier.padding(horizontal = 16.dp)) { Hairline() }
+                        val call = if (r.second == "Emergency contact" && p.icePhone.isNotBlank()) ({
+                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(p.icePhone.replace(" ", "")))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            Unit
+                        }) else null
+                        PcRow(r, call)
                     }
-                    wide.forEach { PcCell(it, Modifier.fillMaxWidth()) }
                 }
             }
         }
@@ -361,16 +370,20 @@ private fun ProfileCard(s: AppState, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun PcCell(row: Triple<String, String, String>, modifier: Modifier) {
+private fun PcRow(row: Triple<String, String, String>, call: (() -> Unit)?) {
     val c = W.c
-    Column(modifier.clip(RoundedCornerShape(12.dp)).background(c.inkA(0.04f)).padding(horizontal = 12.dp, vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Ic(row.first, size = 14.dp, tint = c.ink3)
-            Spacer(Modifier.width(6.dp))
-            Txt(row.second, T.rowSub.copy(fontSize = 12.sp, lineHeight = 18.sp), c.ink3, maxLines = 1)
+    Row(
+        Modifier.fillMaxWidth().then(if (call != null) Modifier.pressable(label = "Call ${row.third}", scale = 0.99f, onClick = call) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconTile(row.first, size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(row.second, T.rowSub, c.ink3, maxLines = 1)
+            Txt(row.third, T.rowTitle, c.ink, maxLines = if (row.second == "Medical notes") 3 else 1)
         }
-        Spacer(Modifier.height(4.dp))
-        Txt(row.third, T.row.copy(fontSize = 14.5.sp, lineHeight = 19.6.sp), c.ink)
+        if (call != null) Box(Modifier.size(36.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) { Ic("phone", size = 17.dp, tint = c.ink2) }
     }
 }
 
