@@ -1,5 +1,6 @@
 package app.waylink.ui.today
 
+import androidx.compose.ui.draw.drawBehind
 import app.waylink.ui.components.fitScrollX
 import app.waylink.ui.components.fitScrollY
 import android.content.Context
@@ -248,9 +249,31 @@ internal fun hiName(name: String): String {
 
 /** A card title inside the card: small grey words on the left, a link or count on the right. */
 @Composable
-internal fun CardTitle(title: String, right: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Txt(title, T.rowSub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), W.c.ink3, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
+internal fun CardTitle(title: String, band: Boolean = true, right: @Composable () -> Unit = {}) {
+    val c = W.c
+    if (!band) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt(title, T.rowSub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink3, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
+            right()
+        }
+        return
+    }
+    // A header band across the card's top (Krishna, 12-13): a faint fill edge to edge with a line under it. It bleeds out
+    // of the card's 16 padding (the card's clip rounds its top corners); 14 below it.
+    val line = c.inkA(0.07f)
+    Row(
+        Modifier
+            .layout { m, k ->
+                val e = 16.dp.roundToPx()
+                val pl = m.measure(k.copy(minWidth = k.maxWidth + e * 2, maxWidth = k.maxWidth + e * 2))
+                layout(k.maxWidth, pl.height - e + 14.dp.roundToPx()) { pl.place(-e, -e) }
+            }
+            .heightIn(min = 46.dp).background(c.inkA(if (c.dark) 0.05f else 0.03f))
+            .drawBehind { drawRect(line, androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Txt(title, T.row.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink2, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
         right()
     }
 }

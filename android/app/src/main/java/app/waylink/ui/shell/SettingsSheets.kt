@@ -418,20 +418,26 @@ private fun VehicleBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNa
     // Older bikes have a plain display with no Bluetooth; then Waylink hides what it can't send to the bike.
     // The default follows what Bajaj says about this model; the rider can still change it.
     val cx = Catalog.model(model).connect
-    Spacer(Modifier.height(8.dp))
-    // The note lives inside the card, under the switch it explains (Krishna, 2026-12-13: it looked loose below).
-    app.waylink.ui.components.ListCard(flat = true, rows = true) {
-        app.waylink.ui.components.ListRow("Bluetooth display", if (cx != null) "${cx.since} models onward" else "Not confirmed for this bike",
-            icon = "bt", chevron = false, trailing = { app.waylink.ui.components.Switch(display, "Bluetooth display", { display = !display }) })
-        app.waylink.ui.components.Hairline()
-        Txt(when {
-            !display -> "Calls, chats and turns stay on the phone."
-            cx == null -> "Keep on only if your bike has a Bluetooth display."
-            else -> listOfNotNull("Turns".takeIf { cx.turns }, "calls".takeIf { cx.calls }, "SMS alerts".takeIf { cx.sms }, "music".takeIf { cx.music })
-                .joinToString(", ").replaceFirstChar { it.uppercase() } + " on the display. Source: ${cx.source}."
-        }, T.row.copy(fontSize = 12.5.sp, lineHeight = 17.sp), c.ink3, Modifier.padding(vertical = 11.dp))
+    // Bluetooth display reads like the other fields (Krishna, 12-13: the card looked forced in): a label, a
+    // field-shaped row with the switch, and one short grey line under it.
+    FormField("Bluetooth display") {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(16.dp)).background(c.raised).padding(start = 16.dp, end = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Txt(if (cx != null) "${cx.since} models onward" else "Not confirmed for this bike", T.body, c.ink, Modifier.weight(1f), maxLines = 1)
+                app.waylink.ui.components.Switch(display, "Bluetooth display", { display = !display })
+            }
+            Txt(when {
+                !display -> "Calls, chats and turns stay on the phone."
+                cx == null -> "Keep on only if your bike has a Bluetooth display."
+                else -> listOfNotNull("Turns".takeIf { cx.turns }, "calls".takeIf { cx.calls }, "SMS alerts".takeIf { cx.sms }, "music".takeIf { cx.music })
+                    .joinToString(", ").replaceFirstChar { it.uppercase() } + " on the display."
+            }, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp))
+        }
     }
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(24.dp))
     Btn(if (id == null) "Add to garage" else "Save", {
         val err = vm.saveVehicle(id, model, nick, plate, parseNum(odo), colour, photo, display, photoSrc = src)
         if (err != null) vm.toast(err) else nav.close()

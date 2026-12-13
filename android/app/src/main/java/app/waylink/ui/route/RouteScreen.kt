@@ -291,9 +291,10 @@ private fun Planner(
                 Column(Modifier.padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     // Waylink's own navigation is the main action; the maps app (its turns read from its notification) is the other way.
                     Btn(if (way.planning) "Finding your route…" else "Ride with Waylink", rideWaylink, Modifier.fillMaxWidth().alpha(if (way.planning) 0.6f else 1f), icon = "nav")
-                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                        LinkText("Open in ${src.name}", { openMaps() })
-                        if (s.places.isNotEmpty()) LinkText("Save a place", { openSheet("place:new") })
+                    // Two quiet buttons in a row, edge to edge with the main one (Krishna, 12-13: loose links looked off).
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Btn(src.name, { openMaps() }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "map", small = true)
+                        if (s.places.isNotEmpty()) Btn("Save place", { openSheet("place:new") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "pin", small = true)
                     }
                 }
             }
@@ -508,14 +509,14 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
 fun TurnSay(say: String, maneuver: String, exit: Int, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier, maxLines: Int = 2) {
     val c = W.c
     val p = ShortTurn.parts(say, maneuver, exit)
-    val text = androidx.compose.ui.text.buildAnnotatedString {
-        if (p.name.isEmpty()) { withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink)) { append(p.lead) } }
+    // The grey lead on its own line, the road under it a step bigger and bolder (Krishna, 12-13).
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = say.ifEmpty { p.plain } }, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        if (p.name.isEmpty()) Txt(p.lead, style, c.ink, maxLines = maxLines)
         else {
-            withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink3)) { append(p.lead + " ") }
-            withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink)) { append(p.name) }
+            Txt(p.lead, style, c.ink3, maxLines = 1)
+            Txt(p.name, style.copy(fontSize = (style.fontSize.value + 2).sp, lineHeight = if (style.lineHeight.isSp) (style.lineHeight.value + 2).sp else style.lineHeight, fontWeight = FontWeight.SemiBold), c.ink, maxLines = maxLines)
         }
     }
-    Txt(text, style, c.ink, modifier.fillMaxWidth().semantics { contentDescription = say.ifEmpty { p.plain } }, maxLines = maxLines)
 }
 
 /** A dashed hairline, between the turn and its figures. */

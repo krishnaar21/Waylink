@@ -422,7 +422,7 @@ internal fun LookCard(s: AppState, act: SettingsActions) {
                 }
             }
             Box(Modifier.padding(vertical = 14.dp)) { Hairline() }
-            app.waylink.ui.today.CardTitle("Accent") { Txt(Accent.entries.firstOrNull { it.key == s.settings.accent }?.label ?: "", T.rowSub, c.ink3, maxLines = 1) }
+            app.waylink.ui.today.CardTitle("Accent", band = false) { Txt(Accent.entries.firstOrNull { it.key == s.settings.accent }?.label ?: "", T.rowSub, c.ink3, maxLines = 1) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Accent.entries.forEach { a ->
                     val on = s.settings.accent == a.key
@@ -455,33 +455,44 @@ internal fun LookCard(s: AppState, act: SettingsActions) {
 /** A theme as a small preview: its page colour, a card with two ink lines, the name under it. Auto shows its pair split on the diagonal. */
 @Composable
 private fun ThemeTile(t: List<String>, pair: List<String>?, on: Boolean, locked: Boolean, modifier: Modifier) {
+    // A theme as a tiny screen (Krishna, 12-13): page colour, a title bar, a card with a tile, two lines and an accent
+    // button; the picked one gets a ring set off by a gap. Auto splits its light and dark pair on the diagonal.
     val c = W.c
     fun hex(h: String) = Color(android.graphics.Color.parseColor(h))
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
+    val accent = c.accent
     fun colours(k: String) = app.waylink.ui.theme.THEMES.first { it[0] == k }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(58.dp).clip(shape).border(if (on) 2.dp else 1.dp, if (on) c.accent else c.line, shape)) {
-            val a = if (pair != null) colours(pair[0]) else t
-            val b = if (pair != null) colours(pair[1]) else null
-            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
-                fun page(th: List<String>) {
-                    drawRect(hex(th[2]))
-                    val pad = 8.dp.toPx()
-                    drawRoundRect(hex(th[3]), androidx.compose.ui.geometry.Offset(pad, 20.dp.toPx()), androidx.compose.ui.geometry.Size(size.width - pad * 2, size.height - 20.dp.toPx() - pad), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
-                    drawRoundRect(hex(th[4]), androidx.compose.ui.geometry.Offset(pad * 2, size.height - pad * 2 - 10.dp.toPx()), androidx.compose.ui.geometry.Size(26.dp.toPx(), 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
-                    drawRoundRect(hex(th[4]).copy(alpha = 0.4f), androidx.compose.ui.geometry.Offset(pad * 2, size.height - pad * 2 - 3.dp.toPx()), androidx.compose.ui.geometry.Size(18.dp.toPx(), 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
-                }
-                page(a)
-                if (b != null) {
-                    val tri = androidx.compose.ui.graphics.Path().apply { moveTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
-                    clipPath(tri) { page(b) }
+        Box(Modifier.fillMaxWidth().border(2.dp, if (on) c.accent else Color.Transparent, RoundedCornerShape(17.dp)).padding(3.dp)) {
+            Box(Modifier.fillMaxWidth().height(86.dp).clip(shape).border(1.dp, c.inkA(0.08f), shape)) {
+                val a = if (pair != null) colours(pair[0]) else t
+                val b = if (pair != null) colours(pair[1]) else null
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                    fun rr(col: Color, x: Float, y: Float, w: Float, h: Float, r: Float) =
+                        drawRoundRect(col, androidx.compose.ui.geometry.Offset(x.dp.toPx(), y.dp.toPx()), androidx.compose.ui.geometry.Size(w.dp.toPx(), h.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(r.dp.toPx()))
+                    fun page(th: List<String>) {
+                        val ink = hex(th[4])
+                        drawRect(hex(th[2]))
+                        rr(ink.copy(alpha = 0.85f), 9f, 9f, 24f, 4f, 1.5f)
+                        // The card: from 19 down to the bottom padding, full width less 9 a side.
+                        drawRoundRect(hex(th[3]), androidx.compose.ui.geometry.Offset(9.dp.toPx(), 19.dp.toPx()),
+                            androidx.compose.ui.geometry.Size(size.width - 18.dp.toPx(), 40.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()))
+                        rr(ink.copy(alpha = 0.12f), 16f, 26f, 11f, 11f, 3f)
+                        rr(ink.copy(alpha = 0.8f), 32f, 27f, 22f, 3f, 1f)
+                        rr(ink.copy(alpha = 0.3f), 32f, 33f, 15f, 3f, 1f)
+                        rr(accent, 16f, 43f, 26f, 6f, 3f)
+                    }
+                    page(a)
+                    if (b != null) {
+                        val tri = androidx.compose.ui.graphics.Path().apply { moveTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+                        clipPath(tri) { page(b) }
+                    }
                 }
             }
-            if (locked) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(CircleShape).background(c.raised), contentAlignment = Alignment.Center) { Ic("lock", size = 10.dp, tint = c.ink2) }
-            else if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) { Ic("check", size = 11.dp, tint = c.onAccent) }
+            if (locked) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp).clip(CircleShape).background(c.raised), contentAlignment = Alignment.Center) { Ic("lock", size = 10.dp, tint = c.ink2) }
         }
-        Spacer(Modifier.height(6.dp))
-        Txt(t[1], T.rowSub.copy(fontSize = 13.sp, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal), if (on) c.ink else c.ink3, maxLines = 1)
+        Spacer(Modifier.height(8.dp))
+        Txt(t[1], T.rowSub.copy(fontSize = 13.sp, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight(650) else androidx.compose.ui.text.font.FontWeight.Normal), if (on) c.ink else c.ink2, maxLines = 1)
     }
 }
 

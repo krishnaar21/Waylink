@@ -217,7 +217,7 @@ fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (S
     fun e(v: String) = if (flat) null else v
     // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
     ListCard(flat = flat, rows = !flat) {
-        ListRow("Sound effects", if (st.sounds) "Engine start, clicks, revs" else "Off. The app stays silent", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { toggle("sounds") }) })
+        ListRow("Sound effects", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { toggle("sounds") }) })
         Hairline(66.dp)
         // A row with the current style; the sheet shows the styles drawn out (Krishna, 2026-12-12).
         ListRow("Tab bar", d(bar), icon = "grid", end = e(bar), onClick = { open("pick-tabbar") })
