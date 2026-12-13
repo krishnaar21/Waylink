@@ -14,81 +14,92 @@ struct ProfileScreen: View {
         let rides = s.vehicles.sumOfInt { $0.trips.count }
         let now = nowMs()
         Page(bottom: TABBAR_H) {
-            HStack { if !barBack { CircleBtn("back", "Back") { nav.goPage(nil) } }; Spacer() }
-                .frame(height: 44).padding(.top, 4)
-            Gap(46)
-            VStack(spacing: 0) {
-                ZStack(alignment: .bottomTrailing) {
-                    Avatar(key: p.avatar, size: 96, photo: p.photo)
-                    Ic("edit", size: 15, tint: c.ink)
-                        .frame(width: 32, height: 32)
-                        .background(Circle().fill(c.raised).shadow(color: Color(red: 0.06, green: 0.09, blue: 0.14).opacity(0.22), radius: 3, y: 1))
-                        .offset(x: 4, y: 4)
+            // r35 Profile: header with Edit, a card with you and one sentence, then grouped rows with grey icons.
+            PageHead("Your profile", sub: "About you", onBack: { nav.goPage(nil) }) {
+                LinkText("Edit") { nav.openSheet("prof:about") }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 14) {
+                    Avatar(key: p.avatar, size: 56, photo: p.photo)
+                        .pressable(label: "Change picture") { nav.openSheet("avatar") }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Txt(shortName(p.name).ifEmpty("Add your name"), T.rowTitle.with(size: 18, lineHeight: 24), c.ink, maxLines: 1)
+                        Txt([p.city, "Rider since \(dMonthYear(p.since > 0 ? p.since : now))"].filter { !$0.isBlank }.joined(separator: " · "), T.rowSub, c.ink3, maxLines: 1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .pressable(label: "Change picture") { nav.openSheet("avatar") }
-                Gap(15)
-                Txt(shortName(p.name).ifEmpty("Your profile"), T.title, c.ink, maxLines: 1).accessibilityAddTraits(.isHeader)
-                Txt("Rider since \(dMonthYear(p.since > 0 ? p.since : now))", T.subtitle, c.ink3)
+                Hairline().padding(.vertical, 14)
+                sentence([("\(f.num(totalKm)) km", true), (" in ", false), (rides == 1 ? "1 ride" : "\(f.num(rides)) rides", true), (" on ", false),
+                          (s.vehicles.count == 1 ? "1 bike" : "\(s.vehicles.count) bikes", true), (".", false)], ink: c.ink, grey: c.ink3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxWidth: .infinity)
+            .padding(16)
+            .card(20)
             Gap(12)
-            Stat3(cells: [("Bikes", "\(s.vehicles.count)", ""), ("Ridden", f.short(totalKm), "km"), ("Rides", f.short(Double(rides)), "")])
-
-            ProfCard(title: "About you", onEdit: { nav.openSheet("prof:about") },
-                     rows: [("Name", p.name), ("Phone", p.phone), ("Email", p.email), ("City", p.city)])
-            ProfCard(title: "Driving licence", onEdit: { nav.openSheet("prof:licence") },
-                     rows: [("Licence number", p.licenceNo), ("Valid till", p.licenceExpiry.map { dFull($0) } ?? "")])
-            if let exp = p.licenceExpiry, exp - now < 60 * DAY_MS {
-                Txt((exp < now ? "Your licence has expired." : "Your licence expires soon.") + (s.country.code == "IN" ? " Renew it on Parivahan." : ""),
-                    T.row.with(size: 13.5), c.red)
-                    .padding(.leading, 4).padding(.top, 8)
+            ProfRows(title: "About you", rows: [
+                ("user", "Name", p.name, "prof:about"), ("phone", "Phone", maskPhone(p.phone), "prof:about"),
+                ("mail", "Email", p.email, "prof:about"), ("home", "City", p.city, "prof:about"),
+            ])
+            Gap(12)
+            ProfRows(title: "Medical ID", help: { nav.help("medical") }, rows: [
+                ("drop", "Blood group", p.blood, "prof:medical"), ("heart", "Allergies & notes", p.medical.isBlank ? "None" : p.medical, "prof:medical"),
+                ("phone", "Emergency contact", p.iceName.ifBlank(p.icePhone), "prof:medical"),
+            ])
+            Gap(12)
+            VStack(alignment: .leading, spacing: 0) {
+                CardTitle("Driving licence")
+                HStack(spacing: 12) {
+                    IconTile("doc", size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Txt(p.licenceNo.ifBlank("Add your licence"), T.rowTitle, p.licenceNo.isBlank ? c.ink3 : c.ink, maxLines: 1)
+                        if let exp = p.licenceExpiry {
+                            Txt((exp < now ? "Expired " : "Valid till ") + dFull(exp), T.rowSub, exp - now < 60 * DAY_MS ? c.red : c.ink3, maxLines: 1)
+                        }
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    Ic("chev", size: 15, tint: c.ink4)
+                }
+                .contentShape(Rectangle())
+                .pressable(label: "Driving licence", scale: 0.99) { nav.openSheet("prof:licence") }
             }
-            ProfCard(title: "Medical ID", help: { nav.help("medical") }, onEdit: { nav.openSheet("prof:medical") },
-                     rows: [("Blood group", p.blood), ("Allergies & notes", p.medical),
-                            ("Emergency contact", [p.iceName, p.icePhone].filter { !$0.isBlank }.joined(separator: " · "))],
-                     noneFor: "Allergies & notes")
-
-            SectionGap()
-            HStack(spacing: 12) {
-                Ic("lock", size: 17, tint: c.ink3)
-                Txt("Stays on this phone.", T.row.with(size: 14.5, lineHeight: 23.2), c.ink2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, 18).padding(.vertical, 16)
-            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(c.inkA(0.16), style: StrokeStyle(lineWidth: 1.5, dash: [4.5, 4.5])))
+            .padding(16)
+            .card(20)
         }
+    }
+
+    private func maskPhone(_ n: String) -> String {
+        let d = n.filter { !$0.isWhitespace }
+        guard d.count > 6 else { return n }
+        return String(d.prefix(5)) + "•• ••••" + String(d.suffix(2))
     }
 }
 
-private struct ProfCard: View {
+/// A titled card of profile rows: grey icon, label, the value on the right, and a chevron (r35).
+private struct ProfRows: View {
     let title: String
     var help: (() -> Void)? = nil
-    let onEdit: () -> Void
-    let rows: [(String, String)]
-    var noneFor: String? = nil
+    let rows: [(String, String, String, String)]
+    @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
-
     var body: some View {
-        SectionGap()
-        SectionHead(title, help: help) { LinkText("Edit", action: onEdit).accessibilityLabel("Edit \(title)") }
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle(title) { if let help { Ic("info", size: 15, tint: c.ink3).pressable(label: "About \(title)", action: help) } }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 if i > 0 { Hairline() }
-                let blank = r.1.isBlank
-                HStack(spacing: 14) {
-                    Txt(r.0, T.row, c.ink3, maxLines: 1)
-                    Txt(blank ? (r.0 == noneFor ? "None" : "Add") : r.1,
-                        T.row.with(size: 15, weight: blank ? 400 : 500, lineHeight: 22.5), blank ? c.ink4 : c.ink, maxLines: 1)
-                        .multilineTextAlignment(.trailing)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
+                HStack(spacing: 12) {
+                    IconTile(r.0, size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                    Txt(r.1, T.rowTitle, c.ink, maxLines: 1)
+                    Spacer(minLength: 8)
+                    Txt(r.2.isBlank ? "Add" : r.2, T.rowSub.with(size: 14), r.2.isBlank ? c.ink4 : c.ink3, maxLines: 1)
+                    Ic("chev", size: 15, tint: c.ink4)
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 9)
+                .contentShape(Rectangle())
+                .pressable(label: "\(r.1), \(r.2.isBlank ? "add" : r.2)", scale: 0.99) { nav.openSheet(r.3) }
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 4)
+        .padding(16)
         .card(20)
-        .pressable(label: title, action: onEdit)
     }
 }
+

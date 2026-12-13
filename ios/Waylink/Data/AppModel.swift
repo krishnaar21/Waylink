@@ -159,7 +159,7 @@ final class AppModel: ObservableObject {
     func hideLoading() { live.loading = nil }
     func showOnboarding(_ on: Bool) { sound.click(on); live.onbTest = on }
     func setScenario(_ k: String?) {
-        let kind = (k == "empty" || k == "edge") ? k : nil
+        let kind = (k == "empty" || k == "edge" || k == "demo") ? k : nil
         sound.click(true)
         if let kind {
             let real = realState ?? s

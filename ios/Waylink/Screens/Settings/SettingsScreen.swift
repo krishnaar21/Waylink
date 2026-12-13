@@ -208,7 +208,7 @@ private struct DevCard: View {
                     Txt("Your data is safe", T.eyebrow, c.ink3)
                 }
                 Gap(12)
-                SegPills(items: [("real", "My data"), ("empty", "Empty"), ("edge", "Edge cases")], on: live.scenario ?? "real") { k in m.setScenario(k == "real" ? nil : k) }
+                SegPills(items: [("real", "My data"), ("demo", "Demo"), ("empty", "Empty"), ("edge", "Edge")], on: live.scenario ?? "real") { k in m.setScenario(k == "real" ? nil : k) }
                 Hint("Preview only. Nothing is saved.")
             }
             .padding(18)

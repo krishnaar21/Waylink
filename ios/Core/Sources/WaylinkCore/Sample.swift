@@ -115,6 +115,7 @@ public func scenarioState(_ kind: String, _ base: AppState, now: Int = nowMs()) 
     let day = DAY_MS
     var f = freshState(now: now); f.onboarded = true; f.settings = base.settings
     if kind == "empty" { f.profile.name = ""; return f }
+    if kind == "demo" { return demoState(f, now: now) }
     var profile = f.profile
     profile.name = "Venkataraghavan Subramaniam"; profile.city = "Thiruvananthapuram"; profile.blood = "AB−"
     profile.medical = "Allergic to penicillin, sulfa drugs and bee stings. Carries an EpiPen in the left jacket pocket."
@@ -178,4 +179,29 @@ private func edgeFuel(_ now: Int) -> [FuelEntry] {
         let litres = [13.0, 12.62, 0.4, 9.87, 11.5][i % 5]
         return FuelEntry(ts: now - (45 + i * 6) * day, odo: 199300 - Double(i) * 330, litres: litres, cost: Double((litres * (98.4 + Double(i) * 0.35)).roundL), full: i % 5 != 2)
     }
+}
+
+/// Demo data for trying every screen: the sample garage plus saved places, papers (insurance ending soon), parking,
+/// WhatsApp alerts and a richer alert log. Preview only, never saved.
+public func demoState(_ base: AppState, now: Int = nowMs()) -> AppState {
+    var s = Sample.seed(base, now: now)
+    s.sample = false
+    let day = DAY_MS
+    s.places = [
+        Place(name: "Home", kind: "home", lat: 12.9784, lng: 77.6408, address: "12th Main, Indiranagar", added: now - 300 * day),
+        Place(name: "Work", kind: "work", lat: 12.9352, lng: 77.6245, address: "Koramangala 5th Block", added: now - 290 * day),
+        Place(name: "Chai stop", kind: "pin", lat: 13.3702, lng: 77.6835, address: "Nandi Hills Road", added: now - 40 * day),
+    ]
+    if var v = s.vehicles.first {
+        v.parking = Parking(lat: 12.9719, lng: 77.6412, ts: now - 2 * 3_600_000, address: "100 Feet Road, Indiranagar")
+        s.vehicles[0] = v
+        s.glove = [
+            GloveDoc(slot: "\(v.id):rc", name: "rc.jpg", type: "image/jpeg", added: now - 300 * day, expiry: now + 2600 * day),
+            GloveDoc(slot: "\(v.id):insurance", name: "insurance.pdf", type: "application/pdf", added: now - 350 * day, expiry: now + 12 * day),
+            GloveDoc(slot: "\(v.id):puc", name: "puc.jpg", type: "image/jpeg", added: now - 100 * day, expiry: now + 520 * day),
+            GloveDoc(slot: "rider:licence", name: "licence.jpg", type: "image/jpeg", added: now - 300 * day, expiry: now + 2000 * day),
+        ]
+    }
+    s.alerts.wa = [NamedEvent(name: "Priya", ts: now - 2 * 3_600_000), NamedEvent(name: "Rohan", ts: now - 50 * 60_000)]
+    return s
 }

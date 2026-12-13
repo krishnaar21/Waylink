@@ -207,7 +207,7 @@ struct PreviewBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Ic("flask", size: 17, tint: c.amber)
-            Txt("Previewing \(kind == "empty" ? "the empty state" : "edge cases"). Nothing is saved.", T.row, c.ink).frame(maxWidth: .infinity, alignment: .leading)
+            Txt("Previewing \(kind == "empty" ? "the empty state" : kind == "demo" ? "demo data" : "edge cases"). Nothing is saved.", T.row, c.ink).frame(maxWidth: .infinity, alignment: .leading)
             Chip("Exit", action: onExit)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)

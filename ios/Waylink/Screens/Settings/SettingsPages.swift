@@ -198,6 +198,11 @@ private struct HelpPage: View {
         ListCard {
             ListRow("Questions and answers", desc: "Pairing, fuel, weather, privacy", icon: "info") { nav.openSheet("faq") }
             Hairline(start: 66)
+            // A full made-up garage to try every screen; your own data comes back on Exit (Krishna, 2026-12-13).
+            ListRow("Try with demo data", desc: m.live.scenario == "demo" ? "On · tap to go back to yours" : "Two bikes, rides, papers, alerts", icon: "play") {
+                m.setScenario(m.live.scenario == "demo" ? nil : "demo"); nav.goPage(nil); nav.goTab(.today)
+            }
+            Hairline(start: 66)
             ListRow("Report a problem", desc: "Copy your app details and tell us", icon: "flag") { nav.openSheet("report") }
             Hairline(start: 66)
             ListRow("About Waylink", desc: "Version, credits and licences", icon: "heart") { nav.openSheet("about") }
