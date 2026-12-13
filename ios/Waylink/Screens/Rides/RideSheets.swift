@@ -11,6 +11,9 @@ func rideSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "trip-detail":
         guard let t = v.trips.first(where: { $0.id == arg }) else { return nil }
         return SheetSpec(t.title, nil) { TripBody(id: t.id) }
+    case "rides-all":
+        // Every ride in one sheet, opened from the Last ride card (Krishna, 12-13: room for the charts on the page).
+        return SheetSpec("Your rides", "\(plural(v.trips.count, "ride", "rides")) · newest first") { AllRidesBody() }
     case "trip-rename":
         guard let t = v.trips.first(where: { $0.id == arg }) else { return nil }
         return SheetSpec("Name this ride", "Ride") { RenameBody(trip: t) }
@@ -149,5 +152,25 @@ private struct RenameBody: View {
             Btn("Save", fill: true) { m.renameTrip(trip.id, name); nav.back() }
         }
         .onAppear { guard !loaded else { return }; loaded = true; name = trip.title }
+    }
+}
+
+private struct AllRidesBody: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @State private var shown = 24
+    var body: some View {
+        let v = m.s.vehicle, f = m.fmt()
+        ListCard(rows: true) {
+            LazyVStack(spacing: 0) {
+                ForEach(Array(v.trips.prefix(shown).enumerated()), id: \.element.id) { i, t in
+                    if i > 0 { Hairline() }
+                    EarlierRow(t: t, f: f) { nav.open("trip-detail:\(t.id)") }
+                }
+            }
+        }
+        .task(id: v.trips.count) {
+            while shown < v.trips.count { try? await Task.sleep(nanoseconds: 16_000_000); shown += 24 }
+        }
     }
 }

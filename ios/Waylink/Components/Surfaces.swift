@@ -78,9 +78,9 @@ struct SheetFrame<Content: View>: View {
                 CircleBtn("x", "Close", size: 40, flat: true, iconSize: 20, action: onClose)
             }
             .frame(minHeight: 42)
-            // One side inset for the whole sheet (Krishna, 12-13): the round buttons line up with the cards' edges (22), and the
-            // title starts where card content starts (22 + 16).
-            .padding(.leading, onBack != nil ? 22 : 38).padding(.trailing, 22).padding(.bottom, 12)
+            // One header row edge to edge with the cards (Krishna, 12-13, round 2): title and round buttons line up with the
+            // cards' edges at 22, with a smaller gap down to the content.
+            .padding(.horizontal, 22).padding(.bottom, 6)
             (y > 0 ? c.line : Color.clear).frame(height: 1)
         }
         .contentShape(Rectangle())

@@ -233,7 +233,7 @@ private struct GloveBody: View {
                     let exp = d?.expiry
                     let desc: String = d == nil ? "Not added · \(sw.1)" : exp.map { ($0 < now ? "Expired " : "Valid till ") + dFull($0) } ?? "Added \(dShort(d!.added))"
                     HStack(spacing: 12) {
-                        IconTile("doc", size: 36, radius: 11, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                        IconTile("doc", size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
                         VStack(alignment: .leading, spacing: 0) {
                             Txt(DOC_NAMES[sw.0.substringAfter(":")] ?? "Document", T.rowTitle, c.ink, maxLines: 1)
                             Txt(desc, T.rowSub, c.ink3, maxLines: 1)

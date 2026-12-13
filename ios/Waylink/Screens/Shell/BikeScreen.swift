@@ -25,7 +25,7 @@ struct BikeScreen: View {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             Txt(vehicleTitle(s), T.rowTitle.with(size: 21, weight: 650, lineHeight: 26), c.ink, maxLines: 1)
-                            Circle().fill(c.inkA(0.06)).frame(width: 24, height: 24).overlay(Ic("updown", size: 14, tint: c.ink2))
+                            Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(c.ink2).accessibilityHidden(true) // one thick chevron (Krishna, 12-13)
                         }
                         .contentShape(Rectangle())
                         .pressable(label: "Switch vehicle") { nav.openSheet("garage") }

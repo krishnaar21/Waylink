@@ -73,7 +73,7 @@ struct LogbookScreen: View {
                         if ads && i == 3 { Hairline(); AdRow(slot: 2, start: 0) }
                         if i > 0 { Hairline() }
                         HStack(spacing: 12) {
-                            IconTile("wrench", size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                            IconTile("wrench", size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
                             VStack(alignment: .leading, spacing: 1) {
                                 Txt(r.title, T.rowTitle, c.ink, maxLines: 1)
                                 Txt(([r.workshop.substringBefore(",")].filter { !$0.isBlank } + [dShort(r.date), "\(f.short(r.odo)) km"]).joined(separator: " · "), T.rowSub.with(size: 12.5), c.ink3, maxLines: 1)

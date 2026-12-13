@@ -36,6 +36,15 @@ extension View {
     }
 }
 
+/// Room at the top of a page while the refresh wheel spins; it eases away when the wheel is done.
+private struct PullHold: View {
+    @ObservedObject var st: PullState
+    var body: some View {
+        Color.clear.frame(height: st.busy ? 66 : 0)
+            .animation(st.busy ? .easeOut(duration: 0.15) : .easeInOut(duration: 0.3), value: st.busy)
+    }
+}
+
 /// A page that comes back from under a sliding page is already in place: no rise as it appears.
 @MainActor enum PageRise {
     private static var until = Date.distantPast
@@ -57,7 +66,11 @@ struct Page<Content: View>: View {
 
     var body: some View {
         ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 0) { content() }
+            VStack(alignment: .leading, spacing: 0) {
+                // While the pull wheel spins, the page stays pulled down under it (Krishna, 12-13).
+                if let pull { PullHold(st: pull) }
+                content()
+            }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 16).padding(.top, 20).padding(.bottom, bottom + 40)
                 .offset(y: risen ? 0 : 10)
@@ -208,6 +221,13 @@ extension EnvironmentValues {
 }
 
 /// .li: icon tile, title and description, and an end value with a chevron.
+/// One icon tile size across the app (Krishna, 12-13): every row's grey tile is 44 with a 21 icon.
+enum Tile {
+    static let size: CGFloat = 44
+    static let radius: CGFloat = 13
+    static let icon: CGFloat = 21
+}
+
 struct ListRow<Trailing: View>: View {
     let title: String
     var desc: String? = nil
@@ -234,25 +254,27 @@ struct ListRow<Trailing: View>: View {
         if wRows { wRow } else { classic }
     }
 
-    /// r35 .w-rows row: 36 grey tile, 15.5 title, 13 grey sub, end value and chevron; 11 above and below.
+    /// Widget rows: the same tile, type and spacing as the classic rows, so every list card reads alike (Krishna, 12-13:
+    /// the Recent card looked odd beside the card above it); only the card's own 16 side padding differs.
     @ViewBuilder private var wRow: some View {
-        let row = HStack(spacing: 12) {
+        let row = HStack(spacing: 0) {
             if let icon {
-                IconTile(icon, size: 36, radius: 9, iconSize: 17, bg: danger ? c.tintRed : c.inkA(0.06), tint: danger ? c.red : c.ink2)
+                IconTile(icon, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: danger ? c.tintRed : c.inkA(0.06), tint: danger ? c.red : c.ink2)
+                Spacer().frame(width: 14)
             }
-            VStack(alignment: .leading, spacing: 1) {
-                Txt(title, T.body.with(size: 15.5, weight: 550, lineHeight: 21), danger ? c.red : c.ink, maxLines: 2)
-                if let desc { Txt(desc, T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 2) }
+            VStack(alignment: .leading, spacing: 0) {
+                Txt(title, T.body.with(lineHeight: 22.4), danger ? c.red : c.ink, maxLines: 2)
+                if let desc { Txt(desc, T.row.with(lineHeight: 20.3), c.ink3, maxLines: 2).padding(.top, 3) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 6) {
-                if let end { Txt(end, T.row.with(size: 14), c.ink3, maxLines: 1) }
+                if let end { Txt(end, T.row.with(size: 15), c.ink3, maxLines: 1).padding(.leading, 8) }
                 trailing()
-                if onClick != nil && chevron { Ic("chev", size: 14, tint: c.ink4) }
+                if onClick != nil && chevron { Ic("chev", size: 15, tint: c.ink3) }
             }
         }
         .frame(minHeight: 36)
-        .padding(.vertical, 11)
+        .padding(.vertical, 12)
         if let onClick { row.rowPress(label: title, action: onClick) } else { row }
     }
 
@@ -260,9 +282,8 @@ struct ListRow<Trailing: View>: View {
         let row = HStack(spacing: 0) {
             if let icon {
                 // With a second line, the tile is as tall as the two lines of text, so the row looks balanced (Krishna, 2026-12-12).
-                let tall: CGFloat = desc == nil ? 44 : compact ? 42 : 46
-                let large = big || desc != nil
-                IconTile(icon, size: large ? tall : 36, radius: large ? 13 : 10, iconSize: large ? 22 : 19,
+                // A little bigger in Settings (Krishna, 12-13): 42 for one line, 46 with a second.
+                IconTile(icon, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon,
                          bg: danger ? c.tintRed : c.inkA(0.06), tint: danger ? c.red : c.ink2) // grey icons on cards (Krishna, 2026-12-13)
                 Spacer().frame(width: 14)
             }

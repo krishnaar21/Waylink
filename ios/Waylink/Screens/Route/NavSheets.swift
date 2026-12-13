@@ -358,7 +358,7 @@ private struct PlaceOpenBody: View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             HStack(spacing: 12) {
-                IconTile(placeIcon(p), size: 38)
+                IconTile(placeIcon(p), size: Tile.size, radius: Tile.radius, iconSize: Tile.icon)
                 VStack(alignment: .leading, spacing: 0) {
                     Txt(placeLine(p), T.rowTitle.with(size: 14), c.ink, maxLines: 2)
                     Txt(exact ? "Exact spot · goes straight there" : link ? "Map link · goes to its pin" : "Address · Waylink looks it up", T.rowSub, c.ink3, maxLines: 1)

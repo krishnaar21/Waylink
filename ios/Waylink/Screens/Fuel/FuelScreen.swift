@@ -114,7 +114,7 @@ struct FuelScreen: View {
                         if ads && i == 3 { Hairline(); AdRow(slot: 3, start: 0) }
                         if i > 0 { Hairline() }
                         HStack(spacing: 12) {
-                            IconTile("fuel", size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                            IconTile("fuel", size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
                             VStack(alignment: .leading, spacing: 1) {
                                 Txt("\(f.num(e.litres, 1)) L · \(cur)\(f.num(e.cost))", T.body.with(size: 15.5, weight: 550), c.ink, maxLines: 1)
                                 Txt("\(when(e.ts, f)) · \(f.num(e.odo)) km" + (kmplById[e.id].map { " · \(f.num($0, 1)) km/L" } ?? ""), T.rowSub.with(size: 13), c.ink3, maxLines: 1)

@@ -49,7 +49,7 @@ struct ProfileScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Driving licence")
                 HStack(spacing: 12) {
-                    IconTile("doc", size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                    IconTile("doc", size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
                     VStack(alignment: .leading, spacing: 1) {
                         Txt(p.licenceNo.ifBlank("Add your licence"), T.rowTitle, p.licenceNo.isBlank ? c.ink3 : c.ink, maxLines: 1)
                         if let exp = p.licenceExpiry {
@@ -87,7 +87,7 @@ private struct ProfRows: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 if i > 0 { Hairline() }
                 HStack(spacing: 12) {
-                    IconTile(r.0, size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+                    IconTile(r.0, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
                     Txt(r.1, T.rowTitle, c.ink, maxLines: 1)
                     Spacer(minLength: 8)
                     Txt(r.2.isBlank ? "Add" : r.2, T.rowSub.with(size: 14), r.2.isBlank ? c.ink4 : c.ink3, maxLines: 1)

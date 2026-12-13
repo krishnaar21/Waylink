@@ -74,38 +74,15 @@ struct RidesScreen: View {
                 EmptyCard(title: "No rides yet", text: "Your first ride shows up here, route and all.")
             } else if embedded, let last = v.trips.first {
                 // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.
-                LastRide(t: last, f: f) { nav.openSheet("trip-detail:\(last.id)") }
-                Gap(12)
                 let cal = Calendar.current
                 let mStart = Int((cal.date(from: cal.dateComponents([.year, .month], from: Date())) ?? Date()).timeIntervalSince1970 * 1000)
                 let mo = periodStats(v.trips, from: mStart)
                 let mName = Date().formatted(.dateTime.month(.wide))
-                VStack(alignment: .leading, spacing: 0) {
-                    CardTitle("Earlier") { Txt(plural(v.trips.count - 1, "ride", "rides"), T.rowSub, c.ink3) }
-                        .padding(.horizontal, 16).padding(.top, 16)
-                    if v.trips.count > 1 {
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(v.trips.dropFirst().prefix(shown).enumerated()), id: \.element.id) { i, t in
-                                if i > 0 { Hairline() }
-                                EarlierRow(t: t, f: f) { nav.openSheet("trip-detail:\(t.id)") }
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                    } else {
-                        Txt("Older rides show up here.", T.rowSub, c.ink3).padding(.horizontal, 16).padding(.vertical, 10)
-                    }
-                    sentence([("\(mName) so far: ", false), ("\(f.num(mo.km, mo.km < 100 ? 1 : 0)) km", true), (" over ", false),
-                              (plural(mo.rides, "ride", "rides"), true), (", \(dur(mo.sec)) in the saddle.", false)], ink: c.ink, grey: c.ink3)
-                        .lineSpacing(3)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(16)
-                        .trayBg()
-                        .padding(.top, 6)
-                }
-                .card(20)
-                .task(id: v.trips.count) {
-                    while shown < v.trips.count { try? await Task.sleep(nanoseconds: 16_000_000); shown += 24 }
-                }
+                // The rest of the rides live in a sheet, so the charts sit higher (Krishna, 12-13).
+                LastRide(t: last, f: f, count: v.trips.count,
+                         month: sentence([("\(mName) so far: ", false), ("\(f.num(mo.km, mo.km < 100 ? 1 : 0)) km", true), (" over ", false),
+                                          (plural(mo.rides, "ride", "rides"), true), (", \(dur(mo.sec)) in the saddle.", false)], ink: c.ink, grey: c.ink3),
+                         all: { nav.openSheet("rides-all") }) { nav.openSheet("trip-detail:\(last.id)") }
             } else {
                 // Every ride is listed, but only the first screenful draws on the frame the tab opens.
                 LazyVStack(spacing: 0) {
@@ -177,11 +154,25 @@ struct RidesScreen: View {
 private struct LastRide: View {
     let t: Trip
     let f: Fmt
+    var count = 1
+    var month: Text? = nil
+    var all: () -> Void = {}
     let action: () -> Void
     @Environment(\.w) private var c
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CardTitle("Last ride") { Txt("Details", T.rowSub.with(weight: 500), c.ink3) }
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle("Last ride") {
+                if count > 1 {
+                    HStack(spacing: 4) {
+                        Txt("All \(count)", T.rowSub.with(weight: 600), c.ink, maxLines: 1)
+                        Ic("chev", size: 13, tint: c.ink3)
+                    }
+                    .padding(.horizontal, 10).frame(height: 28)
+                    .background(c.inkA(0.06), in: Capsule())
+                    .pressable(label: "All \(count) rides", action: all)
+                }
+            }
             RouteMap(pts: t.pts).frame(height: 168)
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             Txt(t.title, T.rowTitle.with(size: 17, lineHeight: 23), c.ink, maxLines: 1).padding(.top, 12)
@@ -194,9 +185,16 @@ private struct LastRide: View {
             }
         }
         .padding(16)
-        .card(20)
         .contentShape(Rectangle())
         .pressable(label: "Last ride, \(t.title)", scale: 0.99, action: action)
+            if let month {
+                month.lineSpacing(3)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .trayBg()
+            }
+        }
+        .card(20)
     }
     private func cell(_ label: String, _ v: String, _ unit: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -208,7 +206,7 @@ private struct LastRide: View {
 }
 
 /// An earlier ride (r35): a small track tile, the name, day and time, and the distance on the right.
-private struct EarlierRow: View {
+struct EarlierRow: View {
     let t: Trip
     let f: Fmt
     let action: () -> Void

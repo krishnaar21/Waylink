@@ -499,6 +499,12 @@ func buildSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
             Gap(8)
             Btn("Keep them", kind: .line, fill: true) { nav.close() }
         }
+    case "alert-item":
+        // A notification on Alerts opens what it was (Krishna, 12-13: taps went nowhere).
+        let parts = arg.split(separator: "|", maxSplits: 2).map(String.init)
+        guard parts.count == 3, let ts = Int(parts[1]) else { return nil }
+        let nt = NT[parts[0]] ?? NT["call"]!
+        return SheetSpec(parts[0] == "button" ? "Handlebar" : shortName(parts[2]), nt.1) { AlertItemBody(kind: parts[0], ts: ts, nt: nt) }
     case "help":
         guard let h = HELP[arg] else { return nil }
         return SheetSpec(h.title, h.eyebrow) { HelpBody(key: arg, h: h) { nav.close() } }
@@ -566,8 +572,8 @@ private struct TabBar: View {
                         // Folded: the current tab alone in its pill (the same pill, so it morphs); a tap opens the bar.
                         Button { if sub { onBack() } else { fold.set(false) } } label: {
                             ZStack {
-                                Circle().fill(!on ? c.card : c.dark ? c.inkA(0.16) : c.ink).frame(width: 53, height: 53).matchedGeometryEffect(id: "fpill", in: pill)
-                                TabIcon(icon: sub ? "back" : on ? current.icon : "today", tint: on && !c.dark ? c.bg : c.ink, size: 26)
+                                Circle().fill(!on ? c.card : c.inkA(c.dark ? 0.14 : 0.08)).frame(width: 53, height: 53).matchedGeometryEffect(id: "fpill", in: pill)
+                                TabIcon(icon: sub ? "back" : on ? current.icon : "today", tint: c.ink, size: 26)
                             }
                             .overlay(alignment: .topTrailing) {
                                 if let pip = Tab.bar.lazy.compactMap(pipFor).first {
@@ -688,13 +694,14 @@ private struct FloatTabItem: View {
                 if on {
                     // Fills its slot, so the first and last pills sit 8 from the bar's edge, as from its top and bottom.
                     // Dark themes: a raised pill, not a white one (Krishna, 2026-12-12).
-                    Capsule().fill(c.dark ? c.inkA(0.16) : c.ink).frame(height: 53)
+                    // A subtle pill, the other tabs light (Krishna, 12-13).
+                    Capsule().fill(c.inkA(c.dark ? 0.14 : 0.08)).frame(height: 53)
                         .matchedGeometryEffect(id: "fpill", in: pill)
                 }
-                TabIcon(icon: t.icon, tint: on ? (c.dark ? c.ink : c.bg) : c.ink3, size: 26)
+                TabIcon(icon: t.icon, tint: on ? c.ink : c.ink4, size: 26)
                     .overlay(alignment: .topLeading) {
                         if let pip {
-                            Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(on && !c.dark ? c.ink : c.card))
+                            Circle().fill(pip).frame(width: 6, height: 6).padding(2).background(Circle().fill(c.card))
                                 .offset(x: 19, y: -2)
                         }
                     }
@@ -876,7 +883,7 @@ private struct SosSheet: View {
 
     private func tel(_ n: String, _ t: String, _ d: String, _ ic: String, red: Bool = false) -> some View {
         HStack(spacing: 12) {
-            IconTile(ic, size: 36, radius: 9, iconSize: 17, bg: red ? c.tintRed : c.inkA(0.06), tint: red ? c.red : c.ink2)
+            IconTile(ic, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: red ? c.tintRed : c.inkA(0.06), tint: red ? c.red : c.ink2)
             VStack(alignment: .leading, spacing: 1) {
                 Txt(t, T.body.with(size: 15.5, weight: 550, lineHeight: 21), c.ink, maxLines: 1)
                 Txt(d, T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 1)
@@ -945,6 +952,30 @@ final class ClearBlurView: UIVisualEffectView {
             } else {
                 v.isHidden = true
             }
+        }
+    }
+}
+
+private struct AlertItemBody: View {
+    let kind: String
+    let ts: Int
+    let nt: (String, String, String)
+    @EnvironmentObject var nav: Shell
+    @Environment(\.w) private var c
+    var body: some View {
+        ListCard(rows: true) {
+            ListRow(nt.1, desc: nt.2, icon: nt.0, chevron: false)
+            Hairline()
+            ListRow("\(dMed(ts)), \(tShort(ts))", desc: "When it reached your bike", icon: "clock", chevron: false)
+        }
+        Gap(16)
+        VStack(spacing: 8) {
+            switch kind {
+            case "wa", "reply": Btn("Open WhatsApp", icon: "chat", fill: true) { nav.close(); WhatsAppApp.open(nav) }
+            case "sms": Btn("Open Messages", icon: "mail", fill: true) { nav.close(); if let u = URL(string: "sms:") { UIApplication.shared.open(u) } }
+            default: EmptyView()
+            }
+            Btn("Done", kind: .soft, fill: true) { nav.close() }
         }
     }
 }

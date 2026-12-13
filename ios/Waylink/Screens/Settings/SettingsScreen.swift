@@ -75,6 +75,13 @@ struct SettingsScreen: View {
         m.toast(on ? "Developer tools are on, at the end of Settings." : "Developer tools are hidden.")
     }
 
+    /// Hide: also leaves a running preview (demo data), which kept the card on screen (Krishna, 12-13).
+    private func hideDev() {
+        if m.live.scenario != nil { m.setScenario(nil) }
+        if m.s.settings.devUnlocked { m.toggleSetting("devUnlocked") }
+        m.toast("Developer tools are hidden.")
+    }
+
     var body: some View {
         let s = m.s, live = m.live, f = m.fmt(), v = s.vehicle, st = s.settings
         let conn = connText(s, live)
@@ -118,7 +125,7 @@ struct SettingsScreen: View {
             }
             .environment(\.bigRowIcons, false)
 
-            if st.devUnlocked || live.scenario != nil { DevCard(unlock: unlockDev) }
+            if st.devUnlocked || live.scenario != nil { DevCard(unlock: hideDev) }
 
             // footer.about: 36 + 15vh down, the Loop wordmark, version in the body face, legal line
             Gap(36 + UIScreen.main.bounds.height * 0.15)
@@ -311,7 +318,7 @@ private struct PcRow: View {
     @Environment(\.w) private var c
     var body: some View {
         HStack(spacing: 12) {
-            IconTile(row.0, size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+            IconTile(row.0, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
             VStack(alignment: .leading, spacing: 1) {
                 Txt(row.1, T.rowSub, c.ink3, maxLines: 1)
                 Txt(row.2, T.rowTitle, c.ink, maxLines: row.1 == "Medical notes" ? 3 : 1)
@@ -344,49 +351,90 @@ struct LookCard: View {
         let sysDark = UIScreen.main.traitCollection.userInterfaceStyle == .dark
         let sup = s.settings.supporter
         let pair = sup ? ["sketch", "sketchdark"] : ["paper", "obsidian"]
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 12) {
-                    IconTile("palette", size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Txt("Match the phone", T.body.with(size: 15.5, weight: 550, lineHeight: 21), c.ink, maxLines: 1)
-                        Txt(!auto ? "Off. Pick a theme below" : sup ? "Paper by day, Paper dark at night" : "Light by day, Dark at night", T.row.with(size: 13, lineHeight: 18), c.ink3, maxLines: 2)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    WSwitch(on: auto, label: "Match the phone") { m.setTheme(auto ? (sysDark ? pair[1] : pair[0]) : "auto") }
-                }
-                // Compact swatches: page colour with a card chip and an ink line. Auto on shows its pair, read-only.
-                Gap(16)
-                HStack(spacing: 0) {
-                    ForEach(THEMES.filter { $0[0] != "auto" }, id: \.self) { t in
-                        let key = t[0], label = t[1]
-                        let locked = PREMIUM_THEMES.contains(key) && !sup
-                        let on = auto ? key == (sysDark ? pair[1] : pair[0]) : s.settings.theme == key
-                        let dim = auto && !pair.contains(key)
-                        VStack(spacing: 6) {
-                            ThemeDot(t: t, on: on, locked: locked)
-                            Txt(label, T.rowSub.with(size: 12, weight: on ? 600 : 400, lineHeight: 16), on ? c.ink : c.ink3, maxLines: 1)
+        let nowKey = sysDark ? pair[1] : pair[0]
+        let nowName = THEMES.first { $0[0] == nowKey }?[1] ?? ""
+        let accent = Accent.allCases.first { $0.rawValue == s.settings.accent }
+        // Redesign (Krishna, 12-13: the Match-the-phone switch looked off): Auto is simply the first theme tile, beside
+        // the others, in a 3-column grid of small previews with full names; then the accents.
+        VStack(alignment: .leading, spacing: 0) {
+            CardTitle("Theme") { Txt(auto ? "Auto · \(nowName) now" : (THEMES.first { $0[0] == s.settings.theme }?[1] ?? ""), T.rowSub, c.ink3, maxLines: 1) }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                ForEach(THEMES, id: \.self) { t in
+                    let key = t[0]
+                    let locked = PREMIUM_THEMES.contains(key) && !sup
+                    let on = s.settings.theme == key
+                    ThemeTile(t: t, pair: key == "auto" ? pair : nil, on: on, locked: locked)
+                        .pressable(label: locked ? "\(t[1]), for supporters" : key == "auto" ? "Auto, follows the phone" : t[1], scale: 0.95) {
+                            if locked { nav.openSheet("paper") } else { m.setTheme(key) }
                         }
-                        .frame(width: 58)
-                        .opacity(dim ? 0.4 : 1)
-                        .pressable(label: locked ? "\(label), for supporters" : label, scale: 0.9) { if locked { nav.openSheet("paper") } else { m.setTheme(key) } }
                         .accessibilityAddTraits(on ? .isSelected : [])
-                        if t != THEMES.last { Spacer(minLength: 0) }
-                    }
-                }
-                Gap(16)
-                Txt("Accent", T.rowSub.with(weight: 600), c.ink3)
-                Gap(10)
-                HStack(spacing: 0) {
-                    ForEach(Accent.allCases, id: \.self) { a in
-                        AccentDot(a: a, on: s.settings.accent == a.rawValue) { m.setAccent(a.rawValue) }
-                        if a != Accent.allCases.last { Spacer(minLength: 0) }
-                    }
                 }
             }
-            .padding(16)
+            Hairline().padding(.vertical, 14)
+            CardTitle("Accent") { Txt(accent?.label ?? "", T.rowSub, c.ink3, maxLines: 1) }
+            HStack(spacing: 0) {
+                ForEach(Accent.allCases, id: \.self) { a in
+                    AccentDot(a: a, on: s.settings.accent == a.rawValue) { m.setAccent(a.rawValue) }
+                    if a != Accent.allCases.last { Spacer(minLength: 0) }
+                }
+            }
         }
+        .padding(16)
         .card(20)
+    }
+}
+
+/// A theme as a small preview: its page colour, a card with two ink lines, and the name under it. Auto shows its
+/// light and dark pair split on the diagonal.
+private struct ThemeTile: View {
+    let t: [String]
+    var pair: [String]? = nil
+    let on: Bool
+    let locked: Bool
+    @Environment(\.w) private var c
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        VStack(spacing: 6) {
+            ZStack {
+                if let pair, let a = THEMES.first(where: { $0[0] == pair[0] }), let b = THEMES.first(where: { $0[0] == pair[1] }) {
+                    preview(a)
+                    preview(b).mask(Diagonal())
+                } else { preview(t) }
+            }
+            .frame(height: 58)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(on ? c.accent : c.line, lineWidth: on ? 2 : 1))
+            .overlay(alignment: .topTrailing) {
+                if locked {
+                    Ic("lock", size: 10, tint: c.ink2).frame(width: 20, height: 20).background(c.raised, in: Circle()).padding(5)
+                } else if on {
+                    Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(c.onAccent)
+                        .frame(width: 18, height: 18).background(c.accent, in: Circle()).padding(5)
+                }
+            }
+            Txt(t[1], T.rowSub.with(size: 13, weight: on ? 600 : 400), on ? c.ink : c.ink3, maxLines: 1)
+        }
+    }
+    private func preview(_ t: [String]) -> some View {
+        ZStack(alignment: .bottomLeading) {
+            hexColor(t[2])
+            VStack(alignment: .leading, spacing: 4) {
+                RoundedRectangle(cornerRadius: 1.5).fill(hexColor(t[4])).frame(width: 26, height: 3)
+                RoundedRectangle(cornerRadius: 1.5).fill(hexColor(t[4]).opacity(0.4)).frame(width: 18, height: 3)
+            }
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(hexColor(t[3]), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .padding([.leading, .trailing, .bottom], 8).padding(.top, 20)
+        }
+    }
+}
+
+private struct Diagonal: Shape {
+    func path(in r: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: r.maxX, y: r.minY)); p.addLine(to: CGPoint(x: r.maxX, y: r.maxY)); p.addLine(to: CGPoint(x: r.minX, y: r.maxY)); p.closeSubpath()
+        return p
     }
 }
 
@@ -415,32 +463,3 @@ private struct AccentDot: View {
     }
 }
 
-/// A theme swatch: the page colour, a card chip and an ink line; a lock badge when it is for supporters.
-private struct ThemeDot: View {
-    let t: [String]
-    let on: Bool
-    let locked: Bool
-    @Environment(\.w) private var c
-    var body: some View {
-        ZStack {
-            if on { Circle().strokeBorder(c.accent, lineWidth: 2).frame(width: 46, height: 46) }
-            Circle().fill(hexColor(t[2]))
-                .overlay(Circle().strokeBorder(c.line, lineWidth: 1))
-                .overlay(alignment: .bottomTrailing) {
-                    RoundedRectangle(cornerRadius: 4).fill(hexColor(t[3])).frame(width: 22, height: 14)
-                        .overlay(RoundedRectangle(cornerRadius: 1).fill(hexColor(t[4])).frame(width: 12, height: 2))
-                        .offset(x: -5, y: -7)
-                }
-                .clipShape(Circle())
-                .frame(width: 38, height: 38)
-            if locked {
-                Ic("lock", size: 10, tint: c.ink2)
-                    .frame(width: 18, height: 18)
-                    .background(c.raised, in: Circle())
-                    .overlay(Circle().strokeBorder(c.line, lineWidth: 1))
-                    .frame(width: 46, height: 46, alignment: .topTrailing)
-            }
-        }
-        .frame(width: 46, height: 46)
-    }
-}

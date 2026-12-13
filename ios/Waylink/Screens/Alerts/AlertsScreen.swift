@@ -55,7 +55,7 @@ struct AlertsScreen: View {
                 CardTitle(log.isEmpty ? "Recent" : dayName(log[0].ts)) { Txt("\(f.short(Double(s.alerts.sent))) sent", T.rowSub, c.ink3) }
                 if let last = s.alerts.missed.last {
                     let k = s.alerts.missed.count
-                    AlertRow(icon: "missed", title: shortName(last.name), sub: "\(k == 1 ? "Missed call" : "\(k) missed calls") · \(tShort(last.ts))", subColor: c.red, action: {}) {
+                    AlertRow(icon: "missed", title: shortName(last.name), sub: "\(k == 1 ? "Missed call" : "\(k) missed calls") · \(tShort(last.ts))", subColor: c.red, action: { nav.openSheet("alert-item:missed|\(last.ts)|\(last.name)") }) {
                         Ic("phone", size: 16, tint: c.ink).frame(width: 38, height: 38).background(c.inkA(0.06), in: Circle())
                             .pressable(label: "Call \(last.name)", scale: 0.9) { m.toast("Call from your phone app.") }
                     }
@@ -69,7 +69,7 @@ struct AlertsScreen: View {
                 ForEach(Array(log.enumerated()), id: \.offset) { i, x in
                     if i > 0 || n > 0 { Hairline() }
                     let nt = NT[x.kind] ?? NT["call"]!
-                    AlertRow(icon: nt.0, title: x.kind == "button" ? "Handlebar" : shortName(x.name), sub: "\(nt.1) · \(dayName(x.ts) == "Today" ? tShort(x.ts) : dShort(x.ts))", subColor: c.ink3, action: {}) { EmptyView() }
+                    AlertRow(icon: nt.0, title: x.kind == "button" ? "Handlebar" : shortName(x.name), sub: "\(nt.1) · \(dayName(x.ts) == "Today" ? tShort(x.ts) : dShort(x.ts))", subColor: c.ink3, action: { nav.openSheet("alert-item:\(x.kind)|\(x.ts)|\(x.name)") }) { EmptyView() }
                 }
                 if log.isEmpty && n == 0 { Txt("Nothing has reached your bike yet.", T.rowSub, c.ink3).padding(.vertical, 6) }
             }
@@ -140,7 +140,7 @@ private struct AlertRow<V: View>: View {
     @Environment(\.w) private var c
     var body: some View {
         HStack(spacing: 12) {
-            IconTile(icon, size: 36, radius: 9, iconSize: 17, bg: c.inkA(0.06), tint: c.ink2)
+            IconTile(icon, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
             VStack(alignment: .leading, spacing: 1) {
                 Txt(title, T.rowTitle, c.ink, maxLines: 1)
                 Txt(sub, T.rowSub.with(size: 12.5), subColor, maxLines: 1)
@@ -190,7 +190,7 @@ private struct NeedRow: View {
         let late = hot && x.desc.hasSuffix(" overdue")
         HStack(spacing: 0) {
             // Neutral tiles; the Overdue pill carries the colour.
-            IconTile(x.icon, size: 44, radius: 13, iconSize: 24, bg: c.inkA(0.06), tint: c.ink2)
+            IconTile(x.icon, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
             Spacer().frame(width: 14)
             VStack(alignment: .leading, spacing: 0) {
                 Txt(x.title, T.body.with(lineHeight: 22.4), c.ink, maxLines: 2)
@@ -239,7 +239,7 @@ private struct CountRow: View {
     }
 }
 
-private let NT: [String: (String, String, String)] = [
+let NT: [String: (String, String, String)] = [
     "wa": ("chat", "WhatsApp message", "Shown on your bike"),
     "missed": ("missed", "Missed call", "Count sent to your bike"),
     "call": ("phone", "Incoming call", "Name shown on your bike"),
@@ -282,7 +282,7 @@ private struct FeedRow: View {
         let sub = x.kind == "call" && x.name == "Phone call" ? "Shown on your bike" : nt.2
         let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
         HStack(alignment: .top, spacing: 12) {
-            IconTile(nt.0, size: 36, radius: 10)
+            IconTile(nt.0, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Txt(x.kind == "button" ? "Handlebar" : shortName(x.name), T.body.with(size: 15, weight: 600, lineHeight: 22), c.ink, maxLines: 1)

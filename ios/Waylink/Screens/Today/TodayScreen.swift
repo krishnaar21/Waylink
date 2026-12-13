@@ -104,37 +104,48 @@ private struct BikeCard: View {
 
     var body: some View {
         let s = m.s, veh = s.vehicle, f = m.fmt(), cur = s.country.cur
+        // Easier to scan (Krishna, 12-13): the name with one chevron, three short lines of numbers under it and the
+        // bike on the right; then the link state with its button on the right; then the shortcuts tray.
         VStack(spacing: 0) {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 12) {
-                // Bigger name with more room above the link line (Krishna, 12-13).
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
                         Txt(vehicleTitle(s), T.rowTitle.with(size: 21, weight: 650, lineHeight: 26), c.ink, maxLines: 1)
-                        Circle().fill(c.inkA(0.06)).frame(width: 24, height: 24).overlay(Ic("updown", size: 14, tint: c.ink2))
+                        Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(c.ink2).accessibilityHidden(true) // one thick chevron (Krishna, 12-13)
                     }
                     .contentShape(Rectangle())
                     .pressable(label: "Switch vehicle") { nav.openSheet("garage") }
-                    if veh.display { BikeLinkLine() } else { Txt(veh.plate.isBlank ? modelName(s, s.model) : veh.plate, T.rowSub, c.ink3, maxLines: 1) }
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(lifetimeLines(veh: veh, fs: fs, f: f, cur: cur).enumerated()), id: \.offset) { _, line in
+                            sentence(line, ink: c.ink, grey: c.ink3, size: 15.5)
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                BikeArt(radius: 0, colour: veh.colour, photo: veh.photo, bare: true).frame(width: 92, height: 80)
+                BikeArt(radius: 0, colour: veh.colour, photo: veh.photo, bare: true).frame(width: 104, height: 90)
                     .pressable(label: "Bike page") { nav.goTab(.bike) }
             }
             Hairline().padding(.top, 14)
-            // Lifetime numbers as one sentence (Krishna's pick D, 2026-12-13).
-            Txt("Since you got it", T.rowSub.with(weight: 600), c.ink3).padding(.top, 12)
-            let parts = lifetimeParts(veh: veh, fs: fs, f: f, cur: cur)
-            sentence(parts, ink: c.ink, grey: c.ink3).lineSpacing(3).padding(.top, 6)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if veh.display { BikeLinkLine().padding(.vertical, 10) }
+            else { Txt(veh.plate.isBlank ? modelName(s, s.model) : veh.plate, T.rowSub, c.ink3, maxLines: 1).padding(.vertical, 12) }
         }
-        .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 14)
+        .padding(.horizontal, 16).padding(.top, 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         // The tray runs flush to the card's sides and bottom, square on top (r35).
         Tray()
         }
         .card(20)
     }
+}
+
+/// Lifetime numbers as three short lines: distance and rides, mileage, fuel spend.
+private func lifetimeLines(veh: Vehicle, fs: FuelStats, f: Fmt, cur: String) -> [[(String, Bool)]] {
+    let rides = veh.trips.count
+    var out: [[(String, Bool)]] = [[("\(f.num(veh.odo)) km", true)] + (rides > 0 ? [(" in ", false), (rides == 1 ? "1 ride" : "\(rides) rides", true)] : [])]
+    if let a = fs.lifetime ?? fs.avg { out.append([("Averaging ", false), ("\(f.num(a, 1)) km/L", true)]) }
+    if fs.totalSpent > 0 { out.append([("\(cur)\(f.short(fs.totalSpent))", true), (" on fuel so far", false)]) }
+    return out
 }
 
 private func lifetimeParts(veh: Vehicle, fs: FuelStats, f: Fmt, cur: String) -> [(String, Bool)] {
@@ -170,11 +181,12 @@ private struct BikeLinkLine: View {
             case .idle: return known ? "Not connected" : "No bike linked"
             }
         }()
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 7) {
-                Dot(color: connected ? c.sage : busy ? c.amber.opacity(dim ? 0.35 : 1) : c.ink4, size: 7)
-                Txt(title, T.rowSub.with(size: 14), c.ink3, maxLines: 1)
+        HStack(spacing: 10) {
+            HStack(spacing: 8) {
+                Dot(color: connected ? c.sage : busy ? c.amber.opacity(dim ? 0.35 : 1) : c.ink4, size: 8)
+                Txt(title, T.row.with(size: 15, weight: 500), connected ? c.ink : c.ink2, maxLines: 1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .pressable(label: "Bike link details") { nav.openSheet("pair") }
             Group {
@@ -184,7 +196,6 @@ private struct BikeLinkLine: View {
                 else { Btn("Pair", kind: c.dark ? .line : .ink, icon: "bt", small: true, compact: true) { nav.openSheet("pair-intro") } }
             }
         }
-        .padding(.top, 2)
         .onChange(of: busy, initial: true) { _, b in
             if b && !Motion.still { withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) { dim = true } } else { withAnimation(nil) { dim = false } }
         }
@@ -210,8 +221,8 @@ private struct Tray: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, it in
                 let (icon, name, go) = it
                 let live = go == "rec-end"
-                VStack(spacing: 6) {
-                    Ic(icon, size: 20, tint: live ? c.onAccent : c.ink)
+                VStack(spacing: 3) { // tighter icon-to-label (Krishna, 12-13)
+                    Ic(icon, size: 21, tint: live ? c.onAccent : c.ink)
                     Txt(name, T.rowSub.with(size: 11.5, weight: 500), live ? c.onAccent : c.ink2, maxLines: 1)
                 }
                 .frame(maxWidth: .infinity).padding(.top, 12).padding(.bottom, 10)
@@ -408,7 +419,7 @@ private struct TodoRow<V: View>: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            IconTile(icon, size: 40, radius: 12, iconSize: 18, bg: c.inkA(0.06), tint: c.ink2)
+            IconTile(icon, size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(0.06), tint: c.ink2)
             Spacer().frame(width: 12)
             VStack(alignment: .leading, spacing: 0) {
                 Txt(title, T.rowTitle, c.ink, maxLines: 1)
