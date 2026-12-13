@@ -103,7 +103,7 @@ fun ServiceRowItem(r: ServiceRow, f: Fmt, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().pressable(label = r.item.name, onClick = onClick).padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // As tall as the name and cadence lines beside it (Krishna, 2026-12-12).
-            IconTile(r.item.icon, size = 52.dp, radius = 15.dp, iconSize = 22.dp, bg = c.inkA(0.07f), tint = c.ink)
+            IconTile(r.item.icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.07f), tint = c.ink)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

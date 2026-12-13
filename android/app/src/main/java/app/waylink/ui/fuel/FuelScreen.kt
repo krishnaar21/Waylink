@@ -190,7 +190,7 @@ fun FuelScreen(s: AppState, act: FuelActions, bottom: Dp) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        app.waylink.ui.components.IconTile("fuel", size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+                        app.waylink.ui.components.IconTile("fuel", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Txt("${f.num(e.litres, 1)} L · $cur${f.num(e.cost)}", T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight(550)), c.ink, maxLines = 1)
                             Txt("${whenText(e.ts, f)} · ${f.num(e.odo)} km" + (kmplById[e.id]?.let { " · ${f.num(it, 1)} km/L" } ?: ""), T.rowSub.copy(fontSize = 13.sp), c.ink3, maxLines = 1)

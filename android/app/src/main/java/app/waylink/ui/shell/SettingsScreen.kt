@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import kotlinx.coroutines.launch
@@ -101,6 +102,7 @@ interface SettingsActions {
     fun tab(key: String) {}
     /** Seven taps on the version line show (or hide) the Developer section. */
     fun unlockDev() {}
+    fun hideDev() = unlockDev()
     /** Tab bar style: "pill", "float" or "classic". */
     fun setTabBar(key: String) {}
 }
@@ -213,7 +215,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
 
         if (st.devUnlocked || live.scenario != null) {
         SectionGap()
-        SectionHead("Developer", help = { act.help("developer") }, right = { Txt("Hide", T.link, c.ink2, Modifier.pressable(label = "Hide developer tools") { act.unlockDev() }) })
+        SectionHead("Developer", help = { act.help("developer") }, right = { Txt("Hide", T.link, c.ink2, Modifier.pressable(label = "Hide developer tools") { act.hideDev() }) })
         ListCard {
             val simOn = live.simulated && live.link == LinkState.CONNECTED
             // One item for the three full-screen previews.
@@ -377,7 +379,7 @@ private fun PcRow(row: Triple<String, String, String>, call: (() -> Unit)?) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(row.first, size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+        IconTile(row.first, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Txt(row.second, T.rowSub, c.ink3, maxLines = 1)
@@ -398,40 +400,29 @@ internal fun LookCard(s: AppState, act: SettingsActions) {
             val sysDark = androidx.compose.foundation.isSystemInDarkTheme()
             val sup = s.settings.supporter
             val pair = if (sup) listOf("sketch", "sketchdark") else listOf("paper", "obsidian")
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                app.waylink.ui.components.IconTile("palette", size = 36.dp, radius = 9.dp, iconSize = 17.dp)
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt("Match the phone", T.body.copy(fontSize = 15.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(550), lineHeight = 21.sp), c.ink, maxLines = 1)
-                    Txt(if (!auto) "Off. Pick a theme below" else if (sup) "Paper by day, Paper dark at night" else "Light by day, Dark at night", T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, Modifier.padding(top = 1.dp), maxLines = 2)
-                }
-                Spacer(Modifier.width(12.dp))
-                Switch(auto, "Match the phone", { act.theme(if (auto) (if (sysDark) pair[1] else pair[0]) else "auto") })
-            }
-            // Compact swatches like the accent dots: page colour with a card chip and an ink line. Auto on shows its pair, read-only.
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                app.waylink.ui.theme.THEMES.filter { it[0] != "auto" }.forEach { t ->
-                    val key = t[0]; val label = t[1]
-                    val locked = key in app.waylink.ui.theme.PREMIUM_THEMES && !sup
-                    val inPair = key in pair
-                    val on = if (auto) key == (if (sysDark) pair[1] else pair[0]) else s.settings.theme == key
-                    val dim = auto && !inPair
-                    Column(
-                        Modifier.width(58.dp).semantics { selected = on }
-                            .pressable(label = if (locked) "$label, for supporters" else label, role = Role.RadioButton, scale = 0.9f) { if (locked) act.sheet("paper") else act.theme(key) }
-                            .then(if (dim) Modifier.alpha(0.4f) else Modifier),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        ThemeDot(t, on, locked)
-                        Spacer(Modifier.height(6.dp))
-                        Txt(label, T.rowSub.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal), if (on) c.ink else c.ink3, maxLines = 1)
+            val nowKey = if (sysDark) pair[1] else pair[0]
+            fun nameOf(k: String) = app.waylink.ui.theme.THEMES.firstOrNull { it[0] == k }?.get(1) ?: ""
+            // Redesign (Krishna, 12-13: the Match-the-phone switch looked off): Auto is simply the first theme tile, beside
+            // the others, in a 3-column grid of small previews with full names; then the accents.
+            app.waylink.ui.today.CardTitle("Theme") { Txt(if (auto) "Auto · ${nameOf(nowKey)} now" else nameOf(s.settings.theme), T.rowSub, c.ink3, maxLines = 1) }
+            app.waylink.ui.theme.THEMES.chunked(3).forEachIndexed { r, row ->
+                if (r > 0) Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { t ->
+                        val key = t[0]
+                        val locked = key in app.waylink.ui.theme.PREMIUM_THEMES && !sup
+                        val on = s.settings.theme == key
+                        ThemeTile(t, if (key == "auto") pair else null, on, locked,
+                            Modifier.weight(1f).semantics { selected = on }
+                                .pressable(label = if (locked) "${t[1]}, for supporters" else if (key == "auto") "Auto, follows the phone" else t[1], role = Role.RadioButton, scale = 0.95f) {
+                                    if (locked) act.sheet("paper") else act.theme(key)
+                                })
                     }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            Txt("Accent", T.rowSub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink3)
-            Spacer(Modifier.height(10.dp))
+            Box(Modifier.padding(vertical = 14.dp)) { Hairline() }
+            app.waylink.ui.today.CardTitle("Accent") { Txt(Accent.entries.firstOrNull { it.key == s.settings.accent }?.label ?: "", T.rowSub, c.ink3, maxLines = 1) }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Accent.entries.forEach { a ->
                     val on = s.settings.accent == a.key
@@ -461,23 +452,37 @@ internal fun LookCard(s: AppState, act: SettingsActions) {
     }
 }
 
-/** .themeopt .tp: a tiny page in the theme's colours, a title bar, two cards and an accent pill. */
-/** A 40 dp theme swatch: the page colour, a card chip and an ink line; a lock badge when it is for supporters. */
+/** A theme as a small preview: its page colour, a card with two ink lines, the name under it. Auto shows its pair split on the diagonal. */
 @Composable
-private fun ThemeDot(t: List<String>, on: Boolean, locked: Boolean) {
+private fun ThemeTile(t: List<String>, pair: List<String>?, on: Boolean, locked: Boolean, modifier: Modifier) {
     val c = W.c
     fun hex(h: String) = Color(android.graphics.Color.parseColor(h))
-    Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-        if (on) Box(Modifier.size(46.dp).border(2.dp, c.accent, CircleShape))
-        Box(Modifier.size(38.dp).clip(CircleShape).background(hex(t[2])).border(1.dp, c.line, CircleShape)) {
-            Box(Modifier.align(Alignment.BottomEnd).offset(x = (-5).dp, y = (-7).dp).size(22.dp, 14.dp).clip(RoundedCornerShape(4.dp)).background(hex(t[3]))) {
-                Box(Modifier.align(Alignment.Center).size(12.dp, 2.dp).clip(RoundedCornerShape(1.dp)).background(hex(t[4])))
+    val shape = RoundedCornerShape(12.dp)
+    fun colours(k: String) = app.waylink.ui.theme.THEMES.first { it[0] == k }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(58.dp).clip(shape).border(if (on) 2.dp else 1.dp, if (on) c.accent else c.line, shape)) {
+            val a = if (pair != null) colours(pair[0]) else t
+            val b = if (pair != null) colours(pair[1]) else null
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                fun page(th: List<String>) {
+                    drawRect(hex(th[2]))
+                    val pad = 8.dp.toPx()
+                    drawRoundRect(hex(th[3]), androidx.compose.ui.geometry.Offset(pad, 20.dp.toPx()), androidx.compose.ui.geometry.Size(size.width - pad * 2, size.height - 20.dp.toPx() - pad), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()))
+                    drawRoundRect(hex(th[4]), androidx.compose.ui.geometry.Offset(pad * 2, size.height - pad * 2 - 10.dp.toPx()), androidx.compose.ui.geometry.Size(26.dp.toPx(), 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
+                    drawRoundRect(hex(th[4]).copy(alpha = 0.4f), androidx.compose.ui.geometry.Offset(pad * 2, size.height - pad * 2 - 3.dp.toPx()), androidx.compose.ui.geometry.Size(18.dp.toPx(), 3.dp.toPx()), androidx.compose.ui.geometry.CornerRadius(1.5.dp.toPx()))
+                }
+                page(a)
+                if (b != null) {
+                    val tri = androidx.compose.ui.graphics.Path().apply { moveTo(size.width, 0f); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+                    clipPath(tri) { page(b) }
+                }
             }
+            if (locked) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(CircleShape).background(c.raised), contentAlignment = Alignment.Center) { Ic("lock", size = 10.dp, tint = c.ink2) }
+            else if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(c.accent), contentAlignment = Alignment.Center) { Ic("check", size = 11.dp, tint = c.onAccent) }
         }
-        if (locked) Box(
-            Modifier.align(Alignment.TopEnd).size(18.dp).clip(CircleShape).background(c.raised).border(1.dp, c.line, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Ic("lock", size = 10.dp, tint = c.ink2) }
+        Spacer(Modifier.height(6.dp))
+        Txt(t[1], T.rowSub.copy(fontSize = 13.sp, fontWeight = if (on) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Normal), if (on) c.ink else c.ink3, maxLines = 1)
     }
 }
+
 

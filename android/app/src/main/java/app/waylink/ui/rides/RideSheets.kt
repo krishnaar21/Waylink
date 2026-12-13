@@ -61,6 +61,16 @@ fun rideSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Sheet
     val arg = key.substringAfter(':', "")
     val v = s.vehicle
     return when (key.substringBefore(':')) {
+        // Every ride in one sheet, opened from the Last ride card (Krishna, 12-13: room for the charts on the page).
+        "rides-all" -> SheetSpec("Your rides", "${app.waylink.core.plural(v.trips.size, "ride", "rides")} · newest first") {
+            val f = app.waylink.core.Fmt(s.country.locale)
+            app.waylink.ui.components.ListCard(rows = true) {
+                v.trips.forEachIndexed { i, t ->
+                    if (i > 0) app.waylink.ui.components.Hairline()
+                    EarlierRow(t, f) { nav.open("trip-detail:${t.id}") }
+                }
+            }
+        }
         "trip-detail" -> {
             val t = v.trips.firstOrNull { it.id == arg } ?: return null
             SheetSpec(t.title, null) { TripBody(s, t, vm, nav) }

@@ -141,7 +141,7 @@ fun LogbookScreen(s: AppState, act: LogbookActions, bottom: Dp) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        IconTile("wrench", size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+                        IconTile("wrench", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Txt(r.title, T.rowTitle, c.ink, maxLines = 1)
                             Txt((listOf(r.workshop.substringBefore(",")).filter { it.isNotBlank() } + listOf(dShort(r.date), "${f.short(r.odo)} km")).joinToString(" · "),

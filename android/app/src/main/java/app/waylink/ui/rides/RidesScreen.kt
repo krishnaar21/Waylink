@@ -243,34 +243,14 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
         } else if (inRide) {
             // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.
             val last = v.trips.first()
-            LastRide(last, f) { act.open(last.id) }
-            Spacer(Modifier.height(12.dp))
             val mStart = java.time.LocalDate.now().withDayOfMonth(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
             val mp = periodStats(v.trips, mStart)
             val mName = java.time.LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH)
-            var shown by remember { mutableStateOf(if (app.waylink.ui.theme.Motion.still) Int.MAX_VALUE else 12) }
-            LaunchedEffect(v.trips.size) { while (shown < v.trips.size) { androidx.compose.runtime.withFrameNanos { }; shown += 24 } }
-            Column(Modifier.fillMaxWidth().card(20.dp)) {
-                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-                    app.waylink.ui.today.CardTitle("Earlier") { Txt(plural(v.trips.size - 1, "ride", "rides"), T.rowSub, c.ink3) }
-                }
-                if (v.trips.size > 1) Column(Modifier.padding(horizontal = 16.dp)) {
-                    v.trips.drop(1).take(shown).forEachIndexed { i, t ->
-                        if (i > 0) Hairline()
-                        EarlierRow(t, f) { act.open(t.id) }
-                    }
-                } else Txt("Older rides show up here.", T.rowSub, c.ink3, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                val trayLine = c.inkA(0.07f)
-                androidx.compose.foundation.text.BasicText(
-                    app.waylink.ui.today.sentence(listOf("$mName so far: " to false, "${f.num(mp.km, if (mp.km < 100) 1 else 0)} km" to true, " over " to false,
-                        plural(mp.rides, "ride", "rides") to true, ", ${dur(mp.sec)} in the saddle." to false), c.ink, c.ink3),
-                    Modifier.padding(top = 6.dp).fillMaxWidth().background(c.inkA(0.045f)).drawBehind {
-                        drawLine(trayLine, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx(),
-                            pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
-                    }.padding(16.dp),
-                    style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
-                )
-            }
+            // The rest of the rides live in a sheet, so the charts sit higher (Krishna, 12-13).
+            LastRide(last, f, v.trips.size,
+                app.waylink.ui.today.sentence(listOf("$mName so far: " to false, "${f.num(mp.km, if (mp.km < 100) 1 else 0)} km" to true, " over " to false,
+                    plural(mp.rides, "ride", "rides") to true, ", ${dur(mp.sec)} in the saddle." to false), c.ink, c.ink3),
+                all = { act.sheet("rides-all") }) { act.open(last.id) }
         } else Column(Modifier.fillMaxWidth().card(20.dp).padding(4.dp)) {
             // Every ride is listed (as on web), but only the first screenful composes on the frame the tab opens;
             // the rest join a batch per frame, so opening Rides with hundreds of rides stays instant.
@@ -321,10 +301,20 @@ private fun RideRow(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
 
 /** The newest ride on the Ride tab (r35): title row, a real map of the track inset in the card, then three numbers. */
 @Composable
-private fun LastRide(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
+private fun LastRide(t: app.waylink.core.Trip, f: Fmt, count: Int, month: androidx.compose.ui.text.AnnotatedString, all: () -> Unit, onClick: () -> Unit) {
     val c = W.c
-    Column(Modifier.fillMaxWidth().card(20.dp).pressable(label = "Last ride, ${t.title}", scale = 0.99f, onClick = onClick).padding(16.dp)) {
-        app.waylink.ui.today.CardTitle("Last ride") { Txt("Details", T.rowSub.copy(fontWeight = FontWeight.Medium), c.ink3) }
+    Column(Modifier.fillMaxWidth().card(20.dp)) {
+    Column(Modifier.fillMaxWidth().pressable(label = "Last ride, ${t.title}", scale = 0.99f, onClick = onClick).padding(16.dp)) {
+        app.waylink.ui.today.CardTitle("Last ride") {
+            if (count > 1) Row(
+                Modifier.height(28.dp).clip(RoundedCornerShape(14.dp)).background(c.inkA(0.06f)).pressable(label = "All $count rides", onClick = all).padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Txt("All $count", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink, maxLines = 1)
+                Spacer(Modifier.width(4.dp))
+                Ic("chev", size = 13.dp, tint = c.ink3)
+            }
+        }
         app.waylink.ui.components.RouteMap(t.pts, Modifier.fillMaxWidth().height(168.dp))
         Txt(t.title, T.rowTitle.copy(fontSize = 17.sp, lineHeight = 23.sp), c.ink, Modifier.padding(top = 12.dp), maxLines = 1)
         Txt("${dMed(t.start)}, ${tShort(t.start)} · ${dur(t.sec)}", T.rowSub, c.ink3, maxLines = 1)
@@ -334,6 +324,16 @@ private fun LastRide(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
             LastCell("Avg speed", if (t.sec > 0) f.num(t.km / (t.sec / 3600)) else "—", "km/h", Modifier.weight(1f))
             LastCell("Top", f.num(t.top), "km/h", Modifier.weight(1f))
         }
+    }
+    val trayLine = c.inkA(0.07f)
+    androidx.compose.foundation.text.BasicText(
+        month,
+        Modifier.fillMaxWidth().background(c.inkA(0.045f)).drawBehind {
+            drawLine(trayLine, androidx.compose.ui.geometry.Offset(0f, 0f), androidx.compose.ui.geometry.Offset(size.width, 0f), 1.dp.toPx(),
+                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+        }.padding(16.dp),
+        style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
+    )
     }
 }
 
@@ -347,7 +347,7 @@ private fun LastCell(label: String, value: String, unit: String?, modifier: Modi
 
 /** An earlier ride (r35): a small track tile, the name, day and time, and the distance on the right. */
 @Composable
-private fun EarlierRow(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
+internal fun EarlierRow(t: app.waylink.core.Trip, f: Fmt, onClick: () -> Unit) {
     val c = W.c
     Row(
         Modifier.fillMaxWidth().pressable(label = "${t.title}, ${dMed(t.start)}", scale = 0.99f, onClick = onClick).padding(vertical = 10.dp),

@@ -130,7 +130,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
             app.waylink.ui.today.CardTitle(if (log.isEmpty()) "Recent" else dayName(log[0].ts)) { Txt("${f.short(s.alerts.sent.toDouble())} sent", T.rowSub, c.ink3) }
             s.alerts.missed.lastOrNull()?.let { last ->
                 val k = s.alerts.missed.size
-                AlertRow("missed", shortName(last.name), "${if (k == 1) "Missed call" else "$k missed calls"} · ${tShort(last.ts)}", c.red, {}) {
+                AlertRow("missed", shortName(last.name), "${if (k == 1) "Missed call" else "$k missed calls"} · ${tShort(last.ts)}", c.red, { act.sheet("alert-item:missed|${last.ts}|${last.name}") }) {
                     Box(Modifier.size(38.dp).clip(CircleShape).background(c.inkA(0.06f)).pressable(label = "Open the Phone app", scale = 0.9f) {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL)) }
                     }, contentAlignment = Alignment.Center) { Ic("phone", size = 16.dp, tint = c.ink) }
@@ -154,7 +154,7 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
             log.forEachIndexed { i, x ->
                 if (i > 0 || n > 0) Hairline()
                 val (ic, what, _) = NT[x.kind] ?: NT.getValue("call")
-                AlertRow(ic, if (x.kind == "button") "Handlebar" else shortName(x.name), "$what · ${if (dayName(x.ts) == "Today") tShort(x.ts) else dShort(x.ts)}", c.ink3, {}) {}
+                AlertRow(ic, if (x.kind == "button") "Handlebar" else shortName(x.name), "$what · ${if (dayName(x.ts) == "Today") tShort(x.ts) else dShort(x.ts)}", c.ink3, { act.sheet("alert-item:${x.kind}|${x.ts}|${x.name}") }) {}
             }
             if (log.isEmpty() && n == 0) Txt("Nothing has reached your bike yet.", T.rowSub, c.ink3, Modifier.padding(vertical = 6.dp))
         }
@@ -226,7 +226,7 @@ private fun AlertRow(icon: String, title: String, sub: String, subColor: Color, 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        IconTile(icon, size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+        IconTile(icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Txt(title, T.rowTitle, c.ink, maxLines = 1)
             Txt(sub, T.rowSub.copy(fontSize = 12.5.sp), subColor, maxLines = 1)
@@ -257,7 +257,7 @@ private fun NeedRow(x: InboxItem, onClick: () -> Unit) {
     val c = W.c
     val hot = x.tone == "red"
     Row(Modifier.fillMaxWidth().rowPress(label = x.title, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(x.icon, size = 44.dp, radius = 13.dp, iconSize = 24.dp, bg = c.inkA(0.06f), tint = c.ink2) // neutral tiles; the Overdue pill carries the colour
+        IconTile(x.icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.06f), tint = c.ink2) // neutral tiles; the Overdue pill carries the colour
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Txt(x.title, T.body.copy(lineHeight = 22.4.sp), c.ink, maxLines = 2)
@@ -288,7 +288,7 @@ private fun CountRow(icon: String, label: String, n: Int, f: Fmt, clearKey: Stri
     })
 }
 
-private val NT = mapOf(
+internal val NT = mapOf(
     "wa" to Triple("chat", "WhatsApp message", "Shown on your bike"),
     "missed" to Triple("missed", "Missed call", "Count sent to your bike"),
     "call" to Triple("phone", "Incoming call", "Name shown on your bike"),
@@ -322,7 +322,7 @@ private fun Feed(s: AppState) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.card).border(1.dp, c.line, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                IconTile(ic, size = 36.dp, radius = 10.dp)
+                IconTile(ic, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row {

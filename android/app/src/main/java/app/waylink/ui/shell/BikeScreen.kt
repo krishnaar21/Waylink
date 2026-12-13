@@ -82,7 +82,7 @@ internal fun BikeScreen(s: AppState, live: Live, bottom: Dp, page: (String) -> U
                     Row(Modifier.pressable(label = "Switch vehicle") { sheet("garage") }, verticalAlignment = Alignment.CenterVertically) {
                         Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), lineHeight = 26.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
                         Spacer(Modifier.width(6.dp))
-                        Box(Modifier.size(24.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) { Ic("updown", size = 14.dp, tint = c.ink2) }
+                        app.waylink.ui.today.ThickChevron(c.ink2)
                     }
                     Spacer(Modifier.height(6.dp))
                     Txt((if (v.nickname.isNotBlank()) modelName(s, s.model) + " · " else "") + v.plate.ifBlank { "No plate" }, T.rowSub, c.ink3, maxLines = 1)

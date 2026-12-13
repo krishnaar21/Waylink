@@ -210,7 +210,7 @@ private fun GloveBody(s: AppState, nav: SheetNav) {
             }
             val name = DOC_NAMES[slot.substringAfter(':')] ?: "Document"
             Row(Modifier.fillMaxWidth().pressable(label = "$name, $desc", scale = 0.99f) { nav.open("doc:$slot") }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                app.waylink.ui.components.IconTile("doc", size = 36.dp, radius = 11.dp, iconSize = 17.dp, bg = c.inkA(0.06f), tint = c.ink2)
+                app.waylink.ui.components.IconTile("doc", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.06f), tint = c.ink2)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Txt(name, T.rowTitle, c.ink, maxLines = 1)

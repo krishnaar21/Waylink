@@ -562,7 +562,7 @@ fun LiveTurnsCard(s: AppState, openSheet: (String) -> Unit) {
     }
     Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 18.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile("nav", size = 40.dp)
+            IconTile("nav", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Txt("Live turns", T.rowTitle, c.ink, maxLines = 1)
@@ -626,7 +626,7 @@ private fun PlaceOpenBody(s: AppState, p: Place, vm: AppViewModel, nav: SheetNav
     val exact = p.lat != null && p.lng != null
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().card(16.dp).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(placeIcon(p), size = 38.dp)
+        IconTile(placeIcon(p), size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Txt(placeLine(p), T.rowTitle.copy(fontSize = 14.sp), c.ink, maxLines = 2)

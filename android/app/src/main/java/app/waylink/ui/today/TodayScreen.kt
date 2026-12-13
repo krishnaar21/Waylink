@@ -279,33 +279,50 @@ private fun lifetimeParts(v: app.waylink.core.Vehicle, fs: app.waylink.core.Fuel
 private fun BikeCard(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelStats, act: TodayActions) {
     val c = W.c
     val veh = s.vehicle
+    // Easier to scan (Krishna, 12-13): the name with one chevron, three short lines of numbers under it and the bike
+    // on the right; then the link state with its button on the right; then the shortcuts tray.
     Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Row(Modifier.pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
-                    // Bigger name with more room above the link line (Krishna, 12-13).
                     Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), lineHeight = 26.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
                     Spacer(Modifier.width(6.dp))
-                    Box(Modifier.size(24.dp).clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) { Ic("updown", size = 14.dp, tint = c.ink2) }
+                    ThickChevron(c.ink2)
                 }
-                Spacer(Modifier.height(6.dp))
-                if (veh.display) BikeLinkLine(s, live, act)
-                else Txt(veh.plate.ifBlank { modelName(s, s.model) }, T.rowSub, c.ink3, maxLines = 1)
+                Spacer(Modifier.height(8.dp))
+                lifetimeLines(veh, fs, f, s.country.cur).forEach { line ->
+                    androidx.compose.foundation.text.BasicText(sentence(line, c.ink, c.ink3), Modifier.padding(bottom = 3.dp), style = T.body.copy(fontSize = 15.5.sp, lineHeight = 21.sp))
+                }
             }
             Spacer(Modifier.width(12.dp))
             // Never mirrored: the photo shows as taken (Krishna).
-            BikeArt(Modifier.size(width = 92.dp, height = 80.dp).pressable(label = "Bike page") { act.open("tab:bike") }, 0.dp, veh.colour, veh.photo, bare = true)
+            BikeArt(Modifier.size(width = 104.dp, height = 90.dp).pressable(label = "Bike page") { act.open("tab:bike") }, 0.dp, veh.colour, veh.photo, bare = true)
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(11.dp))
         Hairline()
-        Txt("Since you got it", T.rowSub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), c.ink3, Modifier.padding(top = 12.dp))
-        androidx.compose.foundation.text.BasicText(
-            sentence(lifetimeParts(veh, fs, f, s.country.cur), c.ink, c.ink3),
-            Modifier.fillMaxWidth().padding(top = 6.dp),
-            style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
-        )
+        if (veh.display) Box(Modifier.padding(vertical = 10.dp)) { BikeLinkLine(s, live, act) }
+        else Txt(veh.plate.ifBlank { modelName(s, s.model) }, T.rowSub, c.ink3, Modifier.padding(vertical = 12.dp), maxLines = 1)
         Tray(live, act)
     }
+}
+
+/** One thick chevron pointing down, for the vehicle switcher (Krishna, 12-13). */
+@Composable
+internal fun ThickChevron(tint: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
+        val w = size.width; val h = size.height
+        val p = androidx.compose.ui.graphics.Path().apply { moveTo(w * 0.18f, h * 0.36f); lineTo(w * 0.5f, h * 0.68f); lineTo(w * 0.82f, h * 0.36f) }
+        drawPath(p, tint, style = androidx.compose.ui.graphics.drawscope.Stroke(2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+    }
+}
+
+/** Lifetime numbers as three short lines: distance and rides, mileage, fuel spend. */
+private fun lifetimeLines(v: app.waylink.core.Vehicle, fs: app.waylink.core.FuelStats, f: Fmt, cur: String): List<List<Pair<String, Boolean>>> {
+    val rides = v.trips.size
+    val out = mutableListOf(listOf("${f.num(v.odo)} km" to true) + (if (rides > 0) listOf(" in " to false, (if (rides == 1) "1 ride" else "$rides rides") to true) else emptyList()))
+    (fs.lifetime ?: fs.avg)?.let { out += listOf("Averaging " to false, "${f.num(it, 1)} km/L" to true) }
+    if (fs.totalSpent > 0) out += listOf("$cur${f.short(fs.totalSpent)}" to true, " on fuel so far" to false)
+    return out
 }
 
 /** The link state under the bike name, and its one action as a small pill. */
@@ -325,12 +342,13 @@ private fun BikeLinkLine(s: AppState, live: Live, act: TodayActions) {
     }
     val pulse = if (busy && !app.waylink.ui.theme.Motion.still) rememberInfiniteTransition(label = "hl")
         .animateFloat(1f, 0.35f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "hl").value else 1f
-    Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.pressable(label = "Bike link details", onClick = act::pair), verticalAlignment = Alignment.CenterVertically) {
-            Dot(if (connected) c.sage else if (busy) c.amber.copy(alpha = pulse) else c.ink4, size = 7.dp)
-            Spacer(Modifier.width(7.dp))
-            Txt(title, T.rowSub.copy(fontSize = 14.sp), c.ink3, maxLines = 1)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).pressable(label = "Bike link details", onClick = act::pair), verticalAlignment = Alignment.CenterVertically) {
+            Dot(if (connected) c.sage else if (busy) c.amber.copy(alpha = pulse) else c.ink4, size = 8.dp)
+            Spacer(Modifier.width(8.dp))
+            Txt(title, T.row.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), if (connected) c.ink else c.ink2, maxLines = 1)
         }
+        Spacer(Modifier.width(10.dp))
         when {
             connected -> Btn("Ride", act::ride, kind = BtnKind.ACCENT, icon = "speed", small = true, compact = true)
             busy -> Btn(if (st == LinkState.CONNECTING) "Cancel" else "Stop", act::cancelLink, kind = BtnKind.LINE, small = true, compact = true)
@@ -351,7 +369,7 @@ private fun Tray(live: Live, act: TodayActions) {
         Triple("speed", "Ride", "ride"),
         Triple("grid", "More", "quick"),
     )
-    Column(Modifier.padding(top = 14.dp).bleed(16)) {
+    Column(Modifier.bleed(16)) {
         TrayLine()
         Row(
             Modifier.fillMaxWidth().background(c.inkA(0.045f)).padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
@@ -368,8 +386,8 @@ private fun Tray(live: Live, act: TodayActions) {
                         .padding(top = 12.dp, bottom = 10.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Ic(icon, size = 20.dp, tint = if (on) c.onAccent else c.ink)
-                    Spacer(Modifier.height(6.dp))
+                    Ic(icon, size = 21.dp, tint = if (on) c.onAccent else c.ink)
+                    Spacer(Modifier.height(3.dp)) // tighter icon-to-label (Krishna, 12-13)
                     Txt(name, T.rowSub.copy(fontSize = 11.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), if (on) c.onAccent else c.ink2, maxLines = 1)
                 }
             }
@@ -420,7 +438,7 @@ private fun TodoRow(icon: String, title: String, sub: String, subColor: Color, l
         Modifier.fillMaxWidth().heightIn(min = 60.dp).pressable(label = label, scale = 0.99f, onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconTile(icon, size = 40.dp, radius = 12.dp, iconSize = 18.dp, bg = c.inkA(0.06f), tint = c.ink2)
+        IconTile(icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.06f), tint = c.ink2)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Txt(title, T.rowTitle, c.ink, maxLines = 1)

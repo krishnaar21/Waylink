@@ -95,7 +95,7 @@ fun ProfileScreen(s: AppState, back: () -> Unit, sheet: (String) -> Unit, help: 
         Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
             app.waylink.ui.today.CardTitle("Driving licence")
             Row(Modifier.fillMaxWidth().pressable(label = "Driving licence", scale = 0.99f) { sheet("prof:licence") }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                app.waylink.ui.components.IconTile("doc", size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+                app.waylink.ui.components.IconTile("doc", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Txt(p.licenceNo.ifBlank { "Add your licence" }, T.rowTitle, if (p.licenceNo.isBlank()) c.ink3 else c.ink, maxLines = 1)
                     val exp = p.licenceExpiry
@@ -129,7 +129,7 @@ private fun ProfRows(title: String, help: (() -> Unit)?, rows: List<Row4>, sheet
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                app.waylink.ui.components.IconTile(r.icon, size = 36.dp, radius = 9.dp, iconSize = 17.dp)
+                app.waylink.ui.components.IconTile(r.icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
                 Txt(r.label, T.rowTitle, c.ink, maxLines = 1)
                 Txt(r.value.ifBlank { "Add" }, T.rowSub.copy(fontSize = 14.sp, textAlign = TextAlign.End), if (r.value.isBlank()) c.ink4 else c.ink3, Modifier.weight(1f), maxLines = 1)
                 Ic("chev", size = 15.dp, tint = c.ink4)

@@ -240,22 +240,25 @@ fun ListRow(
 ) {
     val c = W.c
     if (LocalWRows.current) {
-        // r35 .w-rows row: 36 grey tile, 15.5 title, 13 grey sub, end value and chevron; 11 above and below.
+        // Widget rows: the same tile, type and spacing as the classic rows, so every list card reads alike (Krishna,
+        // 12-13: the Recent card looked odd beside the card above it); only the card's own side padding differs.
         Row(
             Modifier.fillMaxWidth().then(if (onClick != null) Modifier.rowPress(label = title, onClick = onClick) else Modifier)
-                .padding(vertical = 11.dp).heightIn(min = 36.dp),
+                .padding(vertical = 12.dp).heightIn(min = 36.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (icon != null) IconTile(icon, size = 36.dp, radius = 9.dp, iconSize = 17.dp, bg = if (danger) c.tintRed else c.inkA(0.06f), tint = if (danger) c.red else c.ink2)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Txt(title, T.body.copy(fontSize = 15.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(550), lineHeight = 21.sp), if (danger) c.red else c.ink, maxLines = 2)
-                if (desc != null) Txt(desc, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, maxLines = 2)
+            if (icon != null) {
+                IconTile(icon, size = TILE, radius = TILE_R, iconSize = TILE_ICON, bg = if (danger) c.tintRed else c.inkA(0.06f), tint = if (danger) c.red else c.ink2)
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Txt(title, T.body.copy(lineHeight = 22.4.sp), if (danger) c.red else c.ink, maxLines = 2)
+                if (desc != null) Txt(desc, T.row.copy(lineHeight = 20.3.sp), c.ink3, Modifier.padding(top = 3.dp), maxLines = 2)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (end != null) Txt(end, T.row.copy(fontSize = 14.sp), c.ink3, maxLines = 1)
+                if (end != null) Txt(end, T.row.copy(fontSize = 15.sp), c.ink3, Modifier.padding(start = 8.dp), maxLines = 1)
                 trailing?.invoke()
-                if (onClick != null && chevron) Ic("chev", size = 14.dp, tint = c.ink4)
+                if (onClick != null && chevron) Ic("chev", size = 15.dp, tint = c.ink3)
             }
         }
         return
@@ -267,10 +270,8 @@ fun ListRow(
     ) {
         if (icon != null) {
             // With a second line, the tile is as tall as the two lines of text, so the row looks balanced (Krishna, 2026-12-12).
-            val big = LocalBigRowIcons.current || desc != null
-            val tall = if (desc == null) 44.dp else if (compact) 42.dp else 46.dp
             IconTile(
-                icon, size = if (big) tall else 36.dp, radius = if (big) 13.dp else 10.dp, iconSize = if (big) 22.dp else 19.dp,
+                icon, size = TILE, radius = TILE_R, iconSize = TILE_ICON,
                 bg = if (danger) c.tintRed else c.inkA(0.06f), tint = if (danger) c.red else c.ink2, // grey icons on cards (Krishna, 2026-12-13)
             )
             Spacer(Modifier.width(14.dp))
@@ -287,6 +288,11 @@ fun ListRow(
         }
     }
 }
+
+/** One icon tile size across the app (Krishna, 12-13): every row's grey tile is 44 with a 21 icon. */
+val TILE = 44.dp
+val TILE_R = 13.dp
+val TILE_ICON = 21.dp
 
 /** .chip: a 38 tall pill. [on] fills it with ink. */
 @Composable

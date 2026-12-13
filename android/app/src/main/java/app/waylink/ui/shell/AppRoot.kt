@@ -322,6 +322,12 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
             vm.toggleSetting("devUnlocked")
             vm.toast(if (on) "Developer tools are on, at the end of Settings." else "Developer tools are hidden.")
         }
+        // Hide also leaves a running preview (demo data), which kept the card on screen (Krishna, 12-13).
+        override fun hideDev() {
+            if (live.scenario != null) vm.setScenario(null)
+            if (s.settings.devUnlocked) vm.toggleSetting("devUnlocked")
+            vm.toast("Developer tools are hidden.")
+        }
     }
     // Floating bar only: scrolling down shrinks it to one circle with the current tab. It opens again on a tap,
     // or by itself 5 s after the scrolling stops (Krishna, 2026-12-12), like iOS 26's tab bar minimize.
@@ -594,6 +600,33 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
                 Btn("Keep them", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
             }
         }
+        // A notification on Alerts opens what it was (Krishna, 12-13: taps went nowhere).
+        "alert-item" -> {
+            val parts = arg.split("|", limit = 3)
+            val ts = parts.getOrNull(1)?.toLongOrNull()
+            if (parts.size < 3 || ts == null) null else {
+                val kind = parts[0]
+                val nt = app.waylink.ui.alerts.NT[kind] ?: app.waylink.ui.alerts.NT.getValue("call")
+                SheetSpec(if (kind == "button") "Handlebar" else app.waylink.core.shortName(parts[2]), nt.second) {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    ListCard(rows = true) {
+                        ListRow(nt.second, nt.third, icon = nt.first, chevron = false)
+                        Hairline()
+                        ListRow("${app.waylink.core.dMed(ts)}, ${app.waylink.core.tShort(ts)}", "When it reached your bike", icon = "clock", chevron = false)
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    val open: (() -> Unit)? = when (kind) {
+                        "wa", "reply" -> ({ nav.close(); app.waylink.data.WhatsApps.intent(ctx, s.settings.waApp)?.let { runCatching { ctx.startActivity(it) } }; Unit })
+                        "sms" -> ({ nav.close(); runCatching { ctx.startActivity(android.content.Intent.makeMainSelectorActivity(android.content.Intent.ACTION_MAIN, android.content.Intent.CATEGORY_APP_MESSAGING).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit })
+                        "missed", "call" -> ({ nav.close(); runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setType(android.provider.CallLog.Calls.CONTENT_TYPE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit })
+                        else -> null
+                    }
+                    val label = when (kind) { "wa", "reply" -> "Open WhatsApp"; "sms" -> "Open Messages"; else -> "Open call log" }
+                    if (open != null) { Btn(label, open, Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp)) }
+                    Btn("Done", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+                }
+            }
+        }
         "help" -> HELP[arg]?.let { h ->
             SheetSpec(h.title, h.eyebrow) {
                 val c = W.c
@@ -700,8 +733,8 @@ internal fun TabBar(
                     ) {
                         // On an inner page: a back arrow to the tab's main page. Otherwise the current tab.
                         val on = current in tabs && !sub
-                        Box(Modifier.size(53.dp).clip(CircleShape).background(if (!on) c.card else if (c.dark) c.inkA(0.16f) else c.ink), contentAlignment = Alignment.Center) {
-                            Ic(if (sub) "back" else if (on) current.icon else "today", size = 26.dp, tint = if (on && !c.dark) c.bg else c.ink)
+                        Box(Modifier.size(53.dp).clip(CircleShape).background(if (!on) c.card else c.inkA(if (c.dark) 0.14f else 0.08f)), contentAlignment = Alignment.Center) {
+                            Ic(if (sub) "back" else if (on) current.icon else "today", size = 26.dp, tint = c.ink)
                         }
                         val pip = tabs.firstNotNullOfOrNull { pipFor(it) }
                         if (pip != null) Box(
@@ -828,7 +861,8 @@ private fun FloatTabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.
     val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.88f else 1f, tween(250, easing = app.waylink.ui.theme.Spring), label = "ftabk")
     val pill by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, tween(300, easing = app.waylink.ui.theme.Spring), label = "ftabpill")
     // Dark themes: a raised pill, not a white one (Krishna, 2026-12-12).
-    val tint by androidx.compose.animation.animateColorAsState(if (on) (if (c.dark) c.ink else c.bg) else c.ink3, tween(200), label = "ftabc")
+    // A subtle pill, the other tabs light (Krishna, 12-13).
+    val tint by androidx.compose.animation.animateColorAsState(if (on) c.ink else c.ink4, tween(200), label = "ftabc")
     Box(
         modifier.height(55.dp).semantics { selected = on }
             .clickable(src, indication = null, role = Role.Tab, onClickLabel = null, onClick = onClick)
@@ -840,12 +874,12 @@ private fun FloatTabItem(t: Tab, on: Boolean, pip: androidx.compose.ui.graphics.
             // Fills its slot, so the first and last pills sit 8 from the bar's edge, as from its top and bottom.
             Modifier.fillMaxWidth().height(53.dp)
                 .graphicsLayer { alpha = pill; scaleX = 0.75f + 0.25f * pill; scaleY = 0.75f + 0.25f * pill }
-                .clip(RoundedCornerShape(27.dp)).background(if (c.dark) c.inkA(0.16f) else c.ink),
+                .clip(RoundedCornerShape(27.dp)).background(c.inkA(if (c.dark) 0.14f else 0.08f)),
         )
         Box {
             Ic(t.icon, size = 26.dp, tint = tint, modifier = Modifier.graphicsLayer { scaleX = k; scaleY = k })
             if (pip != null) Box(
-                Modifier.offset(x = 19.dp, y = (-2).dp).size(10.dp).clip(CircleShape).background(if (on && !c.dark) c.ink else c.card).padding(2.dp).clip(CircleShape).background(pip),
+                Modifier.offset(x = 19.dp, y = (-2).dp).size(10.dp).clip(CircleShape).background(c.card).padding(2.dp).clip(CircleShape).background(pip),
             )
         }
     }
@@ -944,7 +978,7 @@ private fun SosSheet(s: AppState, @Suppress("UNUSED_PARAMETER") live: Live, near
         Modifier.fillMaxWidth().rowPress(label = "Call $t, $n") { dial(n) }.padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        app.waylink.ui.components.IconTile(ic, size = 36.dp, radius = 9.dp, iconSize = 17.dp, bg = if (red) c.tintRed else c.inkA(0.06f), tint = if (red) c.red else c.ink2)
+        app.waylink.ui.components.IconTile(ic, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON, bg = if (red) c.tintRed else c.inkA(0.06f), tint = if (red) c.red else c.ink2)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Txt(t, T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight(550), lineHeight = 21.sp), c.ink, maxLines = 1)
             Txt(d, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, maxLines = 1)
