@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -98,36 +99,58 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
     return when (key.substringBefore(':')) {
         // The saved spot, or (no spot yet, or "parking:new") a fresh fix to look over before it's saved.
         "parking" -> if (v.parking == null || arg == "new") SheetSpec("Save parking", null) { ParkingNew(s, vm, nav, host) }
-        else SheetSpec("Parking", null) {
+        else SheetSpec("Parking", clip(vehicleTitle(s))) {
             val c = W.c
             val ctx = LocalContext.current
-            val f = Fmt(s.country.locale)
             val p = v.parking ?: return@SheetSpec
-            Spacer(Modifier.height(8.dp))
-            app.waylink.ui.components.MapPeek(p.lat, p.lng, Modifier.fillMaxWidth().height(170.dp))
-            Spacer(Modifier.height(14.dp))
-            Txt(p.address ?: "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng), T.rowTitle, c.ink, maxLines = 2)
-            Txt("Saved ${f.ago(p.ts)}, at ${tShort(p.ts)}", T.rowSub, c.ink3, Modifier.padding(top = 2.dp))
-            p.photo?.let { ParkingPhoto(it, Modifier.padding(top = 14.dp)) }
-            Spacer(Modifier.height(20.dp))
-            Btn("Walk back with Google Maps", {
-                val url = "https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking"
-                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { vm.toast("No app can open maps.") }
-            }, Modifier.fillMaxWidth(), icon = "map")
-            Spacer(Modifier.height(8.dp))
+            var showPhoto by remember { mutableStateOf(false) }
+            // .w-plan (r35): map inset 8 at the top of the card, then when and where, the photo, and Walk back.
+            Column(Modifier.fillMaxWidth().card(20.dp)) {
+                app.waylink.ui.components.MapPeek(p.lat, p.lng, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp).fillMaxWidth().height(200.dp))
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+                    Txt("Parked ${tShort(p.ts)}", T.body.copy(fontSize = 17.sp, fontWeight = FontWeight(650)), c.ink)
+                    Txt(p.address ?: "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng), T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, Modifier.padding(top = 2.dp), maxLines = 2)
+                    p.photo?.let { ph ->
+                        if (showPhoto) ParkingPhoto(ph, Modifier.padding(top = 12.dp))
+                        val dash = c.inkA(0.18f)
+                        Row(
+                            Modifier.padding(top = 12.dp).fillMaxWidth().height(48.dp).drawBehind {
+                                drawRoundRect(dash, cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+                            }.pressable(label = if (showPhoto) "Hide the photo" else "Show the photo of the spot", scale = 0.98f) { showPhoto = !showPhoto }.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Ic("camera", size = 17.dp, tint = c.ink3)
+                            Txt(if (showPhoto) "Hide the photo" else "Photo of the spot", T.row.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold), c.ink3, maxLines = 1)
+                        }
+                    }
+                    Btn("Walk back with Google Maps", {
+                        val url = "https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking"
+                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { vm.toast("No app can open maps.") }
+                    }, Modifier.padding(top = 12.dp).fillMaxWidth(), icon = "map")
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Park again", { nav.open("parking:new") }, Modifier.weight(1f), kind = BtnKind.LINE, icon = "pin")
-                Btn("Clear", { vm.clearParking(); nav.close() }, Modifier.weight(1f), kind = BtnKind.LINE)
+                Btn("Park again", { nav.open("parking:new") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "pin")
+                Btn("Clear", { vm.clearParking(); nav.close() }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "x")
             }
         }
-        "rec-start" -> SheetSpec("Start recording?", null) {
+        "rec-start" -> SheetSpec("Record a ride", clip(vehicleTitle(s))) {
             val c = W.c
-            Spacer(Modifier.height(8.dp))
-            Txt("Logs your route by GPS. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(22.dp))
-            Btn("Start recording", { nav.close(); host.startRec() }, Modifier.fillMaxWidth(), icon = "play")
-            Spacer(Modifier.height(8.dp))
-            Btn("Not now", { nav.back() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
+            // .recw (r35): a soft square with the record dot, the question, one line on what it does.
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(c.red))
+                }
+                Txt("Start recording?", T.body.copy(fontSize = 18.sp, fontWeight = FontWeight(650)), c.ink, Modifier.padding(top = 10.dp))
+                Txt("Logs your route by GPS. Keep the phone on you.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), c.ink3)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("Not now", { nav.back() }, Modifier.weight(1f), kind = BtnKind.SOFT)
+                Btn("Start recording", { nav.close(); host.startRec() }, Modifier.weight(1f), icon = "play")
+            }
         }
         "glovebox" -> SheetSpec("Papers", clip(vehicleTitle(s))) { GloveBody(s, nav) }
         "doc" -> SheetSpec(DOC_NAMES[arg.substringAfter(':')] ?: "Document", "Papers") { DocBody(s, arg, vm, nav) }

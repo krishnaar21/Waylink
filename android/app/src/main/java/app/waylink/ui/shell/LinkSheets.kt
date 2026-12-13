@@ -13,6 +13,15 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontWeight
+import app.waylink.ui.components.card
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,7 +72,7 @@ internal fun linkSheet(key: String, s: AppState, live: Live, vm: AppViewModel, n
         }
         SheetSpec(title, "Bluetooth · ${vehicleTitle(s)}") { BikeSheet(s, live, vm, nav) }
     }
-    "pick", "pick-all" -> SheetSpec("Choose your bike", "Bluetooth") { PickSheet(live, vm, nav, key == "pick-all" || allDevices) }
+    "pick", "pick-all" -> SheetSpec("Pair a bike", "Bluetooth") { PickSheet(live, vm, nav, key == "pick-all" || allDevices) }
     else -> null
 }
 
@@ -151,20 +160,44 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
         }
     }
     val scanning = live.link == LinkState.SCANNING
-    Txt(if (all) "All nearby devices. Your bike may show as a short code." else "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-    Spacer(Modifier.height(16.dp))
-    ListCard(flat = true) {
-        live.found.forEachIndexed { i, b ->
-            if (i > 0) Hairline(start = 66.dp)
-            ListRow(b.name, "${b.address} · ${signal(b.rssi)}", "bt", onClick = { vm.connectTo(b); nav.close() })
+    // r35: a scan card with a soft pulse, the devices in a titled card, then the simulated bike.
+    ScanCard(scanning, all, live.found.isEmpty())
+    if (live.found.isNotEmpty()) {
+        Spacer(Modifier.height(12.dp))
+        ListCard(flat = true, title = "Nearby devices") {
+            live.found.forEachIndexed { i, b ->
+                if (i > 0) Hairline()
+                ListRow(b.name, "${b.address} · ${signal(b.rssi)}", "bt", onClick = { vm.connectTo(b); nav.close() })
+            }
         }
-        if (live.found.isNotEmpty() && scanning) Hairline(start = 66.dp)
-        if (scanning) SearchingRow()
-        else if (live.found.isEmpty()) ListRow("No bike found", "Ignition on? Then search again.", "btSearch", chevron = false)
     }
-    Spacer(Modifier.height(20.dp))
+    Spacer(Modifier.height(12.dp))
+    ListCard(flat = true, rows = true) {
+        ListRow("Use the simulated bike", "Try Waylink without the bike", "bolt", onClick = { vm.simOn(); nav.close() })
+    }
     // Listing every device stays in Developer › Pair from all devices, as in v0; riders only see bikes.
-    if (!scanning) Btn("Search again", { vm.pair(all) }, Modifier.fillMaxWidth(), icon = "btSearch")
+    if (!scanning) {
+        Spacer(Modifier.height(12.dp))
+        Btn("Search again", { vm.pair(all) }, Modifier.fillMaxWidth(), kind = app.waylink.ui.components.BtnKind.SOFT, icon = "btSearch")
+    }
+}
+
+/** .scan: a 52 soft circle that breathes while looking, then what to do. */
+@Composable
+private fun ScanCard(scanning: Boolean, all: Boolean, none: Boolean) {
+    val c = W.c
+    val pulse = if (Motion.still || !scanning) 0f else rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse").value
+    val halo = c.inkA(0.04f)
+    Row(Modifier.fillMaxWidth().card(16.dp).padding(horizontal = 16.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(52.dp).drawBehind { drawCircle(halo, size.minDimension / 2 + (6 + 4 * pulse).dp.toPx()) }.clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
+            Ic(if (scanning) "btSearch" else "bt", size = 18.dp, tint = c.ink2)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Txt(if (scanning) "Looking for bikes…" else if (none) "No bike found" else "Done looking", T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp), c.ink, maxLines = 1)
+            Txt(if (scanning) (if (all) "All nearby devices. Up to 15 seconds." else "Switch on the ignition. Up to 15 seconds.") else "Ignition on? Then search again.",
+                T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, maxLines = 2)
+        }
+    }
 }
 
 @Composable

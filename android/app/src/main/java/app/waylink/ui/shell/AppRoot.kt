@@ -894,37 +894,37 @@ private fun SosSheet(s: AppState, @Suppress("UNUSED_PARAMETER") live: Live, near
     val p = s.profile
     fun open(i: Intent) = runCatching { ctx.startActivity(i) }
     fun dial(n: String) = open(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(n.replace(" ", "")))))
-    Spacer(Modifier.height(16.dp))
+    val med = listOfNotNull(p.blood.ifBlank { null }, p.medical.ifBlank { "no notes yet" }).joinToString(" · ")
+    // r35: the numbers in one card (ambulance first, its tile red), then your own people and facts in a second.
+    Spacer(Modifier.height(4.dp))
     @Composable
-    fun tel(n: String, t: String, d: String, ic: String) = ListRow(t, d, ic, chevron = false, onClick = { dial(n) }, trailing = {
-        Txt(n, T.big(24f), c.ink, Modifier.padding(start = 10.dp), maxLines = 1)
-    })
-    ListCard(flat = true) {
-        tel(co.amb, "Ambulance", "Medical emergency", "ambulance"); Hairline(start = 66.dp)
-        tel(co.sos, "Emergency", "All services", "siren"); Hairline(start = 66.dp)
-        tel(co.police, "Police", "Police help", "shield"); Hairline(start = 66.dp)
-        tel(co.rsa, "Highway help", "Roadside assistance", "wrench"); Hairline(start = 66.dp)
-        // A contact's number is long: it goes under the name instead of crowding it, with a call button at the end.
-        if (p.icePhone.isNotEmpty()) ListRow(p.iceName.ifEmpty { "Emergency contact" }, p.icePhone + " · your emergency contact", "heart", chevron = false, onClick = { dial(p.icePhone) }, trailing = {
-            Box(Modifier.padding(start = 10.dp).size(36.dp).clip(CircleShape).background(c.ink), contentAlignment = Alignment.Center) { Ic("phone", size = 17.dp, tint = c.bg) }
-        })
-        else ListRow("Add an emergency contact", "Someone to call first", "heart", onClick = profile)
-        Hairline(start = 66.dp)
-        ListRow("Nearest hospitals", "Nearest first, tap to go", "hospital", onClick = nearby)
+    fun tel(n: String, t: String, d: String, ic: String, red: Boolean = false) = Row(
+        Modifier.fillMaxWidth().rowPress(label = "Call $t, $n") { dial(n) }.padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        app.waylink.ui.components.IconTile(ic, size = 36.dp, radius = 9.dp, iconSize = 17.dp, bg = if (red) c.tintRed else c.inkA(0.06f), tint = if (red) c.red else c.ink2)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Txt(t, T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight(550), lineHeight = 21.sp), c.ink, maxLines = 1)
+            Txt(d, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, maxLines = 1)
+        }
+        Txt(n, T.body.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold), c.ink, maxLines = 1)
+    }
+    ListCard(flat = true, rows = true) {
+        tel(co.amb, "Ambulance", "Medical emergency", "ambulance", red = true); Hairline()
+        tel(co.sos, "Emergency", "All services", "siren"); Hairline()
+        tel(co.police, "Police", "Police help", "shield"); Hairline()
+        tel(co.rsa, "Highway help", "Roadside assistance", "wrench")
     }
     Spacer(Modifier.height(12.dp))
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.raised).rowPress(label = "Medical ID", onClick = profile).padding(18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Txt("Blood group ${p.blood.ifEmpty { "—" }}", T.rowSub.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), c.red,
-                Modifier.clip(RoundedCornerShape(8.dp)).background(c.tintRed).padding(horizontal = 10.dp, vertical = 6.dp))
-            Spacer(Modifier.height(8.dp))
-            Txt(p.medical.ifEmpty { "No medical notes yet. Tap to add." }, T.rowSub.copy(fontSize = 14.sp, lineHeight = 20.sp), c.ink3)
-        }
-        Spacer(Modifier.width(12.dp))
-        Ic("chev", size = 16.dp, tint = c.ink4)
+    ListCard(flat = true, rows = true) {
+        if (p.icePhone.isNotEmpty()) ListRow(p.iceName.ifEmpty { "Emergency contact" }, "Emergency contact · tap to call", "heart", chevron = false, onClick = { dial(p.icePhone) }, trailing = {
+            Ic("phone", size = 16.dp, tint = c.ink2)
+        })
+        else ListRow("Add an emergency contact", "Someone to call first", "heart", onClick = profile)
+        Hairline()
+        ListRow("Nearest hospitals", "Nearest first, tap to go", "hospital", onClick = nearby)
+        Hairline()
+        ListRow("Medical ID", med, "idcard", onClick = profile)
     }
 }
 
