@@ -104,6 +104,7 @@ import app.waylink.ui.garage.GarageList
 import app.waylink.ui.rides.RidesActions
 import app.waylink.ui.rides.RidesScreen
 import app.waylink.ui.rides.rideSheet
+import app.waylink.ui.rides.RidesBody
 import app.waylink.ui.logbook.LogbookActions
 import app.waylink.ui.logbook.LogbookScreen
 import app.waylink.ui.logbook.SheetNav
@@ -403,7 +404,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                     SettingsPage(key, s, live, settingsAct, tabBarHeight, back = { page = null }, onFocused = vm::clearFocus, computers = computers)
                 // Ride: plan a route on top, then your rides on the same page (Krishna, 2026-12-12).
                 Tab.RIDE.key -> app.waylink.ui.route.RouteScreen(s, live, vm, openSheet, tabBarHeight, way) {
-                    app.waylink.ui.rides.RidesBody(s, live, object : RidesActions {
+                    RidesBody(s, live, object : RidesActions {
                         override fun record() = beginRec()
                         override fun endRide() = openSheet("rec-end")
                         override fun open(id: String) = openSheet("trip-detail:$id")
