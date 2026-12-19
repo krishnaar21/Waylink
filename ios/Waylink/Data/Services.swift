@@ -222,19 +222,35 @@ final class Location: NSObject, CLLocationManagerDelegate {
         lm.requestWhenInUseAuthorization()
     }
 
+    /// Tells iOS a ride is on, so the GPS (and with it the turns to the bike) keeps going with the phone locked in a
+    /// pocket, on "While using the app" permission too. Shows the blue location pill.
+    private var session: AnyObject?
+
     func start() {
-        guard allowed, !watching else { return }
+        guard allowed else { return }
+        keepAwake()
+        if watching { return }
+        lm.startUpdatingLocation()
+        watching = true
+    }
+
+    /// Sets everything the screen-off GPS needs again; safe to call while it already runs.
+    func keepAwake() {
         lm.allowsBackgroundLocationUpdates = true
         lm.showsBackgroundLocationIndicator = true
         lm.pausesLocationUpdatesAutomatically = false
-        lm.startUpdatingLocation()
-        watching = true
+        lm.distanceFilter = kCLDistanceFilterNone
+        lm.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        if session == nil { session = CLBackgroundActivitySession() }
+        if watching { lm.startUpdatingLocation() }
     }
 
     func stop() {
         guard watching else { return }
         lm.stopUpdatingLocation()
         lm.allowsBackgroundLocationUpdates = false
+        (session as? CLBackgroundActivitySession)?.invalidate(); session = nil
+        lm.desiredAccuracy = kCLLocationAccuracyBest
         watching = false
     }
 

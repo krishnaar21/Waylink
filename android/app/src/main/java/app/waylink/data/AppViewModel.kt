@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -191,6 +192,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(_state.map { it.settings.crashDetect }, _live.map { it.rec != null || it.link == LinkState.CONNECTED }) { on, riding -> on && riding }
                 .distinctUntilChanged().collect { if (it) crashWatch().start() else cw?.stop() }
+        }
+        // A ride (route or recording) keeps the app awake with the phone locked, and shows the live turn on the lock screen.
+        viewModelScope.launch {
+            _live.map { rideCard(it) }.distinctUntilChanged().conflate().collect { c ->
+                RideService.show(getApplication(), c)
+                delay(800)
+            }
         }
         // A call starting, being answered or ending reaches the bike at once, not at the next 5 s heartbeat.
         viewModelScope.launch { _live.map { it.call?.ringing }.distinctUntilChanged().collect { beat = 0L } }
@@ -538,7 +546,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun renameTrip(id: String, title: String) = veh { v -> v.copy(trips = v.trips.map { if (it.id == id) it.copy(title = title.trim().take(60).ifEmpty { it.title }) else it }) }
     fun deleteTrip(id: String) { veh { v -> v.copy(trips = v.trips.filter { it.id != id }) }; toast("Ride deleted. The odometer is unchanged.") }
 
-    override fun onCleared() { billing.end(); stopGps(); stopWayGps(); sound.release(); runCatching { link.stopScan() }; super.onCleared() }
+    /** The ongoing notification for a ride: the next turn, or the ride being recorded; null when nothing runs. */
+    private fun rideCard(l: Live): RideService.Card? {
+        val n = l.nav
+        if (n == null) {
+            val r = l.rec ?: return null
+            return RideService.Card("Recording your ride", "${fmt().num(r.km, 1)} km so far", "Waylink", null)
+        }
+        val m = app.waylink.core.Maneuvers.of(n.maneuver)
+        val (d, u) = app.waylink.core.distText(n.stepMeters, fmt())
+        val p = app.waylink.core.ShortTurn.parts(n.say, n.maneuver, n.exit)
+        val (ld, lu) = app.waylink.core.distText(n.totalMeters, fmt())
+        val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(n.eta))
+        val onBike = l.link == LinkState.CONNECTED && !l.simulated
+        val sub = when { l.navPaused -> "Paused"; onBike -> "On your bike"; else -> "Phone only" }
+        val head = if (p.name.isEmpty()) "$d $u" else "$d $u · ${p.lead}"
+        return RideService.Card(head, p.name.ifEmpty { p.lead }, "Arrive $at · $ld $lu left · $sub", m.glyph, n.exit, l.navPaused)
+    }
+
+    override fun onCleared() { RideService.show(getApplication(), null); billing.end(); stopGps(); stopWayGps(); sound.release(); runCatching { link.stopScan() }; super.onCleared() }
 
     // ---------- Alerts ----------
     private fun logAlert(a: Alerts, kind: String, name: String, count: Boolean = true): Alerts {

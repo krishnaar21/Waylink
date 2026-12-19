@@ -62,6 +62,7 @@ jobs:
             shoot "$n-light" sketch 0 "$t"
             shoot "$n-dark" sketchdark 1 "$t"
           done
+          shoot liveturn-light sketch 0 liveturn
           shoot today-cool paper 0 today
           shoot today-night obsidian 1 today
           # Text review: sheets with the most words, dark like the phone.

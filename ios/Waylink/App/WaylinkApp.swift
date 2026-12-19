@@ -30,7 +30,7 @@ struct WaylinkApp: App {
 
     var body: some Scene {
         WindowGroup {
-            Themed().environmentObject(m)
+            if Launch.shot == "liveturn" { LiveTurnPreview() } else { Themed().environmentObject(m) }
         }
     }
 }
@@ -61,3 +61,34 @@ private struct Themed: View {
 }
 
 extension Notification.Name { static let waylinkShot = Notification.Name("waylink-shot") }
+
+/// CI screenshot of the lock screen's live turn and Dynamic Island pieces, drawn with the widget's own views.
+private struct LiveTurnPreview: View {
+    private let rows: [LiveTurnAttributes.ContentState] = [
+        .init(glyph: "left", exit: 0, dist: "340", unit: "m", lead: "Turn left onto", road: "7th Cross Road",
+              arrive: Date().addingTimeInterval(19 * 60), left: "5.4 km", paused: false, bike: true),
+        .init(glyph: "roundabout-right", exit: 3, dist: "1.2", unit: "km", lead: "Exit 3 onto", road: "Hosur Road",
+              arrive: Date().addingTimeInterval(42 * 60), left: "23 km", paused: false, bike: true),
+        .init(glyph: "keep-right", exit: 0, dist: "80", unit: "m", lead: "Keep right onto", road: "Hebbal Flyover",
+              arrive: Date().addingTimeInterval(8 * 60), left: "2.1 km", paused: true, bike: false),
+    ]
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.16, green: 0.2, blue: 0.3), Color(red: 0.05, green: 0.06, blue: 0.1)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+            VStack(spacing: 14) {
+                Text("9:41").font(.system(size: 84, weight: .semibold, design: .rounded)).foregroundStyle(.white.opacity(0.9)).padding(.top, 40)
+                ForEach(rows, id: \.self) { r in
+                    LiveTurnCard(s: r, dest: "HSR Layout").background(liveTurnTint.opacity(0.92), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+                HStack(spacing: 10) {
+                    PlainTurnArrow(glyph: "left", color: .white, sw: 14).frame(width: 18, height: 22)
+                    Spacer()
+                    Text("340 m").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white)
+                }
+                .padding(.horizontal, 16).frame(width: 250, height: 37).background(.black, in: Capsule())
+                Spacer()
+            }
+            .padding(.horizontal, 12)
+        }
+    }
+}
