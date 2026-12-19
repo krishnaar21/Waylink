@@ -62,14 +62,6 @@ final class AppleNav {
         return c.map { ($0.latitude, $0.longitude) }
     }
 
-    /// A point about [m] metres from the start of [line] (or its end when [fromEnd]), for a steady bearing.
-    private func reach(_ line: [(Double, Double)], _ m: Double, fromEnd: Bool) -> (Double, Double)? {
-        let l = fromEnd ? Array(line.reversed()) : line
-        guard let first = l.first else { return nil }
-        for p in l.dropFirst() where TurnShape.meters(first, p) >= m { return p }
-        return l.count > 1 ? l.last : nil
-    }
-
     private func build(_ route: MKRoute) {
         pts = coords(route.polyline)
         cum = [0]
@@ -77,31 +69,10 @@ final class AppleNav {
         total = cum.last ?? route.distance
         seconds = route.expectedTravelTime
         via = route.name
-        var at = 0.0
-        var cursor = 0
-        var prevLine: [(Double, Double)] = []
-        var out: [Step] = []
-        for st in route.steps {
-            let line = coords(st.polyline)
-            let words = st.instructions.trimmingCharacters(in: .whitespaces)
-            // Where this step starts on the whole route's line, searching forward, so distances match the GPS.
-            if let s0 = line.first, pts.count > 1 {
-                var best = (d: Double.infinity, i: cursor)
-                for i in cursor..<min(pts.count, cursor + 4000) {
-                    let d = TurnShape.meters(pts[i], s0)
-                    if d < best.d { best = (d, i) }
-                    if d < 1 { break }
-                }
-                if best.d < 60 { cursor = best.i; at = cum[best.i] }
-            }
-            if !words.isEmpty, !prevLine.isEmpty, let a = reach(prevLine, 25, fromEnd: true), let b = prevLine.last, let o = reach(line, 25, fromEnd: false), let s0 = line.first {
-                let d = TurnShape.delta(TurnShape.bearing(a, b), TurnShape.bearing(s0, o))
-                let (man, exit) = TurnShape.maneuver(words, turn: d, leftHand: leftHand)
-                out.append(Step(maneuver: man, exit: exit, say: words, street: TurnShape.street(words), at: min(at, total), lat: s0.0, lng: s0.1))
-            }
-            at += st.distance
-            prevLine = line
-        }
+        // Apple's words are the turn at the END of each step's line (AppleSteps explains).
+        let placed = AppleSteps.place(route.steps.map { AppleSteps.In(words: $0.instructions, meters: $0.distance, line: coords($0.polyline)) },
+                                      route: pts, cum: cum, leftHand: leftHand)
+        var out = placed.map { Step(maneuver: $0.maneuver, exit: $0.exit, say: $0.say, street: $0.street, at: $0.at, lat: $0.lat, lng: $0.lng) }
         if out.last?.maneuver != "DESTINATION_REACHED" {
             out.append(Step(maneuver: "DESTINATION_REACHED", exit: 0, say: "Arrive at \(name)", street: "", at: total, lat: dest.latitude, lng: dest.longitude))
         }
