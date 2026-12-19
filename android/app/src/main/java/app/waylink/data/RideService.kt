@@ -121,7 +121,7 @@ class RideService : Service() {
                 .setCategory(NotificationCompat.CATEGORY_NAVIGATION)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setColor(0xFF124D33.toInt()).setColorized(true)
+                .setColor(0xFF141416.toInt()).setColorized(true)
                 .setContentIntent(open)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             c.glyph?.let { g -> runCatching { b.setLargeIcon(arrow(g, c.exit, 160)) } }
@@ -137,7 +137,7 @@ class RideService : Service() {
             else -> R.drawable.ic_straight
         }
 
-        /** The turn arrow on a dark green tile, drawn from the same shapes as the app's Arrow.kt. */
+        /** The turn arrow on a near-black tile, drawn from the same shapes as the app's Arrow.kt. */
         fun arrow(glyph: String, exit: Int, px: Int): Bitmap {
             val (g, mirror) = when {
                 glyph == "left" -> "right" to true
@@ -148,7 +148,7 @@ class RideService : Service() {
             val d = G[g] ?: G.getValue("straight")
             val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
             val cv = Canvas(bmp)
-            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF124D33.toInt() }
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF141416.toInt() }
             cv.drawRoundRect(RectF(0f, 0f, px.toFloat(), px.toFloat()), px * 0.22f, px * 0.22f, bg)
             val k = px * 0.72f / 124f
             cv.save()

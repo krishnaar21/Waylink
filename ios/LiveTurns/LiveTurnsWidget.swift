@@ -38,13 +38,13 @@ struct LiveTurnsWidget: Widget {
                     .padding(.trailing, 4)
                 }
             } compactLeading: {
-                PlainTurnArrow(glyph: s.glyph, color: .green, sw: 14).frame(width: 18, height: 22)
+                PlainTurnArrow(glyph: s.glyph, color: .white, sw: 14).frame(width: 18, height: 22)
             } compactTrailing: {
                 Text("\(s.dist) \(s.unit)").font(.system(size: 14, weight: .semibold, design: .rounded)).monospacedDigit()
             } minimal: {
-                PlainTurnArrow(glyph: s.glyph, color: .green, sw: 14).frame(width: 16, height: 20)
+                PlainTurnArrow(glyph: s.glyph, color: .white, sw: 14).frame(width: 16, height: 20)
             }
-            .keylineTint(.green)
+            .keylineTint(.white)
         }
     }
 }

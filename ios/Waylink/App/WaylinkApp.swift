@@ -81,7 +81,7 @@ private struct LiveTurnPreview: View {
                     LiveTurnCard(s: r, dest: "HSR Layout").background(liveTurnTint.opacity(0.92), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 HStack(spacing: 10) {
-                    PlainTurnArrow(glyph: "left", color: .green, sw: 14).frame(width: 18, height: 22)
+                    PlainTurnArrow(glyph: "left", color: .white, sw: 14).frame(width: 18, height: 22)
                     Spacer()
                     Text("340 m").font(.system(size: 14, weight: .semibold, design: .rounded)).foregroundStyle(.white)
                 }
