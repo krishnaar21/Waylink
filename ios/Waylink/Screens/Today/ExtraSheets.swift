@@ -112,11 +112,23 @@ private struct ParkingNew: View {
     @State private var saved = false
     @State private var tries = 0
     @State private var camera = false
+    /// The map grows to most of the screen for a closer look (Krishna, 12-19); the sheet grows up with it.
+    @State private var tall = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            if let here = fix { MapPeek(lat: here.lat, lng: here.lng) }
+            if let here = fix {
+                MapPeek(lat: here.lat, lng: here.lng, height: tall ? (UIScreen.main.bounds.height * 0.52).rounded() : 170)
+                    .overlay(alignment: .topLeading) {
+                        Ic(tall ? "collapse" : "expand", size: 18, tint: c.ink)
+                            .frame(width: 40, height: 40)
+                            .background(c.raised, in: Circle())
+                            .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+                            .padding(10)
+                            .pressable(label: tall ? "Smaller map" : "Bigger map", scale: 0.9) { withAnimation(Motion.spring(420)) { tall.toggle() } }
+                    }
+            }
             else {
                 Txt("Finding where you are…", T.row, c.ink3)
                     .frame(maxWidth: .infinity).frame(height: 170)

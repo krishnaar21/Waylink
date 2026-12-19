@@ -36,9 +36,13 @@ struct SheetSpec {
     let title: String
     let eyebrow: String?
     let content: AnyView
-    init<V: View>(_ title: String, _ eyebrow: String? = nil, @ViewBuilder content: () -> V) {
-        self.title = title; self.eyebrow = eyebrow; self.content = AnyView(VStack(alignment: .leading, spacing: 0) { content() })
+    /// A floor for the content's height, for sheets whose lists load in (Krishna, 12-19: they jumped as results came).
+    var minHeight: CGFloat = 0
+    init<V: View>(_ title: String, _ eyebrow: String? = nil, minHeight: CGFloat = 0, @ViewBuilder content: () -> V) {
+        self.title = title; self.eyebrow = eyebrow; self.minHeight = minHeight; self.content = AnyView(VStack(alignment: .leading, spacing: 0) { content() })
     }
+    /// The floor for a sheet with a list that loads or filters: about half the screen.
+    @MainActor static var listHeight: CGFloat { (UIScreen.main.bounds.height * 0.42).rounded() }
 }
 
 /// Where the app is: tab, pushed page, open sheets (newest last) and search. The Android AppRoot's remembered state.
@@ -453,7 +457,7 @@ private struct SheetHost: View {
                     .onTapGesture { info ? nav.back() : nav.close() }
                     .transition(.opacity.animation(.easeOut(duration: 0.3)))
                     .accessibilityHidden(true)
-                SheetFrame(title: top?.1?.title ?? "", onBack: specs.count > 1 ? { nav.back() } : nil, onClose: { info ? nav.back() : nav.close() }) {
+                SheetFrame(title: top?.1?.title ?? "", key: top?.0 ?? "", minH: top?.1?.minHeight ?? 0, onBack: specs.count > 1 ? { nav.back() } : nil, onClose: { info ? nav.back() : nav.close() }) {
                     ZStack(alignment: .topLeading) {
                         ForEach(Array(specs.enumerated()), id: \.element.0) { i, e in
                             let isTop = i == specs.count - 1

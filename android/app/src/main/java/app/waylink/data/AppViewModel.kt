@@ -1336,12 +1336,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun deletePlace(id: String) { commit { s -> s.copy(places = s.places.filter { it.id != id }) }; toast("Place removed.") }
 
     /** Petrol pumps or hospitals near the phone: within 5 km, else 15 km. [done] gets the list, or null and why. */
-    fun findNearby(kind: Nearby.Kind, done: (List<Nearby.Spot>?, String?) -> Unit) = locateOnce({ lat, lon, _, _ ->
-        viewModelScope.launch {
-            val r = runCatching { Nearby.find(kind, lat, lon).ifEmpty { Nearby.find(kind, lat, lon, 15_000) } }
-            done(r.getOrNull(), if (r.isFailure) "Couldn’t reach the map service. Check your connection and try again." else null)
+    fun findNearby(kind: Nearby.Kind, done: (List<Nearby.Spot>?, String?) -> Unit) {
+        val go = { lat: Double, lon: Double ->
+            viewModelScope.launch {
+                val r = runCatching { Nearby.find(kind, lat, lon).ifEmpty { Nearby.find(kind, lat, lon, 15_000) } }
+                done(r.getOrNull(), if (r.isFailure) "Couldn’t reach the map service. Check your connection and try again." else null)
+            }
         }
-    }, { done(null, it) })
+        if (_live.value.simulated) { go(sim[0], sim[1]); return }
+        // Straight to a fix and the search: no town lookup first, which made the list take its time (Krishna, 12-19).
+        locateOnce({ lat, lon, _, _ -> go(lat, lon) }, { done(null, it) }, lookup = false)
+    }
 
     /**
      * Low fuel: finds the nearest petrol pump and starts voice navigation to it in the rider's maps app (two-wheeler
@@ -1654,13 +1659,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     // ---------- "Use my location" (web wx-locate, fuel-locate) ----------
     /** One location fix, then the place it's in (town and state), or null with a reason. Location must be allowed. */
     @android.annotation.SuppressLint("MissingPermission")
-    private fun locateOnce(done: (lat: Double, lon: Double, place: String, state: String) -> Unit, fail: (String) -> Unit) {
+    private fun locateOnce(done: (lat: Double, lon: Double, place: String, state: String) -> Unit, fail: (String) -> Unit, lookup: Boolean = true) {
         if (!hasLocation()) { fail("Location is off. Allow it, or add your city in Profile."); return }
         _live.update { it.copy(locating = true) }
         val finish: (android.location.Location?) -> Unit = { loc ->
             if (loc == null) { _live.update { it.copy(locating = false) }; fail("Couldn’t get a fix. Try again outdoors, or add your city in Profile.") }
             else viewModelScope.launch {
-                val (place, state) = withContext(Dispatchers.IO) { placeOf(loc.latitude, loc.longitude) }
+                val (place, state) = if (lookup) withContext(Dispatchers.IO) { placeOf(loc.latitude, loc.longitude) } else "" to ""
                 _live.update { it.copy(locating = false) }
                 done(loc.latitude, loc.longitude, place, state)
             }

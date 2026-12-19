@@ -557,13 +557,15 @@ struct PickerList: View {
     }
 }
 
-/// A date input: looks like the other inputs and opens the system date picker (the picker sits invisibly over it).
+/// A date input: looks like the other inputs; a tap anywhere on it (the date or the calendar icon) opens the system
+/// calendar in a popover. The old invisible compact picker over it missed most taps (Krishna, 12-19).
 struct DateField: View {
     let value: Int
     let onChange: (Int) -> Void
     var label = "Date"
     var max: Int? = nil
     var withTime = false
+    @State private var open = false
     @Environment(\.w) private var c
 
     init(_ value: Int, label: String = "Date", max: Int? = nil, withTime: Bool = false, onChange: @escaping (Int) -> Void) {
@@ -574,20 +576,24 @@ struct DateField: View {
         let d = Date(timeIntervalSince1970: Double(value) / 1000)
         let text = withTime ? "\(dFull(value)), \(clockText(d))" : dFull(value)
         let binding = Binding<Date>(get: { d }, set: { onChange(Int($0.timeIntervalSince1970 * 1000)) })
-        ZStack {
-            SelectFace(text: text, icon: "cal")
-            Group {
-                if let max {
-                    DatePicker("", selection: binding, in: ...Date(timeIntervalSince1970: Double(max) / 1000), displayedComponents: withTime ? [.date, .hourAndMinute] : [.date])
-                } else {
-                    DatePicker("", selection: binding, displayedComponents: withTime ? [.date, .hourAndMinute] : [.date])
+        SelectFace(text: text, icon: "cal")
+            .pressable(label: "\(label), \(text)", scale: 0.985) { open = true }
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                VStack(spacing: 8) {
+                    Group {
+                        if let max {
+                            DatePicker("", selection: binding, in: ...Date(timeIntervalSince1970: Double(max) / 1000), displayedComponents: withTime ? [.date, .hourAndMinute] : [.date])
+                        } else {
+                            DatePicker("", selection: binding, displayedComponents: withTime ? [.date, .hourAndMinute] : [.date])
+                        }
+                    }
+                    .labelsHidden().datePickerStyle(.graphical).tint(c.accent)
+                    Btn("Done", fill: true) { open = false }
                 }
+                .padding(16)
+                .frame(width: 340)
+                .presentationCompactAdaptation(.popover)
             }
-            .labelsHidden().datePickerStyle(.compact)
-            .scaleEffect(x: 3, y: 1.4).colorMultiply(.clear).opacity(0.011).clipped() // invisible but still tappable (its own date showed through)
-            .accessibilityLabel("\(label), \(text)")
-        }
-        .frame(height: 52).clipped()
     }
 
     private func clockText(_ d: Date) -> String {

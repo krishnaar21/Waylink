@@ -73,7 +73,7 @@ internal fun linkSheet(key: String, s: AppState, live: Live, vm: AppViewModel, n
         }
         SheetSpec(title, "Bluetooth · ${vehicleTitle(s)}") { BikeSheet(s, live, vm, nav) }
     }
-    "pick", "pick-all" -> SheetSpec("Pair a bike", "Bluetooth") { PickSheet(live, vm, nav, key == "pick-all" || allDevices) }
+    "pick", "pick-all" -> SheetSpec("Pair a bike", "Bluetooth", app.waylink.ui.logbook.SheetSpec.LIST) { PickSheet(live, vm, nav, key == "pick-all" || allDevices) }
     else -> null
 }
 

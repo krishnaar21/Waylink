@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -110,6 +111,10 @@ fun Sheet(
     title: String,
     sub: String? = null,
     onBack: (() -> Unit)? = null,
+    /** Which sheet is on top, and its floor: a list sheet grows up as results come in but never drops back while it's
+     *  open, so it doesn't jump (Krishna, 12-19). */
+    key: String = "",
+    minHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = W.c
@@ -176,7 +181,15 @@ fun Sheet(
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(if (scroll.value > 0) c.line else Color.Transparent))
                 }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(start = 22.dp, end = 22.dp, bottom = 8.dp), content = content)
+                var floor by remember(key) { mutableFloatStateOf(0f) }
+                val list = minHeight != androidx.compose.ui.unit.Dp.Unspecified
+                val minH = if (list) maxOf(minHeight, with(density) { floor.toDp() }) else 0.dp
+                Column(
+                    Modifier.weight(1f, fill = false).heightIn(min = minH)
+                        .then(if (list) Modifier.onSizeChanged { if (it.height > floor) floor = it.height.toFloat() } else Modifier)
+                        .verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
+                    content = content,
+                )
             } }
         }
     }

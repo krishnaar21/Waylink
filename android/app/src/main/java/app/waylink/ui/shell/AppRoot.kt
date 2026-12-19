@@ -556,7 +556,7 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // Dismissing an explainer stacked on another sheet goes back to that sheet; anything else closes all.
         val info = top != null && sheets.size > 1 && (top.startsWith("help:") || top.startsWith("cluster:"))
         Sheet(spec != null, if (info) nav::back else nav::close, shown?.title ?: "", null, // one short headline per sheet, no sub line
-            onBack = if (sheets.size > 1) nav::back else null) {
+            onBack = if (sheets.size > 1) nav::back else null, key = lastKey, minHeight = shown?.minHeight ?: androidx.compose.ui.unit.Dp.Unspecified) {
             if (shown != null) {
                 held += lastKey
                 androidx.compose.runtime.key(lastKey) { kept.SaveableStateProvider(lastKey) { shown.content.invoke(this) } }

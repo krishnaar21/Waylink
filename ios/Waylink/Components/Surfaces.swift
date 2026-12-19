@@ -19,6 +19,9 @@ struct Grain: View {
 /// Drag the handle or title down to close. Its scrim and slide are drawn by the sheet host.
 struct SheetFrame<Content: View>: View {
     let title: String
+    /// Which sheet is on top; a new one starts from its own height.
+    var key: String = ""
+    var minH: CGFloat = 0
     var sub: String? = nil
     var onBack: (() -> Void)? = nil
     let onClose: () -> Void
@@ -26,6 +29,9 @@ struct SheetFrame<Content: View>: View {
     @State private var drag: CGFloat = 0
     @State private var y: CGFloat = 0
     @State private var contentH: CGFloat = 0
+    /// The tallest this sheet has been: it grows up as results come in but never drops back while it's open, so it
+    /// doesn't jump (Krishna, 12-19).
+    @State private var floorH: CGFloat = 0
     @Environment(\.w) private var c
 
     var body: some View {
@@ -47,8 +53,13 @@ struct SheetFrame<Content: View>: View {
                     .trackScroll($y)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollDismissesKeyboard(.interactively)
-                    .frame(height: max(0, min(contentH, maxH - 80)))
-                    .onPreferenceChange(SheetHKey.self) { contentH = $0 }
+                    .frame(height: max(0, min(max(contentH, floorH, minH), maxH - 80)))
+                    .onPreferenceChange(SheetHKey.self) { h in
+                        contentH = h
+                        // Only list sheets hold their height; others follow their content (a map that folds back).
+                        if minH > 0 && h > floorH { withAnimation(Motion.spring(380)) { floorH = h } }
+                    }
+                    .onChange(of: key) { _, _ in floorH = 0 }
                 }
                 .environment(\.cardBase, c.dark ? c.sheet : c.bg)
                 .padding(.bottom, max(g.safeAreaInsets.bottom, 16))

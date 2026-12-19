@@ -1143,7 +1143,8 @@ final class AppModel: ObservableObject {
 
     /// Petrol pumps or hospitals near the phone: within 5 km, else 15 km. [done] gets the list, or nil and why.
     func findNearby(_ kind: Nearby.Kind, _ done: @escaping ([Nearby.Spot]?, String?) -> Void) {
-        locate({ lat, lon, _, _ in
+        // Straight to a fix and the search: no town lookup first, which made the list take its time (Krishna, 12-19).
+        let go: (Double, Double) -> Void = { lat, lon in
             Task {
                 do {
                     var r = try await Nearby.find(kind, lat, lon)
@@ -1151,7 +1152,15 @@ final class AppModel: ObservableObject {
                     done(r, nil)
                 } catch { done(nil, "Couldn’t reach the map service. Check your connection and try again.") }
             }
-        }, fail: { done(nil, $0) })
+        }
+        if live.simulated { go(sim[0], sim[1]); return }
+        guard hasLocation else { done(nil, "Location is off. Allow it in iOS Settings."); return }
+        live.locating = true
+        Location.shared.one { [weak self] l in
+            self?.live.locating = false
+            guard let l else { done(nil, "Couldn’t get a fix. Try again outdoors."); return }
+            go(l.coordinate.latitude, l.coordinate.longitude)
+        }
     }
 
     /// Low fuel: finds the nearest petrol pump and starts navigation to it in the rider's maps app.

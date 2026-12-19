@@ -17,7 +17,7 @@ func linkSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         }
         return SheetSpec(title, "Bluetooth · \(vehicleTitle(s))") { BikeSheetBody() }
     case "pick", "pick-all":
-        return SheetSpec("Pair a bike", "Bluetooth") { PickBody(all: key == "pick-all") }
+        return SheetSpec("Pair a bike", "Bluetooth", minHeight: SheetSpec.listHeight) { PickBody(all: key == "pick-all") }
     default: return nil
     }
 }

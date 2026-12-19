@@ -138,7 +138,7 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         "place" -> {
             val p = s.places.firstOrNull { it.id == arg }
             if (arg != "new" && p == null) return null
-            SheetSpec(if (p == null) "New place" else p.name, "Saved places") { PlaceBody(s, p, vm, nav, host) }
+            SheetSpec(if (p == null) "New place" else p.name, "Saved places", SheetSpec.LIST) { PlaceBody(s, p, vm, nav, host) }
         }
         // Every saved place in one list: tap one to change or delete it (Krishna, 12-19: no way to fix a wrong Home).
         "places" -> SheetSpec("Saved places", app.waylink.core.plural(s.places.size, "place", "places")) { PlacesListBody(s, nav) }
@@ -181,7 +181,7 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         }
         "nearby" -> {
             val k = app.waylink.data.Nearby.Kind.of(arg) ?: return null
-            SheetSpec("${k.title} nearby", "Nearest first") { NearbyBody(k, s, live, vm, host) }
+            SheetSpec("${k.title} nearby", "Nearest first", SheetSpec.LIST) { NearbyBody(k, s, live, vm, host) }
         }
         else -> null
     }
@@ -693,19 +693,39 @@ private fun NearbyBody(kind: app.waylink.data.Nearby.Kind, s: AppState, live: Li
     var spots by remember { mutableStateOf<List<app.waylink.data.Nearby.Spot>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Asked once here and still no location: the next tap goes to Android's app settings.
+    var asked by remember { mutableStateOf(false) }
+    var tick by remember { mutableStateOf(0) }
+    // Asks for location right here (Krishna, 12-19: it went to Maps instead), then searches.
     val load = {
-        if (!busy) { busy = true; err = null; host.withLocation { vm.findNearby(kind) { list, why -> spots = list; err = why; busy = false } } }
+        if (!busy) { err = null; asked = true; host.withLocation { busy = true; vm.findNearby(kind) { list, why -> spots = list; err = why; busy = false } } }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { load() }
-    androidx.compose.runtime.LaunchedEffect(busy) { if (busy) { kotlinx.coroutines.delay(45_000); busy = false } }
+    // Back from settings with location on: search straight away.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        tick++
+        if (spots == null && !busy && (live.simulated || vm.hasLocation()) && asked) load()
+        onPauseOrDispose {}
+    }
+    // A stuck search ends in a message and Try again, never in a blank wait.
+    androidx.compose.runtime.LaunchedEffect(busy) { if (busy) { kotlinx.coroutines.delay(40_000); if (busy) { busy = false; err = "This is taking too long. Try again, or use ${src.name}." } } }
     val list = spots
-    val failed = err != null || (list != null && list.isEmpty())
+    val blocked = tick >= 0 && !busy && list == null && err == null && !live.simulated && !vm.hasLocation()
+    val failed = err != null || (list != null && list.isEmpty()) || blocked
     Spacer(Modifier.height(8.dp))
     when {
-        list == null && err == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+        blocked -> {
+            Txt("Location is off for Waylink, so it can’t see what’s near you.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(16.dp))
+            Btn("Allow location", {
+                if (!asked) load()
+                else runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }, Modifier.fillMaxWidth(), icon = "pin")
+        }
+        list == null && err == null -> Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(c.amber))
             Spacer(Modifier.width(10.dp))
-            Txt(if (!busy) "Allow location to see what’s near you." else if (live.locating) "Finding where you are…" else "Looking for ${kind.one}s near you…", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
+            Txt(if (live.locating) "Finding where you are…" else "Looking for ${kind.one}s near you…", T.sheetLead, c.ink2)
         }
         err != null -> {
             Txt(err ?: "", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))

@@ -427,7 +427,17 @@ private fun ParkingNew(s: AppState, vm: AppViewModel, nav: SheetNav, host: Extra
         Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(16.dp)).background(c.inkA(0.04f)).pressable(label = "Try again") { tries++ }, contentAlignment = Alignment.Center) {
             Txt("Finding where you are…", T.row, c.ink3)
         }
-    } else app.waylink.ui.components.MapPeek(here.first, here.second, Modifier.fillMaxWidth().height(170.dp))
+    } else {
+        var tall by remember { mutableStateOf(false) }
+        val vh = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+        val mapH by androidx.compose.animation.core.animateDpAsState(if (tall) (vh * 0.52f).dp else 170.dp, label = "parkMap")
+        Box(Modifier.fillMaxWidth().height(mapH)) {
+            app.waylink.ui.components.MapPeek(here.first, here.second, Modifier.fillMaxWidth().height(mapH))
+            Box(Modifier.padding(10.dp).size(40.dp).clip(CircleShape).background(c.card).pressable(label = if (tall) "Make map smaller" else "Make map bigger") { tall = !tall }, contentAlignment = Alignment.Center) {
+                Ic(if (tall) "collapse" else "expand", size = 20.dp, tint = c.ink)
+            }
+        }
+    }
     Spacer(Modifier.height(14.dp))
     Txt(street ?: here?.let { "%.5f, %.5f".format(java.util.Locale.ROOT, it.first, it.second) } ?: "Waiting for a location fix", T.rowTitle, c.ink, maxLines = 2)
     Txt(here?.third?.let { "Accurate to about ${it.toInt().coerceAtLeast(3)} m" } ?: "Step outside if it takes long", T.rowSub, c.ink3, Modifier.padding(top = 2.dp))

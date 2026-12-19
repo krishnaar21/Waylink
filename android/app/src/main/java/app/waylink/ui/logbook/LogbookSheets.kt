@@ -56,7 +56,17 @@ import app.waylink.ui.theme.T
 import app.waylink.ui.theme.W
 
 /** A sheet's title, the small line under it, and its body. */
-class SheetSpec(val title: String, val sub: String?, val content: @Composable ColumnScope.() -> Unit)
+class SheetSpec(
+    val title: String, val sub: String?,
+    /** A floor for the content's height, for sheets whose lists load in (Krishna, 12-19: they jumped as results came). */
+    val minHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
+    val content: @Composable ColumnScope.() -> Unit,
+) {
+    companion object {
+        /** The floor for a sheet with a list that loads or filters: about half the screen. */
+        val LIST = androidx.compose.ui.unit.Dp(340f)
+    }
+}
 
 /** Navigation a sheet can ask for: open another sheet (pushed), go back, or close. */
 interface SheetNav {

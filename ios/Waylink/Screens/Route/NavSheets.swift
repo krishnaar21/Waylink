@@ -13,7 +13,7 @@ func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "place":
         let p = s.places.first { $0.id == arg }
         if arg != "new" && p == nil { return nil }
-        return SheetSpec(p?.name ?? "New place", "Saved places") { PlaceBody(place: p) }
+        return SheetSpec(p?.name ?? "New place", "Saved places", minHeight: SheetSpec.listHeight) { PlaceBody(place: p) }
     case "places":
         // Every saved place in one list: tap one to change or delete it (Krishna, 12-19: no way to fix a wrong Home).
         return SheetSpec("Saved places", plural(s.places.count, "place", "places")) { PlacesListBody() }
@@ -59,7 +59,7 @@ func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "ios-callers": return SheetSpec("Caller names", "Calls") { IosGuide.callers }
     case "nearby":
         guard let k = Nearby.Kind.of(arg) else { return nil }
-        return SheetSpec("\(k.title) nearby", "Nearest first") { NearbyBody(kind: k) }
+        return SheetSpec("\(k.title) nearby", "Nearest first", minHeight: SheetSpec.listHeight) { NearbyBody(kind: k) }
     default: return nil
     }
 }
@@ -431,34 +431,52 @@ private struct NearbyBody: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
+    @Environment(\.scenePhase) private var phase
     @State private var spots: [Nearby.Spot]? = nil
     @State private var err: String? = nil
     @State private var busy = false
     @State private var started = false
+    /// Bumped when iOS's location answer changes, so the sheet redraws.
+    @State private var tick = 0
 
+    /// Asks for location right here (Krishna, 12-19: it went to Maps instead), then searches.
     private func load() {
         guard !busy else { return }
-        busy = true; err = nil
-        nav.needLocation {
-            m.findNearby(kind) { list, why in spots = list; err = why; busy = false }
+        err = nil
+        let loc = Location.shared
+        if !m.live.simulated && loc.undetermined {
+            loc.ask { tick += 1; if loc.allowed { load() } }
+            return
         }
+        if !m.live.simulated && !loc.allowed { tick += 1; return }
+        busy = true
+        m.findNearby(kind) { list, why in spots = list; err = why; busy = false }
     }
 
     var body: some View {
-        let failed = err != nil || (spots?.isEmpty ?? false)
+        let _ = tick
+        let loc = Location.shared
+        let blocked = !m.live.simulated && !loc.allowed && !loc.undetermined
+        let failed = err != nil || (spots?.isEmpty ?? false) || blocked
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
-            if spots == nil && err == nil {
+            if blocked && spots == nil {
+                // Location is off for Waylink: say so and give the way to turn it on, not a silent wait.
+                Lead("Location is off for Waylink, so it can’t see what’s near you.")
+                Gap(16)
+                Btn("Allow in Settings", kind: .ink, icon: "pin", fill: true) { Perms.openAppSettings() }
+            } else if spots == nil && err == nil {
                 HStack(spacing: 10) {
-                    Circle().fill(c.amber).frame(width: 8, height: 8)
-                    Txt(!busy ? "Allow location to see what’s near you." : m.live.locating ? "Finding where you are…" : "Looking for \(kind.one)s near you…", T.sheetLead, c.ink2).noteInset()
+                    ProgressView().controlSize(.small).tint(c.ink3)
+                    Txt(m.live.locating ? "Finding where you are…" : "Looking for \(kind.one)s near you…", T.sheetLead, c.ink2)
                 }
+                .noteInset()
             } else if let err {
-                Txt(err, T.sheetLead, c.ink2).noteInset()
+                Lead(err)
                 Gap(14)
                 Btn("Try again", kind: .line, icon: "refresh", fill: true) { load() }
             } else if let list = spots, list.isEmpty {
-                Txt("No \(kind.one)s within 15 km. Try your maps app.", T.sheetLead, c.ink2).noteInset()
+                Lead("No \(kind.one)s within 15 km. Try your maps app.")
             } else if let list = spots {
                 ListCard(flat: true) {
                     ForEach(Array(list.enumerated()), id: \.offset) { i, p in
@@ -477,14 +495,18 @@ private struct NearbyBody: View {
                 }
             }
             Gap(16)
-            // When the list can't help, the maps app's own search is the main way on.
+            // When the list can't help, the maps app's own search is the main way on; while it loads, a quiet way out.
             Btn("Search in \(MapsApp.name)", kind: failed ? .ink : .line, icon: MapsApp.icon, fill: true) {
                 if !NavApps.search(MapsApp.source, kind.search) { m.toast("No app can open maps.") }
             }
             Hint("Tap one to go there\(kind == .hospital ? ". Emergency? Call 112 first" : "").")
         }
         .onAppear { guard !started else { return }; started = true; load() }
-        .task(id: busy) { if busy { try? await Task.sleep(nanoseconds: 45_000_000_000); busy = false } }
+        // Back from Settings with location on: search straight away.
+        .onChange(of: phase) { _, p in if p == .active { tick += 1; if spots == nil && !busy && Location.shared.allowed { load() } } }
+        .onReceive(NotificationCenter.default.publisher(for: .waylinkLocationAuth)) { _ in tick += 1 }
+        // A stuck search ends in a message and Try again, never in a blank wait.
+        .task(id: busy) { if busy { try? await Task.sleep(nanoseconds: 40_000_000_000); if busy { busy = false; err = "This is taking too long. Try again, or use \(MapsApp.name)." } } }
     }
 }
 
