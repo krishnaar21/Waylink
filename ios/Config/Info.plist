@@ -16,6 +16,9 @@
 		<string>atkinson_body.ttf</string>
 		<string>public_body.ttf</string>
 	</array>
+	<!-- The live turn on the lock screen and in the Dynamic Island while a ride is guided. -->
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

@@ -75,7 +75,11 @@ let PAPER_LOCKED = "Paper themes are made for supporters, as a token of thanks."
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var s: AppState
-    @Published var live = Live()
+    @Published var live = Live() {
+        didSet {
+            if live.nav != oldValue.nav || live.navPaused != oldValue.navPaused || live.link != oldValue.link { syncLiveTurn() }
+        }
+    }
     @Published private(set) var computers: [Computer] = []
     @Published private(set) var linking = false
 
@@ -118,7 +122,9 @@ final class AppModel: ObservableObject {
         Location.shared.onFix = { [weak self] l in
             self?.onFix(l.coordinate.latitude, l.coordinate.longitude, l.speed >= 0 ? l.speed : nil, l.horizontalAccuracy, Int(l.timestamp.timeIntervalSince1970 * 1000))
             self?.appleFix(l)
+            self?.lockedFix(l)
         }
+        watchLock()
         refreshWeather()
         sound.play(.engineStart)
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in if let s = self?.s { Reminders.check(s) } }
@@ -945,6 +951,60 @@ final class AppModel: ObservableObject {
         let eta = n.total > 0 ? nowMs() + Int(n.seconds * total / n.total * 1000) : etaFor(total)
         live.nav = Nav(mode: "apple", idx: i, maneuver: st.maneuver, stepMeters: stepMeters, totalMeters: total,
                        street: st.street, say: st.say, exit: st.exit, eta: eta)
+    }
+
+    // ---------- Phone locked ----------
+    private let liveTurns = LiveTurns()
+
+    /// The lock screen's live turn follows the ride (Ride with Waylink and rehearsals).
+    private func syncLiveTurn() {
+        guard realState == nil, Launch.shot == nil else { return }
+        let n = live.nav
+        let dest = n?.mode == "rehearse" ? Rehearsal.NAME.components(separatedBy: " → ").last ?? Rehearsal.NAME : apple?.name ?? ""
+        liveTurns.sync(n, dest: dest, bike: live.link == .connected && !live.simulated, paused: live.navPaused)
+        if !liveTurns.note.isEmpty, liveTurns.note != lastLiveNote { lastLiveNote = liveTurns.note; logLink(liveTurns.note) }
+    }
+    private var lastLiveNote = ""
+
+    /// What happened while the phone was locked, for the Connection log: if turns stall in a pocket, this says
+    /// whether iOS stopped the GPS or the app ([Krishna, 12-19]: turns froze until the phone was opened).
+    private var lockedSince: Date?
+    private var lockedFixes = 0
+    private var lockedFrames = 0
+    private var lockedLastFix: Date?
+    private var lockedGap: TimeInterval = 0
+
+    private func watchLock() {
+        let nc = NotificationCenter.default
+        nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.onLocked(true) }
+        }
+        nc.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.onLocked(false) }
+        }
+    }
+
+    private func onLocked(_ locked: Bool) {
+        let riding = live.nav != nil || live.rec != nil
+        if locked {
+            guard riding else { lockedSince = nil; return }
+            lockedSince = Date(); lockedFixes = 0; lockedFrames = live.frameCount; lockedLastFix = Date(); lockedGap = 0
+            // Make sure the GPS keeps running with the screen off.
+            if Location.shared.watching { Location.shared.keepAwake() }
+            logLink("Phone locked or app in background: turns keep going")
+        } else if let since = lockedSince {
+            lockedSince = nil
+            let mins = Int((Date().timeIntervalSince(since) / 60).rounded())
+            let gap = max(lockedGap, lockedLastFix.map { Date().timeIntervalSince($0) } ?? 0)
+            logLink("Back on screen after \(mins) min: \(lockedFixes) GPS fixes, \(live.frameCount - lockedFrames) frames sent, longest gap \(Int(gap)) s")
+        }
+    }
+
+    private func lockedFix(_ l: CLLocation) {
+        guard lockedSince != nil else { return }
+        lockedFixes += 1
+        if let p = lockedLastFix { lockedGap = max(lockedGap, Date().timeIntervalSince(p)) }
+        lockedLastFix = Date()
     }
 
     // ---------- Pull to refresh ----------

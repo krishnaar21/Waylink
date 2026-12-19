@@ -12,15 +12,15 @@ You need a Mac with Xcode 16 or later, your iPhone and a USB cable. No paid deve
 
 1. **Get the code.** Clone the repo (or download it as a ZIP) and open `ios/Waylink.xcodeproj` in Xcode. The first open fetches the Google Mobile Ads package, which takes a minute.
 2. **Add your Apple ID.** Xcode › Settings › Accounts › `+` › Apple ID.
-3. **Pick your team.** Click the blue *Waylink* project, select the *Waylink* target › *Signing & Capabilities*. Tick *Automatically manage signing* and set *Team* to "Your Name (Personal Team)".
-4. **Bundle id.** If Xcode says `app.waylink.ios` is taken, change it to something only you use, like `app.waylink.ios.krishna`.
+3. **Pick your team.** Click the blue *Waylink* project, select the *Waylink* target › *Signing & Capabilities*. Tick *Automatically manage signing* and set *Team* to "Your Name (Personal Team)". Do the same for the *LiveTurns* target (the live turn on the lock screen), with the same team.
+4. **Bundle id.** If Xcode says `app.waylink.ios` is taken, change it to something only you use, like `app.waylink.ios.krishna`. Then set the *LiveTurns* target's id to the same plus `.LiveTurns` (like `app.waylink.ios.krishna.LiveTurns`): iOS needs the lock screen part to sit under the app's id.
 5. **Developer Mode.** Plug in the iPhone and trust the Mac. On the iPhone: Settings › Privacy & Security › Developer Mode › On (it restarts).
 6. **Run.** Pick your iPhone at the top of Xcode and press ▶ (Cmd R).
 7. **Trust yourself once.** The first launch is blocked: on the iPhone go to Settings › General › VPN & Device Management, tap your Apple ID and *Trust*. Open Waylink again.
 
 ### Every 7 days
 
-Free signing expires after 7 days and the app stops opening (your data stays). Plug the phone in and press ▶ again. A free Apple ID can have 3 apps installed this way at once.
+Free signing expires after 7 days and the app stops opening (your data stays). Plug the phone in and press ▶ again. A free Apple ID can have 3 apps installed this way at once. If `git pull` stops on `project.pbxproj`, your team choice clashed with an update: run `git checkout ios/Waylink.xcodeproj`, pull again and pick the team once more.
 
 ## Notes
 
