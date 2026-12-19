@@ -811,7 +811,8 @@ private fun BarCircle(current: Tab, tap: () -> Unit, hold: () -> Unit, plusLabel
     val c = W.c
     val plus = current == Tab.TODAY || plusLabel != null
     val canHold = plus && plusLabel == null
-    val filled = plus || current == Tab.SETTINGS
+    // Search on Today wears the Settings circle's look: card fill and line, never a see-through tint (Krishna, 12-19).
+    val filled = plusLabel != null || current == Tab.SETTINGS
     var pressed by remember { mutableStateOf(false) }
     val k by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.9f else 1f, tween(220, easing = app.waylink.ui.theme.Spring), label = "circk")
     val bg by androidx.compose.animation.animateColorAsState(if (filled) (if (c.dark) c.inkA(0.16f) else c.ink) else c.card, tween(220), label = "circbg")

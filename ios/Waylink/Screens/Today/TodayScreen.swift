@@ -83,7 +83,7 @@ struct CardTitle<Right: View>: View {
     var body: some View {
         let row = HStack(spacing: 6) {
             // The bike name's style on the left (Krishna, 12-13); the right side is always HeadNote.
-            Txt(title, band ? T.rowTitle.with(size: 21, weight: 650, lineHeight: 26) : T.rowSub.with(weight: 600), band ? c.ink : c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
+            Txt(title, band ? T.rowTitle.with(size: 18, weight: 550, lineHeight: 22) : T.rowSub.with(weight: 600), band ? c.ink : c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             right()
         }
@@ -138,7 +138,7 @@ private struct BikeCard: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 6) {
-                        Txt(vehicleTitle(s), T.rowTitle.with(size: 21, weight: 650, lineHeight: 26), c.ink, maxLines: 1)
+                        Txt(vehicleTitle(s), T.rowTitle.with(size: 18, weight: 550, lineHeight: 22), c.ink, maxLines: 1)
                         Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(c.ink2).accessibilityHidden(true) // one thick chevron (Krishna, 12-13)
                     }
                     .contentShape(Rectangle())

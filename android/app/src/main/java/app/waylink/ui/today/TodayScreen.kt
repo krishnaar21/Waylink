@@ -273,7 +273,7 @@ internal fun CardTitle(title: String, band: Boolean = true, right: @Composable (
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The bike name's style on the left (Krishna, 12-13); the right side is always HeadNote.
-        Txt(title, T.rowTitle.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), lineHeight = 26.sp), c.ink, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
+        Txt(title, T.rowTitle.copy(fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(550), lineHeight = 22.sp), c.ink, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
         right()
     }
 }
@@ -321,7 +321,7 @@ private fun BikeCard(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelS
         Row(verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
                 Row(Modifier.pressable(label = "Switch vehicle", onClick = act::garage), verticalAlignment = Alignment.CenterVertically) {
-                    Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 21.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650), lineHeight = 26.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
+                    Txt(vehicleTitle(s), T.rowTitle.copy(fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(550), lineHeight = 22.sp), c.ink, Modifier.weight(1f, fill = false), maxLines = 1)
                     Spacer(Modifier.width(6.dp))
                     ThickChevron(c.ink2)
                 }

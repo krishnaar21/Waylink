@@ -679,7 +679,8 @@ private struct BarCircle: View {
 
     var body: some View {
         let plus = current == .today || plusLabel != nil
-        let filled = plus || current == .settings
+        // Search on Today wears the Settings circle's look: card fill and line, never a see-through tint (Krishna, 12-19).
+        let filled = plusLabel != nil || current == .settings
         ZStack {
             Circle().fill(filled ? (c.dark ? c.inkA(0.16) : c.ink) : c.card)
             if !filled { Circle().strokeBorder(c.line, lineWidth: 1) }

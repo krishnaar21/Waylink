@@ -24,7 +24,7 @@ struct BikeScreen: View {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
-                            Txt(vehicleTitle(s), T.rowTitle.with(size: 21, weight: 650, lineHeight: 26), c.ink, maxLines: 1)
+                            Txt(vehicleTitle(s), T.rowTitle.with(size: 18, weight: 550, lineHeight: 22), c.ink, maxLines: 1)
                             Image(systemName: "chevron.down").font(.system(size: 14, weight: .bold)).foregroundStyle(c.ink2).accessibilityHidden(true) // one thick chevron (Krishna, 12-13)
                         }
                         .contentShape(Rectangle())
