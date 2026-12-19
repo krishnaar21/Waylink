@@ -27,9 +27,9 @@ import app.waylink.ui.theme.T
 import app.waylink.ui.theme.W
 
 /** Arrow shapes in a 100 × 124 box. Left turns are the right ones mirrored. Mirrors G in web-v0/js/views.js. */
-private class Glyph(val b: String = "", val h: String = "", val f: String? = null, val c: Boolean = false, val kind: String? = null)
+internal class Glyph(val b: String = "", val h: String = "", val f: String? = null, val c: Boolean = false, val kind: String? = null)
 
-private val G = mapOf(
+internal val G = mapOf(
     "straight" to Glyph("M50 112V18", "M27 41L50 18L73 41"),
     "right" to Glyph("M34 112V66Q34 44 56 44H84", "M66 26L84 44L66 62"),
     "slight-right" to Glyph("M40 112V74L73 41", "M51 37H77V63"),
