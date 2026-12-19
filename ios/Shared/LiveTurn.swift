@@ -58,5 +58,5 @@ struct LiveTurnCard: View {
     }
 }
 
-/// The background behind the lock screen banner: a dark green like a road sign, so it reads at a glance.
-let liveTurnTint = Color(red: 0.07, green: 0.30, blue: 0.20)
+/// The background behind the lock screen banner: near black, so the white arrow and distance read at a glance.
+let liveTurnTint = Color(red: 0.07, green: 0.07, blue: 0.08)
