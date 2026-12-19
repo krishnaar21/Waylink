@@ -21,6 +21,10 @@
     <!-- Recording rides and saving where you parked, only when you ask. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Keeps a guided or recorded ride going with the phone locked, with the next turn in a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- Starting navigation in Google Maps, Waze, OsmAnd or Organic Maps, and showing whether each is installed. -->
     <queries>
         <package android:name="com.google.android.apps.maps" />
@@ -63,6 +67,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- A ride in progress: GPS and the bike link stay awake with the screen off; the next turn shows on the lock screen. -->
+        <service
+            android:name=".data.RideService"
+            android:exported="false"
+            android:foregroundServiceType="location|connectedDevice" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
