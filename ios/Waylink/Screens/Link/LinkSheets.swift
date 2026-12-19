@@ -131,7 +131,7 @@ private struct PickBody: View {
     private func signal(_ rssi: Int) -> String { rssi >= -60 ? "Strong signal" : rssi >= -75 ? "Good signal" : "Weak signal" }
 }
 
-/// .scan: a 52 soft circle that breathes while looking, then what to do.
+/// .scan: an icon tile that breathes while looking, then what to do.
 private struct ScanCard: View {
     let scanning: Bool
     let all: Bool
@@ -140,10 +140,9 @@ private struct ScanCard: View {
     @State private var pulse = false
     var body: some View {
         HStack(spacing: 14) {
-            Ic(scanning ? "btSearch" : "bt", size: 18, tint: c.ink2)
-                .frame(width: 52, height: 52)
-                .background(c.inkA(0.06), in: Circle())
-                .background(Circle().fill(c.inkA(0.04)).padding(scanning && pulse ? -10 : -6))
+            // The same 44 tile as every other row (Krishna, 12-19: the big circle made it look oversized); it breathes
+            // while looking.
+            IconTile(scanning ? "btSearch" : "bt", size: Tile.size, radius: Tile.radius, iconSize: Tile.icon, bg: c.inkA(scanning && pulse ? 0.11 : 0.06), tint: c.ink2)
             VStack(alignment: .leading, spacing: 1) {
                 Txt(scanning ? "Looking for bikes…" : none ? "No bike found" : "Done looking", T.body.with(size: 15.5, weight: 600, lineHeight: 21), c.ink, maxLines: 1)
                 Txt(scanning ? (all ? "All nearby devices. Up to 15 seconds." : "Switch on the ignition. Up to 15 seconds.") : "Ignition on? Then search again.",
@@ -151,7 +150,7 @@ private struct ScanCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(16).padding(.vertical, 4)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(16)
         .onAppear {

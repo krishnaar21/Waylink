@@ -76,6 +76,8 @@ private struct Planner: View {
             Gap(attentionOf(m.s, m.live, m) == nil ? 0 : 12)  // only under a chip, so the title-to-card gap matches every page
             // The plan card (r35 Ride 2): search with Paste link, saved places as chips, then Ride with Waylink and a map button.
             VStack(alignment: .leading, spacing: 0) {
+                // A header band like every other card (Krishna, 12-19).
+                CardTitle("Plan a ride")
                 HStack(spacing: 12) {
                     Magnifier(color: c.ink3)
                     TextField("", text: $dest, prompt: Text("Search or paste a Maps link").foregroundColor(c.ink3))
@@ -132,6 +134,16 @@ private struct Planner: View {
                                 if let la = p.lat, let ln = p.lng { pickLat = la; pickLng = ln; pickFor = dest.trimmed }
                             }
                             .onLongPressGesture { nav.openSheet("place-open:\(p.id)") }
+                        }
+                        // The way to change, replace or delete a saved place (Krishna, 12-19): a quiet chip at the end.
+                        if !s.places.isEmpty {
+                            HStack(spacing: 6) {
+                                Ic("edit", size: 14, tint: c.ink3)
+                                Txt("Edit", T.rowSub.with(size: 13.5, weight: 550), c.ink3, maxLines: 1)
+                            }
+                            .padding(.horizontal, 12).frame(height: 36)
+                            .overlay(Capsule().strokeBorder(c.inkA(0.10), lineWidth: 1))
+                            .pressable(label: "Edit saved places", scale: 0.95) { nav.openSheet("places") }
                         }
                         // Only with no places yet; after that, places are added from a place's sheet or the search list.
                         if s.places.isEmpty {
@@ -301,6 +313,8 @@ private struct EnRoute: View {
                 }
                 Btn("End", kind: .line, icon: "x", small: true) { nav.openSheet("nav-end") } // asks first (Krishna, 12-13)
             }
+            // Title, card text and the speed pills all start where the card's corner ends, 16 in (Krishna, 12-19).
+            .padding(.leading, 16).padding(.trailing, 6)
             .padding(.top, 7).padding(.bottom, 24)
             VStack(alignment: .leading, spacing: 0) {
                 // The arrow takes the top-right corner; the bike status and the distance stack on the left.
@@ -340,7 +354,7 @@ private struct EnRoute: View {
                     .transition(.opacity)
                 }
             }
-            .padding(22)
+            .padding(.horizontal, 16).padding(.vertical, 22)
             .card(20)
             .onAppear { if blink { withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { dim = true } } }
             .onChange(of: blink) { _, b in
@@ -354,6 +368,7 @@ private struct EnRoute: View {
                     Spacer(minLength: 0)
                     Chip("Next turn", icon: "chev") { m.nextTurn() }
                 }
+                .padding(.horizontal, 16)
             } else if n.mode != "apple" {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack {

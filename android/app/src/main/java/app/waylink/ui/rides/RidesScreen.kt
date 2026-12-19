@@ -174,14 +174,10 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
             // All rides, with the swipeable charts.
             val tot = v.trips.sumOf { it.km }
             val chartPager = rememberPagerState(initialPage = s.settings.rideChart.coerceIn(0, 2)) { 3 }
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).padding(top = 18.dp, bottom = 18.dp)) {
-                Column(Modifier.padding(horizontal = 20.dp)) {
-                    // The dots for the charts below sit on the title row, on the right.
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Txt("All rides", T.body.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.5.sp), c.ink, Modifier.weight(1f))
-                        PageDots(chartPager.currentPage)
-                    }
-                    Spacer(Modifier.height(2.dp))
+            Column(Modifier.fillMaxWidth().padding(top = 12.dp).card(20.dp).padding(bottom = 18.dp)) {
+                // A header band like every other card (Krishna, 12-19), the chart dots on its right; it bleeds out of this 16.
+                Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) { app.waylink.ui.today.CardTitle("All rides") { PageDots(chartPager.currentPage) } }
+                Column(Modifier.padding(horizontal = 16.dp)) {
                     Txt("${v.trips.size}", T.big(64f), c.ink)
                     Spacer(Modifier.height(2.dp))
                     // .rh-line u: the distance underlined in the accent colour, 1.5 dp thick, 4 dp below the text
@@ -395,14 +391,14 @@ private fun Charts(ch: RideCharts, pager: androidx.compose.foundation.pager.Page
     // Every chart page takes the height of the tallest one, so the card doesn't grow and shrink as you swipe:
     // an invisible stack of all three sets the height, and the pager fills it.
     Box(Modifier.fillMaxWidth()) {
-    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).alpha(0f).clearAndSetSemantics {}) {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).alpha(0f).clearAndSetSemantics {}) {
         for (p in 0..2) Column(Modifier.fillMaxWidth()) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp)) { Txt(RC_NAMES[p], T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3); if (p == 0) Legend() }
             when (p) { 0 -> Calendar(ch); 1 -> Weekly(ch, f); else -> Weekdays(ch, f) }
         }
     }
     HorizontalPager(pager, Modifier.matchParentSize(), verticalAlignment = Alignment.Top) { p ->
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Txt(RC_NAMES[p], T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3, Modifier.weight(1f))
                 if (p == 0) Legend()

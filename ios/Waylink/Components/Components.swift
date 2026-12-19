@@ -147,10 +147,19 @@ struct PressStyle: ButtonStyle {
     }
 }
 
+/// The pressed row: a soft rounded tint with even gaps (Krishna, 12-19: it ran edge to edge, or hugged the text).
+/// It always sits 8 inside the card's edges: rows that carry their own 16 padding pull it in by 8; flush rows in an r35
+/// rows card (whose card holds the 16) push it out by 8. Slightly in from the top and bottom, clear of the dashed lines.
 struct RowPressStyle: ButtonStyle {
     @Environment(\.w) private var c
+    @Environment(\.wRows) private var wRows
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.background(configuration.isPressed ? c.inkA(0.03) : .clear)
+        configuration.label.background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(configuration.isPressed ? c.inkA(0.05) : .clear)
+                .padding(.horizontal, wRows ? -8 : 8).padding(.vertical, 3)
+                .animation(.easeOut(duration: configuration.isPressed ? 0.05 : 0.2), value: configuration.isPressed)
+        )
     }
 }
 

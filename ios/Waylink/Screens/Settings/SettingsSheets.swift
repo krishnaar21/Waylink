@@ -258,15 +258,16 @@ struct LookMoreBody: View {
         let progD: String? = flat ? prog : nil, progE: String? = flat ? nil : prog
         let barD: String? = flat ? bar : nil, barE: String? = flat ? nil : bar
         VStack(alignment: .leading, spacing: 0) {
-            Gap(flat ? 16 : 12)
-            ListCard(flat: flat, rows: !flat) {
+            Gap(flat ? 16 : 20)
+            // On the Look page this card gets a header band like the Theme card above it (Krishna, 12-19).
+            ListCard(flat: flat, rows: !flat, title: flat ? nil : "Sound & style") {
                 ListRow("Sound effects", icon: "volume") {
                     WSwitch(on: st.sounds, label: "Sound effects") { m.toggleSetting("sounds") }
                 }
                 // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
+                Hairline(start: 66)
                 // A row with the current style; the sheet shows the styles drawn out (Krishna, 2026-12-12).
                 ListRow("Tab bar", desc: barD, icon: "grid", end: barE) { pick("pick-tabbar") }
-                Hairline(start: 66)
                 Hairline(start: 66)
                 ListRow("Icons", desc: iconsD, icon: "sparkles", end: iconsE) { pick("pick-brand") }
                 Hairline(start: 66)

@@ -48,7 +48,8 @@ import app.waylink.ui.theme.W
 @Composable
 fun Field(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier) {
-        Txt(label, T.eyebrow, W.c.ink3)
+        // The label starts where the field's text starts, 16 in (Krishna, 12-19).
+        Txt(label, T.eyebrow, W.c.ink3, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(8.dp))
         content()
     }

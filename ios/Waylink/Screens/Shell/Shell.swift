@@ -58,6 +58,10 @@ final class Shell: ObservableObject {
     func open(_ key: String) { withAnimation(Motion.spring(400)) { stack.append(key) } }
     func back() { withAnimation(Motion.spring(400)) { _ = stack.popLast() } }
     func close() { withAnimation(Motion.easeIn(300)) { stack = [] } }
+    /// Back to [key] if it's in the stack (a list under an editor), else closes every sheet.
+    func backTo(_ key: String) {
+        if let i = stack.firstIndex(of: key) { withAnimation(Motion.spring(400)) { stack = Array(stack.prefix(i + 1)) } } else { close() }
+    }
     func openSheet(_ key: String) { withAnimation(Motion.spring(500)) { stack = [key] } }
     func help(_ key: String) { openSheet("help:\(key)") }
 
@@ -175,6 +179,7 @@ struct RootView: View {
             guard let k = n.object as? String else { return }
             if k == "sheet:svc" { if let it = m.s.vehicle.service.last { nav.openSheet("svc:\(it.id)") } }
             else if k == "sheet:trip" { if let t = m.s.vehicle.trips.max(by: { $0.start < $1.start }) { nav.openSheet("trip-detail:\(t.id)") } }
+            else if k == "sheet:trip-delete" { if let t = m.s.vehicle.trips.max(by: { $0.start < $1.start }) { nav.openSheet("trip-detail:\(t.id)"); nav.open("trip-delete:\(t.id)") } }
             else if k.hasPrefix("sheet:") { nav.openSheet(String(k.dropFirst(6))) } else { nav.openKey(k.contains(":") ? k : "tab:" + k) }
         }
         .onChange(of: phase) { _, p in m.onForeground(p == .active) }
@@ -454,7 +459,10 @@ private struct SheetHost: View {
                             let isTop = i == specs.count - 1
                             (e.1?.content ?? AnyView(EmptyView()))
                                 .fixedSize(horizontal: false, vertical: true)
-                                .frame(height: isTop ? nil : 0, alignment: .top).clipped()
+                                .frame(height: isTop ? nil : 0, alignment: .top)
+                                // Only sheets underneath are cut to nothing; the top one keeps its cards' soft shadows,
+                                // which a plain clip cut into a grey box at the sides (Krishna, 12-19).
+                                .mask(Rectangle().padding(isTop ? -60 : 0))
                                 .opacity(isTop ? 1 : 0).allowsHitTesting(isTop).accessibilityHidden(!isTop)
                         }
                     }

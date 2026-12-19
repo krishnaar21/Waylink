@@ -165,7 +165,8 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
             }
             "set:data" -> {
                 PageHead("Data & region", "Currency, backup and SOS", onBack = back, action = { CircleBtn("info", "About Data & region", { act.help("backup") }) })
-                ListCard(rows = true) {
+                // Every card on a page has a header band (Krishna, 12-19).
+                ListCard(title = "Region & backup") {
                     ListRow("Country", "Currency and SOS numbers", icon = "globe", end = s.country.name, onClick = { act.sheet("country") })
                     Hairline(66.dp)
                     ListRow("Backup & restore", "Save, move or bring back your data", icon = "down", onClick = { act.sheet("backup") })
@@ -174,7 +175,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                 }
                 // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
                 Spacer(Modifier.height(20.dp))
-                ListCard(rows = true) {
+                ListCard(title = "Reset") {
                     ListRow("Erase & reset", if (s.sample) "Clear the sample data, or start fresh" else "Clear your data, or start fresh", icon = "trash", danger = true, onClick = { act.sheet("wipe") })
                 }
                 Txt("Your data is private and never sold.", T.row.copy(fontSize = 13.5.sp, lineHeight = 20.sp), W.c.ink3, Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp))
@@ -182,7 +183,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
             else -> {
                 PageHead("Help & about", "Version, credits and licences", onBack = back)
                 val demo = live.scenario == "demo"
-                ListCard(rows = true) {
+                ListCard(title = "Help") {
                     ListRow("Questions and answers", "Pairing, fuel, weather, privacy", icon = "info", onClick = { act.sheet("faq") })
                     Hairline()
                     ListRow("Report a problem", "Copy your app details and tell us", icon = "flag", onClick = { act.sheet("report") })
@@ -197,8 +198,8 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                 Spacer(Modifier.height(20.dp))
                 // .w.sup: a small ask with one button to the plans.
                 Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
-                    Txt("Support Waylink", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold), W.c.ink)
-                    Txt("Paper themes thank our supporters.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), W.c.ink3, Modifier.padding(top = 2.dp))
+                    app.waylink.ui.today.CardTitle("Support Waylink")
+                    Txt("Paper themes thank our supporters.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), W.c.ink3)
                     app.waylink.ui.components.Btn("See plans", { act.sheet("support") }, Modifier.fillMaxWidth().padding(top = 14.dp), icon = "love")
                 }
             }
@@ -209,7 +210,7 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
 /** Sound, icons, fonts and styles: the "look-more" sheet's body, and the lower half of the Look & sound page (flat = false). */
 @Composable
 fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (String) -> Unit, setBar: (String) -> Unit = {}) {
-    Spacer(Modifier.height(if (flat) 16.dp else 12.dp))
+    Spacer(Modifier.height(if (flat) 16.dp else 20.dp))
     val appIcon = app.waylink.data.AppIcon.STYLES.firstOrNull { it.first == st.iconStyle }?.second ?: "Classic"
     val look = app.waylink.ui.theme.Looks.ICONS.firstOrNull { it.first == st.icons }?.second ?: "Line"
     val title = app.waylink.ui.theme.Fonts.TITLE_NAMES[st.font] ?: "System"
@@ -221,7 +222,8 @@ fun LookMoreRows(st: Settings, flat: Boolean, open: (String) -> Unit, toggle: (S
     fun d(v: String) = if (flat) v else null
     fun e(v: String) = if (flat) null else v
     // Sound effects sits at the top of this card, not in a card of its own (Krishna, 2026-12-12).
-    ListCard(flat = flat, rows = !flat) {
+    // On the Look page this card gets a header band like the Theme card above it (Krishna, 12-19).
+    ListCard(flat = flat, rows = !flat, title = if (flat) null else "Sound & style") {
         ListRow("Sound effects", icon = "volume", trailing = { Switch(st.sounds, "Sound effects", { toggle("sounds") }) })
         Hairline(66.dp)
         // A row with the current style; the sheet shows the styles drawn out (Krishna, 2026-12-12).

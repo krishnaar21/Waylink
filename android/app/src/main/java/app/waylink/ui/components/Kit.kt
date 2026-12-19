@@ -147,10 +147,11 @@ fun BoxScope.StickyBar(scroll: ScrollState, head: StickyHead) {
                 Spacer(Modifier.weight(1f))
                 head.end?.invoke(this)
             }
-            if (title != null) { Spacer(Modifier.height(6.dp)); Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, maxLines = 1) }
+            if (title != null) { Spacer(Modifier.height(6.dp)); Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, Modifier.padding(start = 12.dp), maxLines = 1) }
         } else if (title != null) {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, Modifier.weight(1f), maxLines = 1)
+                // The stuck title keeps the big title's line: 16 inside the card edge, 32 from the screen (Krishna, 12-19).
+                Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1)
                 head.end?.invoke(this)
             }
         }

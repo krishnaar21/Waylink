@@ -111,20 +111,17 @@ struct RidesScreen: View {
         let tot = v.trips.reduce(0) { $0 + $1.km }
         let cur = page < 0 ? min(max(s.settings.rideChart, 0), 2) : page
         VStack(alignment: .leading, spacing: 0) {
+            // A header band like every other card (Krishna, 12-19); the band bleeds out of this 16.
+            CardTitle("All rides") { PageDots(current: cur) }.padding(.horizontal, 16).padding(.top, 16)
             VStack(alignment: .leading, spacing: 2) {
-                HStack {
-                    Txt("All rides", T.body.with(size: 17, weight: 600, lineHeight: 25.5), c.ink)
-                    Spacer()
-                    PageDots(current: cur)
-                }
                 Txt("\(v.trips.count)", T.big(64), c.ink)
                 summary(v.trips, tot, title, f)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 16)
             Gap(18)
             Charts(ch: charts, f: f, page: Binding(get: { cur }, set: { p in page = p; if p != s.settings.rideChart { m.setRideChart(p) } }))
         }
-        .padding(.vertical, 18)
+        .padding(.bottom, 18)
         .card(20).padding(.top, 12)
 
         HStack(spacing: 0) {
@@ -322,10 +319,10 @@ private struct Charts: View {
         // Every chart page takes the height of the tallest one: an invisible stack of all three sets the height.
         ZStack(alignment: .top) {
             ZStack(alignment: .top) { ForEach(0..<3, id: \.self) { p in pageView(p) } }
-                .padding(.horizontal, 20).opacity(0).accessibilityHidden(true).allowsHitTesting(false)
+                .padding(.horizontal, 16).opacity(0).accessibilityHidden(true).allowsHitTesting(false)
             TabView(selection: $page) {
                 ForEach(0..<3, id: \.self) { p in
-                    pageView(p).padding(.horizontal, 20).frame(maxHeight: .infinity, alignment: .top).tag(p)
+                    pageView(p).padding(.horizontal, 16).frame(maxHeight: .infinity, alignment: .top).tag(p)
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))

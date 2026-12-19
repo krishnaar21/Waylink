@@ -98,9 +98,10 @@ struct StickyBar: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let back = head.onBack, !barBack {
                         HStack { CircleBtn("back", "Back", action: back); Spacer(); head.end }.frame(height: 44)
-                        if let t = head.title { Txt(t, T.title.with(size: 22, lineHeight: 26), c.ink, maxLines: 1).padding(.top, 6) }
+                        if let t = head.title { Txt(t, T.title.with(size: 22, lineHeight: 26), c.ink, maxLines: 1).padding(.top, 6).padding(.leading, 12) }
                     } else if let t = head.title {
-                        HStack { Txt(t, T.title.with(size: 22, lineHeight: 26), c.ink, maxLines: 1); Spacer(minLength: 0); head.end }.frame(minHeight: 44)
+                        // The stuck title keeps the big title's line: 16 inside the card edge, 32 from the screen (Krishna, 12-19).
+                        HStack { Txt(t, T.title.with(size: 22, lineHeight: 26), c.ink, maxLines: 1).padding(.leading, 12); Spacer(minLength: 0); head.end }.frame(minHeight: 44)
                     }
                     if let below = head.below { below.padding(.top, 8) }
                 }
@@ -407,7 +408,8 @@ struct Field<Content: View>: View {
     init(_ label: String, top: CGFloat = 0, @ViewBuilder content: @escaping () -> Content) { self.label = label; self.top = top; self.content = content }
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Txt(label, T.eyebrow, c.ink3)
+            // The label starts where the field's text starts, 16 in (Krishna, 12-19).
+            Txt(label, T.eyebrow, c.ink3).noteInset()
             content()
         }
         .padding(.top, top)

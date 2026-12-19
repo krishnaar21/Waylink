@@ -1122,16 +1122,20 @@ final class AppModel: ObservableObject {
         if n.isEmpty { return "Give it a name." }
         if address.isBlank && (lat == nil || lng == nil) { return "Add an address, or pin where you are." }
         let k = ["home", "work", "pin"].contains(kind) ? kind : "pin"
+        // Only one Home and one Work. A new Home takes the old one's place instead of adding a second (Krishna, 12-19:
+        // saving Home again stacked up three "Home" chips).
+        let old = k == "pin" ? nil : s.places.first { $0.kind == k && $0.id != id }
+        let target = id ?? old?.id ?? uid()
         commit { s in
-            // Only one Home and one Work: saving a new one moves the label.
-            let others = s.places.map { p -> Place in var p = p; if k != "pin" && p.kind == k && p.id != id { p.kind = "pin"; p.label = "" }; return p }
-            let p = Place(id: id ?? uid(), name: n, kind: k, label: k == "pin" ? label.trimmed.take(20) : "", lat: lat.map(self.r6), lng: lng.map(self.r6),
-                          address: address.trimmed.take(600), added: others.first { $0.id == id }?.added ?? nowMs())
+            var list = s.places
+            if let old, id != nil { list.removeAll { $0.id == old.id } } // an edited place became Home: the old Home goes
+            let p = Place(id: target, name: n, kind: k, label: k == "pin" ? label.trimmed.take(20) : "", lat: lat.map(self.r6), lng: lng.map(self.r6),
+                          address: address.trimmed.take(600), added: list.first { $0.id == target }?.added ?? nowMs())
             var x = s
-            x.places = others.contains { $0.id == p.id } ? others.map { $0.id == p.id ? p : $0 } : others + [p]
+            x.places = list.contains { $0.id == p.id } ? list.map { $0.id == p.id ? p : $0 } : list + [p]
             return x
         }
-        toast(id == nil ? "Place saved." : "Saved.")
+        toast(old != nil ? "\(k == "home" ? "Home" : "Work") updated." : id == nil ? "Place saved." : "Saved.")
         return nil
     }
 

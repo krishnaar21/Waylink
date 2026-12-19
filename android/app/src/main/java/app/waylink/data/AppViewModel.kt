@@ -1320,13 +1320,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (n.isEmpty()) return "Give it a name."
         if (address.isBlank() && (lat == null || lng == null)) return "Add an address, or pin where you are."
         val k = if (kind in listOf("home", "work", "pin")) kind else "pin"
+        // Only one Home and one Work. A new Home takes the old one's place instead of adding a second (Krishna, 12-19:
+        // saving Home again stacked up three "Home" chips).
+        val old = if (k == "pin") null else state.value.places.firstOrNull { it.kind == k && it.id != id }
+        val target = id ?: old?.id ?: app.waylink.core.uid()
         commit { s ->
-            // Only one Home and one Work: saving a new one moves the label.
-            val others = s.places.map { if (k != "pin" && it.kind == k && it.id != id) it.copy(kind = "pin", label = "") else it }
-            val p = app.waylink.core.Place(id = id ?: app.waylink.core.uid(), name = n, kind = k, label = if (k == "pin") label.trim().take(20) else "", lat = lat?.let(::r6), lng = lng?.let(::r6), address = address.trim().take(600), added = others.firstOrNull { it.id == id }?.added ?: System.currentTimeMillis())
-            s.copy(places = if (others.any { it.id == p.id }) others.map { if (it.id == p.id) p else it } else others + p)
+            val list = if (old != null && id != null) s.places.filter { it.id != old.id } else s.places // an edited place became Home: the old Home goes
+            val p = app.waylink.core.Place(id = target, name = n, kind = k, label = if (k == "pin") label.trim().take(20) else "", lat = lat?.let(::r6), lng = lng?.let(::r6), address = address.trim().take(600), added = list.firstOrNull { it.id == target }?.added ?: System.currentTimeMillis())
+            s.copy(places = if (list.any { it.id == p.id }) list.map { if (it.id == p.id) p else it } else list + p)
         }
-        toast(if (id == null) "Place saved." else "Saved.")
+        toast(if (old != null) "${if (k == "home") "Home" else "Work"} updated." else if (id == null) "Place saved." else "Saved.")
         return null
     }
 

@@ -209,6 +209,10 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         override fun open(key: String) { stack = (sheets + key).joinToString("\n") }
         override fun back() { stack = sheets.dropLast(1).joinToString("\n") }
         override fun close() { stack = "" }
+        override fun backTo(key: String) {
+            val i = sheets.indexOf(key)
+            stack = if (i < 0) "" else sheets.take(i + 1).joinToString("\n")
+        }
     }
     val openSheet = { key: String -> stack = key }
     val soon = { what: String -> vm.toast("$what comes in the next Android build.") }

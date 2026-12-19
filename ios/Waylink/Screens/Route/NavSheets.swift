@@ -14,6 +14,23 @@ func navSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         let p = s.places.first { $0.id == arg }
         if arg != "new" && p == nil { return nil }
         return SheetSpec(p?.name ?? "New place", "Saved places") { PlaceBody(place: p) }
+    case "places":
+        // Every saved place in one list: tap one to change or delete it (Krishna, 12-19: no way to fix a wrong Home).
+        return SheetSpec("Saved places", plural(s.places.count, "place", "places")) { PlacesListBody() }
+    case "place-delete":
+        guard let p = s.places.first(where: { $0.id == arg }) else { return nil }
+        return SheetSpec("Delete \(p.name)?", "Saved places") {
+            Gap(12)
+            Lead("It goes from your saved places. Rides you took there stay.")
+            Gap(24)
+            Btn("Delete place", kind: .danger, fill: true) {
+                x.m.deletePlace(p.id)
+                // Back to the list when it's open under this, else close.
+                x.nav.backTo("places")
+            }
+            Gap(8)
+            Btn("Keep it", kind: .soft, fill: true) { x.nav.back() }
+        }
     case "place-open":
         guard let p = s.places.first(where: { $0.id == arg }) else { return nil }
         return SheetSpec(p.name, "Saved places") { PlaceOpenBody(place: p) }
@@ -104,6 +121,10 @@ private struct PlaceBody: View {
                         }
                     }
                 }
+                if kind != "pin", let old = m.s.places.first(where: { $0.kind == kind && $0.id != place?.id }) {
+                    Txt("Replaces your saved \(kind == "home" ? "Home" : "Work")\(old.address.isBlank || GeoLink.isLink(old.address) ? "" : ": " + old.address.take(40)).",
+                        T.row.with(size: 13.5, lineHeight: 20), c.ink3, maxLines: 2).noteInset().padding(.top, 10)
+                }
                 if kind == "pin" {
                     Input($label, placeholder: "Cafe, garage, friend’s place", label: "Kind of place", maxLength: 20)
                         .padding(.top, 10)
@@ -159,11 +180,11 @@ private struct PlaceBody: View {
             Hint(pinned ? "Navigation goes straight to this spot." : "Pick a suggestion, paste a Maps link or coordinates, or use your location.")
             Gap(24)
             Btn("Save", fill: true) {
-                if let err = m.savePlace(place?.id, name: name, kind: kind, address: address, lat: lat, lng: lng, label: label) { m.toast(err) } else { nav.close() }
+                if let err = m.savePlace(place?.id, name: name, kind: kind, address: address, lat: lat, lng: lng, label: label) { m.toast(err) } else { nav.backTo("places") }
             }
             if let p = place {
                 Gap(8)
-                Btn("Delete place", kind: .danger, fill: true) { m.deletePlace(p.id); nav.close() }
+                Btn("Delete place", kind: .danger, fill: true) { nav.open("place-delete:\(p.id)") } // asks first
             }
         }
         .onAppear {
@@ -329,6 +350,30 @@ struct PlacesCard: View {
             if !places.isEmpty { Hairline(start: 66) }
             ListRow(places.isEmpty ? "Add a place" : "Add another", desc: places.isEmpty ? "Home, work, or a pasted Maps link" : nil, icon: "plus") { nav.openSheet("place:new") }
             if let extra { extra }
+        }
+    }
+}
+
+/// The "places" sheet: every saved place, tap to edit or delete, then Add a place.
+private struct PlacesListBody: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    var body: some View {
+        let order = ["home": 0, "work": 1]
+        let places = m.s.places.sorted { a, b in
+            let oa = order[a.kind] ?? 2, ob = order[b.kind] ?? 2
+            return oa != ob ? oa < ob : a.added > b.added
+        }
+        VStack(alignment: .leading, spacing: 0) {
+            Gap(8)
+            ListCard(flat: true, rows: true) {
+                ForEach(Array(places.enumerated()), id: \.element.id) { i, p in
+                    if i > 0 { Hairline() }
+                    ListRow(p.name, desc: placeLine(p), icon: placeIcon(p), end: "Edit") { nav.open("place:\(p.id)") }
+                }
+                if !places.isEmpty { Hairline() }
+                ListRow("Add a place", desc: places.isEmpty ? "Home, work, or a pasted Maps link" : nil, icon: "plus") { nav.open("place:new") }
+            }
         }
     }
 }

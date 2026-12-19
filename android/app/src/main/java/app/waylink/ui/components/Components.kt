@@ -187,8 +187,22 @@ fun cardFill(): Color = androidx.compose.ui.graphics.lerp(LocalCardBase.current 
 fun Modifier.rowPress(enabled: Boolean = true, label: String? = null, role: Role = Role.Button, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
+    // The pressed row: a soft rounded tint with even gaps (Krishna, 12-19: it ran edge to edge, or hugged the text).
+    // It sits 8 inside the card's edges: rows with their own 16 padding pull it in by 8; flush rows in an r35 rows card
+    // (whose card holds the 16) push it out by 8. A little in from the top and bottom, clear of the dashed lines.
+    val a by androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f,
+        androidx.compose.animation.core.tween(if (pressed) 50 else 200), label = "rowPress")
+    val tint = W.c.inkA(0.05f)
+    val out = LocalWRows.current
     return this
-        .background(if (pressed) W.c.inkA(0.03f) else Color.Transparent)
+        .drawBehind {
+            if (a > 0f) {
+                val dx = (if (out) -8 else 8).dp.toPx(); val dy = 3.dp.toPx(); val r = 12.dp.toPx()
+                drawRoundRect(tint.copy(alpha = tint.alpha * a), topLeft = androidx.compose.ui.geometry.Offset(dx, dy),
+                    size = androidx.compose.ui.geometry.Size(size.width - 2 * dx, size.height - 2 * dy),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r))
+            }
+        }
         .clickable(src, indication = null, enabled = enabled, role = role, onClick = onClick)
         .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
 }

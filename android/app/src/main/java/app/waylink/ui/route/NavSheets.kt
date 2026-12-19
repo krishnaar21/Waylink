@@ -140,6 +140,19 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
             if (arg != "new" && p == null) return null
             SheetSpec(if (p == null) "New place" else p.name, "Saved places") { PlaceBody(s, p, vm, nav, host) }
         }
+        // Every saved place in one list: tap one to change or delete it (Krishna, 12-19: no way to fix a wrong Home).
+        "places" -> SheetSpec("Saved places", app.waylink.core.plural(s.places.size, "place", "places")) { PlacesListBody(s, nav) }
+        "place-delete" -> {
+            val p = s.places.firstOrNull { it.id == arg } ?: return null
+            SheetSpec("Delete ${p.name}?", "Saved places") {
+                Spacer(Modifier.height(12.dp))
+                Txt("It goes from your saved places. Rides you took there stay.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(24.dp))
+                Btn("Delete place", { vm.deletePlace(p.id); nav.backTo("places") }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+                Spacer(Modifier.height(8.dp))
+                Btn("Keep it", nav::back, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+            }
+        }
         "place-open" -> {
             val p = s.places.firstOrNull { it.id == arg } ?: return null
             SheetSpec(p.name, "Saved places") { PlaceOpenBody(s, p, vm, nav) }
@@ -355,6 +368,12 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
                 }, on = kind == k)
             }
         }
+        val old = if (kind == "pin") null else s.places.firstOrNull { it.kind == kind && it.id != p?.id }
+        if (old != null) {
+            val where = if (old.address.isBlank() || app.waylink.core.GeoLink.isLink(old.address)) "" else ": " + old.address.take(40)
+            Txt("Replaces your saved ${if (kind == "home") "Home" else "Work"}$where.", T.row.copy(fontSize = 13.5.sp, lineHeight = 20.sp), c.ink3,
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp), maxLines = 2)
+        }
         androidx.compose.animation.AnimatedVisibility(kind == "pin", enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
             Column {
                 Spacer(Modifier.height(10.dp))
@@ -412,11 +431,11 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
     Spacer(Modifier.height(24.dp))
     Btn("Save", {
         val err = vm.savePlace(p?.id, name, kind, address, lat, lng, label)
-        if (err != null) vm.toast(err) else nav.close()
+        if (err != null) vm.toast(err) else nav.backTo("places")
     }, Modifier.fillMaxWidth())
     if (p != null) {
         Spacer(Modifier.height(8.dp))
-        Btn("Delete place", { vm.deletePlace(p.id); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+        Btn("Delete place", { nav.open("place-delete:${p.id}") }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER) // asks first
     }
 }
 
@@ -607,6 +626,22 @@ fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit
         if (places.isNotEmpty()) Hairline(66.dp)
         ListRow(if (places.isEmpty()) "Add a place" else "Add another", if (places.isEmpty()) "Home, work, or a pasted Maps link" else null, icon = "plus", onClick = { openSheet("place:new") })
         extra()
+    }
+}
+
+/** The "places" sheet: every saved place, tap to edit or delete, then Add a place. */
+@Composable
+private fun PlacesListBody(s: AppState, nav: SheetNav) {
+    val order = mapOf("home" to 0, "work" to 1)
+    val places = s.places.sortedWith(compareBy<Place> { order[it.kind] ?: 2 }.thenByDescending { it.added })
+    Spacer(Modifier.height(8.dp))
+    ListCard(flat = true, rows = true) {
+        places.forEachIndexed { i, p ->
+            if (i > 0) Hairline()
+            ListRow(p.name, placeLine(p), icon = placeIcon(p), end = "Edit", onClick = { nav.open("place:${p.id}") })
+        }
+        if (places.isNotEmpty()) Hairline()
+        ListRow("Add a place", if (places.isEmpty()) "Home, work, or a pasted Maps link" else null, icon = "plus", onClick = { nav.open("place:new") })
     }
 }
 

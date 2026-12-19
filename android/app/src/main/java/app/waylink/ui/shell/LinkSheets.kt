@@ -187,16 +187,15 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
     }
 }
 
-/** .scan: a 52 soft circle that breathes while looking, then what to do. */
+/** .scan: an icon tile that breathes while looking, then what to do. */
 @Composable
 private fun ScanCard(scanning: Boolean, all: Boolean, none: Boolean) {
     val c = W.c
     val pulse = if (Motion.still || !scanning) 0f else rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse").value
-    val halo = c.inkA(0.04f)
-    Row(Modifier.fillMaxWidth().card(16.dp).padding(horizontal = 16.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(Modifier.size(52.dp).drawBehind { drawCircle(halo, size.minDimension / 2 + (6 + 4 * pulse).dp.toPx()) }.clip(CircleShape).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
-            Ic(if (scanning) "btSearch" else "bt", size = 18.dp, tint = c.ink2)
-        }
+    Row(Modifier.fillMaxWidth().card(16.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The same 44 tile as every other row (Krishna, 12-19: the big circle looked oversized); it breathes while looking.
+        app.waylink.ui.components.IconTile(if (scanning) "btSearch" else "bt", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R,
+            iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.06f + 0.05f * pulse), tint = c.ink2)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Txt(if (scanning) "Looking for bikes…" else if (none) "No bike found" else "Done looking", T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp), c.ink, maxLines = 1)
             Txt(if (scanning) (if (all) "All nearby devices. Up to 15 seconds." else "Switch on the ignition. Up to 15 seconds.") else "Ignition on? Then search again.",

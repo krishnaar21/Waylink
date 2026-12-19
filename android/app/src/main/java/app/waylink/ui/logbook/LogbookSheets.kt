@@ -63,6 +63,8 @@ interface SheetNav {
     fun open(key: String)
     fun back()
     fun close()
+    /** Back to [key] if it's in the stack (a list under an editor), else closes every sheet. */
+    fun backTo(key: String) = close()
 }
 
 private fun clip(t: String, n: Int = 18) = if (t.length > n) t.take(n - 1).trimEnd() + "…" else t

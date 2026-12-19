@@ -180,7 +180,8 @@ private struct DataPage: View {
     var body: some View {
         let s = m.s
         SubHead(title: "Data & region", sub: "Currency, backup and SOS", help: "backup")
-        ListCard(rows: true) {
+        // Every card on a page has a header band (Krishna, 12-19).
+        ListCard(title: "Region & backup") {
             ListRow("Country", desc: "Currency and SOS numbers", icon: "globe", end: s.country.name) { nav.openSheet("country") }
             Hairline(start: 66)
             ListRow("Backup & restore", desc: "Save, move or bring back your data", icon: "down") { nav.openSheet("backup") }
@@ -189,7 +190,7 @@ private struct DataPage: View {
         }
         // Kept apart so it can't be tapped by mistake. One row; the sheet offers data only, or a fresh install.
         Gap(20)
-        ListCard(rows: true) {
+        ListCard(title: "Reset") {
             ListRow("Erase & reset", desc: s.sample ? "Clear the sample data, or start fresh" : "Clear your data, or start fresh", icon: "trash", danger: true) { nav.openSheet("wipe") }
         }
         Txt("Your data is private and never sold.", T.row.with(size: 13.5, lineHeight: 20), c.ink3)
@@ -205,7 +206,7 @@ private struct HelpPage: View {
     var body: some View {
         let demo = m.live.scenario == "demo"
         SubHead(title: "Help & about", sub: "Version, credits and licences")
-        ListCard(rows: true) {
+        ListCard(title: "Help") {
             ListRow("Questions and answers", desc: "Pairing, fuel, weather, privacy", icon: "info") { nav.openSheet("faq") }
             Hairline()
             ListRow("Report a problem", desc: "Copy your app details and tell us", icon: "flag") { nav.openSheet("report") }
@@ -225,8 +226,8 @@ private struct HelpPage: View {
         Gap(20)
         // .w.sup: a small ask with one button to the plans.
         VStack(alignment: .leading, spacing: 0) {
-            Txt("Support Waylink", T.body.with(size: 16, weight: 650), c.ink)
-            Txt("Paper themes thank our supporters.", T.row.with(size: 13.5, lineHeight: 19), c.ink3).padding(.top, 2)
+            CardTitle("Support Waylink")
+            Txt("Paper themes thank our supporters.", T.row.with(size: 13.5, lineHeight: 19), c.ink3)
             Btn("See plans", icon: "love") { nav.openSheet("support") }.padding(.top, 14)
         }
         .padding(16)

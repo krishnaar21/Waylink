@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import WaylinkCore
 
-/// Ride sheets: "trip-detail:<id>", "trip-rename:<id>", "rec-end".
+/// Ride sheets: "trip-detail:<id>", "trip-rename:<id>", "trip-delete:<id>", "rec-end".
 @MainActor
 func rideSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     let arg = key.substringAfter(":", "")
@@ -17,6 +17,17 @@ func rideSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "trip-rename":
         guard let t = v.trips.first(where: { $0.id == arg }) else { return nil }
         return SheetSpec("Name this ride", "Ride") { RenameBody(trip: t) }
+    case "trip-delete":
+        guard let t = v.trips.first(where: { $0.id == arg }) else { return nil }
+        let f = x.m.fmt()
+        return SheetSpec("Delete this ride?", "Ride") {
+            Gap(12)
+            Lead("\(t.title), \(f.num(t.km, 1)) km. It goes from your rides and stats, and can’t be brought back.")
+            Gap(24)
+            Btn("Delete ride", kind: .danger, fill: true) { x.m.deleteTrip(t.id); x.nav.close() }
+            Gap(8)
+            Btn("Keep it", kind: .soft, fill: true) { x.nav.back() }
+        }
     case "rec-end":
         guard x.live.rec != nil else { return nil }
         return SheetSpec("End this ride?", "\(clip(vehicleTitle(s), 18)) · recording") { RecEndBody() }
@@ -115,7 +126,7 @@ private struct TripBody: View {
                 .card(20)
                 Gap(12)
                 HStack(spacing: 8) {
-                    Btn("Share", kind: .soft, icon: "copy", fill: true) {
+                    Btn("Share", kind: .soft, icon: "share", fill: true) {
                         if !RideCard.share(t, bike: vehicleTitle(s), f: f, accent: UIColor(c.accent)) { m.toast("Couldn’t make the picture.") }
                     }
                     Btn("Save GPX", kind: .soft, icon: "down", fill: true) {
@@ -125,7 +136,8 @@ private struct TripBody: View {
                 Gap(8)
                 HStack(spacing: 8) {
                     Btn("Rename", kind: .soft, icon: "edit", fill: true) { nav.open("trip-rename:\(t.id)") }
-                    Btn("Delete", kind: .danger, icon: "trash", fill: true) { m.deleteTrip(t.id); nav.close() }
+                    // Asks first (Krishna, 12-19: one tap deleted the ride).
+                    Btn("Delete", kind: .danger, icon: "trash", fill: true) { nav.open("trip-delete:\(t.id)") }
                 }
             }
         }

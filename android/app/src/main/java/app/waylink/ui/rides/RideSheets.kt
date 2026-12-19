@@ -57,7 +57,7 @@ import app.waylink.ui.theme.W
 
 private fun clip(t: String, n: Int = 18) = if (t.length > n) t.take(n - 1).trimEnd() + "…" else t
 
-/** Ride sheets: "trip-detail:<id>", "trip-rename:<id>", "rec-end". */
+/** Ride sheets: "trip-detail:<id>", "trip-rename:<id>", "trip-delete:<id>", "rec-end". */
 fun rideSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetNav): SheetSpec? {
     val arg = key.substringAfter(':', "")
     val v = s.vehicle
@@ -83,6 +83,18 @@ fun rideSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Sheet
         "trip-rename" -> {
             val t = v.trips.firstOrNull { it.id == arg } ?: return null
             SheetSpec("Name this ride", "Ride") { RenameBody(t, vm, nav) }
+        }
+        "trip-delete" -> {
+            val t = v.trips.firstOrNull { it.id == arg } ?: return null
+            SheetSpec("Delete this ride?", "Ride") {
+                val f = Fmt(s.country.locale)
+                Spacer(Modifier.height(12.dp))
+                Txt("${t.title}, ${f.num(t.km, 1)} km. It goes from your rides and stats, and can’t be brought back.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(24.dp))
+                Btn("Delete ride", { vm.deleteTrip(t.id); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+                Spacer(Modifier.height(8.dp))
+                Btn("Keep it", nav::back, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+            }
         }
         "rec-end" -> {
             val r = live.rec ?: return null
@@ -165,13 +177,14 @@ private fun TripBody(s: AppState, t: Trip, vm: AppViewModel, nav: SheetNav) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val accent = W.c.accent
         Btn("Share", { if (!app.waylink.data.RideCard.share(ctx, t, app.waylink.core.vehicleTitle(s), f, accent.toArgb())) vm.toast("Couldn’t make the picture.") },
-            Modifier.weight(1f), kind = BtnKind.SOFT, icon = "copy")
+            Modifier.weight(1f), kind = BtnKind.SOFT, icon = "share")
         Btn("Save GPX", { save.launch("waylink-ride-${t.n}.gpx") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "down")
     }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Btn("Rename", { nav.open("trip-rename:${t.id}") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "edit")
-        Btn("Delete", { vm.deleteTrip(t.id); nav.close() }, Modifier.weight(1f), kind = BtnKind.DANGER, icon = "trash")
+        // Asks first (Krishna, 12-19: one tap deleted the ride).
+        Btn("Delete", { nav.open("trip-delete:${t.id}") }, Modifier.weight(1f), kind = BtnKind.DANGER, icon = "trash")
     }
 }
 

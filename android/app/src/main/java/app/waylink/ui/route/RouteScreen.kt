@@ -213,6 +213,8 @@ private fun Planner(
         Spacer(Modifier.height(if (attentionOf(androidx.compose.ui.platform.LocalContext.current, s, live) == null) 0.dp else 12.dp))  // only under a chip
         // The plan card (r35 Ride 2): search (takes a pasted Maps link), saved places as chips, then Ride with Waylink.
         Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+            // A header band like every other card (Krishna, 12-19).
+            app.waylink.ui.today.CardTitle("Plan a ride")
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.05f)).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -275,6 +277,15 @@ private fun Planner(
                         Ic(if (p.kind == "home") "home" else if (p.kind == "work") "flag" else "pin", size = 15.dp, tint = c.ink2)
                         Txt(p.name, T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink2, maxLines = 1)
                     }
+                }
+                // The way to change, replace or delete a saved place (Krishna, 12-19): a quiet chip at the end.
+                if (s.places.isNotEmpty()) Row(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(999.dp)).border(1.dp, c.inkA(0.10f), RoundedCornerShape(999.dp))
+                        .pressable(label = "Edit saved places", scale = 0.95f) { openSheet("places") }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Ic("edit", size = 14.dp, tint = c.ink3)
+                    Txt("Edit", T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink3, maxLines = 1)
                 }
                 // Only with no places yet; after that, places are added from the link under Ride with Waylink or a place's sheet.
                 if (s.places.isEmpty()) Row(
@@ -375,7 +386,8 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
     Page(bottom) {
         val srcName = app.waylink.core.NavSource.of(s.settings.navSource).name
         // Title row: what's running on the left, End on the right, always in reach.
-        Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Title, card text and the speed pills all start where the card's corner ends, 16 in (Krishna, 12-19).
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 7.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Txt("En route", T.title, c.ink, Modifier.semantics { heading() })
                 Txt(when (n.mode) {
@@ -393,7 +405,7 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
             // Waylink's own route asks first (Krishna, 12-13); following a maps app just stops reading it.
             Btn("End", { if (n.mode == "maps") { vm.endNav(); vm.toast("Stopped. $srcName keeps guiding on the phone.") } else openSheet("nav-end") }, kind = BtnKind.LINE, icon = "x", small = true)
         }
-        Column(Modifier.fillMaxWidth().card(20.dp).padding(22.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 16.dp, vertical = 22.dp)) {
             // The arrow takes the top-right corner; the bike status and the distance stack on the left.
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -434,7 +446,7 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
         }
         Spacer(Modifier.height(16.dp))
         when (n.mode) {
-            "rehearse" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            "rehearse" -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 4, 16).forEach { x -> Chip("×$x", { vm.setNavSpeed(x) }, on = live.navSpeed == x) }
                 }
