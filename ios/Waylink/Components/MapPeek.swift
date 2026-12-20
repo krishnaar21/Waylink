@@ -7,18 +7,30 @@ struct MapPeek: View {
     let lat: Double
     let lng: Double
     var height: CGFloat = 170
+    /// Set to let the rider drag the map under a fixed centre pin to mark the exact spot (Krishna, 12-20).
+    var onMove: ((Double, Double) -> Void)? = nil
     @Environment(\.w) private var c
     var body: some View {
         let at = CLLocationCoordinate2D(latitude: lat, longitude: lng)
         Map(initialPosition: .region(MKCoordinateRegion(center: at, latitudinalMeters: 350, longitudinalMeters: 350)), interactionModes: [.zoom, .pan]) {
-            Marker("", coordinate: at).tint(c.accent)
+            if onMove == nil { Marker("", coordinate: at).tint(c.accent) }
             UserAnnotation()
         }
         // A button back to where you are, once you've panned away (Krishna, 12-13).
         .mapControls { MapUserLocationButton() }
+        .onMapCameraChange(frequency: .onEnd) { ctx in onMove?(ctx.region.center.latitude, ctx.region.center.longitude) }
+        .overlay {
+            if onMove != nil {
+                // The teardrop's tip sits on the map's centre.
+                Image(systemName: "mappin.circle.fill").font(.system(size: 30)).symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, c.accent)
+                    .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+                    .offset(y: -15).allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .frame(maxWidth: .infinity).frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .accessibilityLabel("Map of the spot")
+        .accessibilityLabel(onMove == nil ? "Map of the spot" : "Map of the spot. Drag the map to move the pin.")
     }
 }
 

@@ -16,6 +16,27 @@ func linkSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
         default: title = known ? "Not connected" : "Not paired"
         }
         return SheetSpec(title, "Bluetooth · \(vehicleTitle(s))") { BikeSheetBody() }
+    case "bike-more":
+        // The rarely used tools, out of the main sheet (Krishna, 12-20).
+        return SheetSpec("More", "Bluetooth") {
+            Gap(12)
+            ListCard(rows: true) {
+                if !live.simulated || live.link != .connected {
+                    ListRow("Use the simulated bike", desc: "Try Waylink without the bike", icon: "sparkles", chevron: false) { x.m.simOn(); x.nav.close() }
+                    Hairline()
+                }
+                ListRow("Connection log", icon: "list") { x.nav.open("log") }
+            }
+        }
+    case "bike-forget":
+        return SheetSpec("Forget this bike?", "Bluetooth") {
+            Gap(12)
+            Lead("Waylink unlinks \(s.vehicle.bike.name ?? "your bike") and stops reconnecting to it. You can pair it again any time.")
+            Gap(24)
+            Btn("Forget bike", kind: .danger, fill: true) { x.m.forgetBike(); x.nav.close() }
+            Gap(8)
+            Btn("Keep it", kind: .soft, fill: true) { x.nav.back() }
+        }
     case "pick", "pick-all":
         return SheetSpec("Pair a bike", "Bluetooth", minHeight: SheetSpec.listHeight) { PickBody(all: key == "pick-all") }
     default: return nil
@@ -67,14 +88,12 @@ private struct BikeSheetBody: View {
                     ListRow("Pair another bike", icon: "bt") { nav.open("pick") }
                     Hairline()
                 }
-                if !live.simulated || st != .connected {
-                    ListRow("Use the simulated bike", icon: "sparkles", chevron: false) { m.simOn(); nav.close() }
-                    Hairline()
-                }
-                ListRow("Connection log", icon: "list") { nav.open("log") }
+                // The simulated bike and the connection log sit behind More (Krishna, 12-20).
+                ListRow("More", icon: "more") { nav.open("bike-more") }
                 if known || live.simulated {
                     Hairline()
-                    ListRow("Forget this bike", icon: "trash", danger: true, chevron: false) { m.forgetBike(); nav.close() }
+                    // Forgetting asks first (Krishna, 12-20).
+                    ListRow("Forget this bike", icon: "trash", danger: true, chevron: false) { nav.open("bike-forget") }
                 }
             }
         }

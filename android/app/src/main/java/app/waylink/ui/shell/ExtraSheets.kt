@@ -400,6 +400,7 @@ private fun ParkingNew(s: AppState, vm: AppViewModel, nav: SheetNav, host: Extra
     val c = W.c
     val ctx = LocalContext.current
     var fix by remember { mutableStateOf<Triple<Double, Double, Float?>?>(null) }
+    var moved by remember { mutableStateOf(false) }
     var street by remember { mutableStateOf<String?>(null) }
     // Saveable, so a photo survives the app being recreated while the camera is open.
     var photo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -430,9 +431,12 @@ private fun ParkingNew(s: AppState, vm: AppViewModel, nav: SheetNav, host: Extra
     } else {
         var tall by remember { mutableStateOf(false) }
         val vh = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-        val mapH by androidx.compose.animation.core.animateDpAsState(if (tall) (vh * 0.52f).dp else 170.dp, label = "parkMap")
+        val mapH by androidx.compose.animation.core.animateDpAsState(if (tall) (vh * 0.40f).dp else 170.dp, label = "parkMap")
         Box(Modifier.fillMaxWidth().height(mapH)) {
-            app.waylink.ui.components.MapPeek(here.first, here.second, Modifier.fillMaxWidth().height(mapH))
+            app.waylink.ui.components.MapPeek(here.first, here.second, Modifier.fillMaxWidth().height(mapH), onMove = { la, ln ->
+                fix = Triple(la, ln, here.third); moved = true
+                vm.streetOf(la, ln) { street = it }
+            })
             Box(Modifier.padding(10.dp).size(40.dp).clip(CircleShape).background(c.card).pressable(label = if (tall) "Make map smaller" else "Make map bigger") { tall = !tall }, contentAlignment = Alignment.Center) {
                 Ic(if (tall) "collapse" else "expand", size = 20.dp, tint = c.ink)
             }
@@ -440,7 +444,7 @@ private fun ParkingNew(s: AppState, vm: AppViewModel, nav: SheetNav, host: Extra
     }
     Spacer(Modifier.height(14.dp))
     Txt(street ?: here?.let { "%.5f, %.5f".format(java.util.Locale.ROOT, it.first, it.second) } ?: "Waiting for a location fix", T.rowTitle, c.ink, maxLines = 2)
-    Txt(here?.third?.let { "Accurate to about ${it.toInt().coerceAtLeast(3)} m" } ?: "Step outside if it takes long", T.rowSub, c.ink3, Modifier.padding(top = 2.dp))
+    Txt(if (moved) "Pin placed by you. Drag the map to adjust." else here?.third?.let { "Accurate to about ${it.toInt().coerceAtLeast(3)} m. Drag the map to adjust." } ?: "Step outside if it takes long", T.rowSub, c.ink3, Modifier.padding(top = 2.dp))
     Spacer(Modifier.height(14.dp))
     val ph = photo
     if (ph == null) Btn("Add a photo of the spot", { shoot() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "camera")

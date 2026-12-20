@@ -64,6 +64,9 @@ jobs:
           done
           shoot liveturn-light sketch 0 liveturn
           shoot search-light sketch 0 search
+          shoot sheet-parking-new-light sketch 0 sheet:parking:new
+          shoot sheet-pair-light sketch 0 sheet:pair
+          shoot sheet-bike-forget-light sketch 0 sheet:bike-forget
           shoot today-cool paper 0 today
           shoot today-night obsidian 1 today
           # Text review: sheets with the most words, dark like the phone.

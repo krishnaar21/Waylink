@@ -49,7 +49,7 @@ import kotlin.math.tan
  * server allows light use like this with attribution). No map SDK, no key. Offline it shows a plain grid and the pin.
  */
 @Composable
-fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int = 17, label: String = "Map of where you parked") {
+fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int = 17, label: String = "Map of where you parked", onMove: ((Double, Double) -> Unit)? = null) {
     val c = W.c
     // Pinch to zoom in and out a step at a time, 13 to 19 (Krishna, 2026-12-13: maps should zoom).
     var z by remember(zoom) { mutableStateOf(zoom) }
@@ -66,25 +66,44 @@ fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int =
         tiles = Tiles.around(zoom, tx, ty)
     }
     val accent = c.accent; val line = c.inkA(0.08f); val card = c.card
+    // Drag the map under the fixed pin to mark the exact spot (Krishna, 12-20); the new centre is sent on release.
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    val move = androidx.compose.runtime.rememberUpdatedState(onMove)
+    val at = androidx.compose.runtime.rememberUpdatedState(Triple(fx, fy, n))
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(c.inkA(0.04f)).semantics { contentDescription = label }
         .pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
                 var scale = 1f
+                var dragged = false
                 do {
                     val ev = awaitPointerEvent()
-                    if (ev.changes.count { it.pressed } >= 2) {
+                    if (move.value != null && ev.changes.count { it.pressed } == 1) {
+                        val ch = ev.changes.first { it.pressed }
+                        val d = ch.position - ch.previousPosition
+                        if (d != Offset.Zero) { pan += d; dragged = true; ch.consume() }
+                    } else if (ev.changes.count { it.pressed } >= 2) {
                         scale *= ev.calculateZoom()
                         ev.changes.forEach { it.consume() }
                         if (scale > 1.5f) { z = (z + 1).coerceAtMost(19); scale = 1f }
                         else if (scale < 0.67f) { z = (z - 1).coerceAtLeast(13); scale = 1f }
                     }
                 } while (ev.changes.any { it.pressed })
+                val cb = move.value
+                if (dragged && cb != null && pan != Offset.Zero) {
+                    val (ax, ay, an) = at.value
+                    val px = 256.dp.toPx() * 0.75f
+                    val nx = ax - pan.x / px; val ny = ay - pan.y / px
+                    val newLng = nx / an * 360.0 - 180.0
+                    val newLat = kotlin.math.atan(kotlin.math.sinh(PI * (1 - 2 * ny / an))) * 180.0 / PI
+                    pan = Offset.Zero
+                    cb(newLat, newLng)
+                }
             }
         }) {
         Canvas(Modifier.matchParentSize()) {
             val px = 256.dp.toPx() * 0.75f // a 256 tile drawn a little smaller, so streets read at phone size
-            val cx = size.width / 2f; val cy = size.height / 2f
+            val cx = size.width / 2f + pan.x; val cy = size.height / 2f + pan.y
             if (tiles.isEmpty()) {
                 var gx = cx % 40.dp.toPx(); while (gx < size.width) { drawLine(line, Offset(gx, 0f), Offset(gx, size.height), 1.dp.toPx()); gx += 40.dp.toPx() }
                 var gy = cy % 40.dp.toPx(); while (gy < size.height) { drawLine(line, Offset(0f, gy), Offset(size.width, gy), 1.dp.toPx()); gy += 40.dp.toPx() }
@@ -96,8 +115,8 @@ fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int =
             }
             // The pin: a drop with a white dot, its tip on the spot.
             val r = 11.dp.toPx()
-            val tip = Offset(cx, cy)
-            val head = Offset(cx, cy - r * 2.2f)
+            val tip = Offset(size.width / 2f, size.height / 2f)
+            val head = Offset(tip.x, tip.y - r * 2.2f)
             val p = Path().apply {
                 moveTo(tip.x, tip.y)
                 cubicTo(tip.x - r * 0.9f, tip.y - r * 1.1f, head.x - r, head.y + r * 0.6f, head.x - r, head.y)
@@ -105,7 +124,7 @@ fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int =
                 cubicTo(head.x + r, head.y + r * 0.6f, tip.x + r * 0.9f, tip.y - r * 1.1f, tip.x, tip.y)
                 close()
             }
-            drawCircle(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.18f), r * 0.5f, Offset(cx, cy + 2.dp.toPx()))
+            drawCircle(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.18f), r * 0.5f, Offset(tip.x, tip.y + 2.dp.toPx()))
             drawPath(p, accent)
             drawPath(p, card, style = Stroke(2.dp.toPx()))
             drawCircle(card, r * 0.38f, head)

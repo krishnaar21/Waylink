@@ -114,12 +114,19 @@ private struct ParkingNew: View {
     @State private var camera = false
     /// The map grows to most of the screen for a closer look (Krishna, 12-19); the sheet grows up with it.
     @State private var tall = false
+    /// The rider dragged the map to place the pin themselves.
+    @State private var moved = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Gap(8)
             if let here = fix {
-                MapPeek(lat: here.lat, lng: here.lng, height: tall ? (UIScreen.main.bounds.height * 0.52).rounded() : 170)
+                // 40% of the screen, so the sheet still fits with its buttons and bottom gap (Krishna, 12-20).
+                MapPeek(lat: here.lat, lng: here.lng, height: tall ? (UIScreen.main.bounds.height * 0.40).rounded() : 170, onMove: { la, ln in
+                    guard let f = fix, abs(f.lat - la) > 0.000005 || abs(f.lng - ln) > 0.000005 else { return }
+                    fix = (la, ln, f.acc); moved = true
+                    m.streetOf(la, ln) { street = $0 }
+                })
                     .overlay(alignment: .topLeading) {
                         Ic(tall ? "collapse" : "expand", size: 18, tint: c.ink)
                             .frame(width: 40, height: 40)
@@ -137,7 +144,7 @@ private struct ParkingNew: View {
             }
             Gap(14)
             Txt(street ?? fix.map { coords($0.lat, $0.lng) } ?? "Waiting for a location fix", T.rowTitle, c.ink, maxLines: 2)
-            Txt(fix?.acc.map { "Accurate to about \(max(3, Int($0))) m" } ?? "Step outside if it takes long", T.rowSub, c.ink3).padding(.top, 2)
+            Txt(moved ? "Pin placed by you. Drag the map to adjust." : fix?.acc.map { "Accurate to about \(max(3, Int($0))) m. Drag the map to adjust." } ?? "Step outside if it takes long", T.rowSub, c.ink3).padding(.top, 2)
             Gap(14)
             if let ph = photo {
                 ParkingPhoto(path: ph)

@@ -73,6 +73,25 @@ internal fun linkSheet(key: String, s: AppState, live: Live, vm: AppViewModel, n
         }
         SheetSpec(title, "Bluetooth · ${vehicleTitle(s)}") { BikeSheet(s, live, vm, nav) }
     }
+    // The rarely used tools, out of the main sheet (Krishna, 12-20).
+    "bike-more" -> SheetSpec("More", "Bluetooth") {
+        Spacer(Modifier.height(12.dp))
+        ListCard(rows = true) {
+            if (!live.simulated || live.link != LinkState.CONNECTED) {
+                ListRow("Use the simulated bike", "Try Waylink without the bike", icon = "sparkles", chevron = false, onClick = { vm.simOn(); nav.close() })
+                Hairline()
+            }
+            ListRow("Connection log", icon = "list", onClick = { nav.open("log") })
+        }
+    }
+    "bike-forget" -> SheetSpec("Forget this bike?", "Bluetooth") {
+        Spacer(Modifier.height(12.dp))
+        Txt("Waylink unlinks ${s.vehicle.bike.name ?: "your bike"} and stops reconnecting to it. You can pair it again any time.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(24.dp))
+        Btn("Forget bike", { vm.forgetBike(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+        Spacer(Modifier.height(8.dp))
+        Btn("Keep it", nav::back, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+    }
     "pick", "pick-all" -> SheetSpec("Pair a bike", "Bluetooth", app.waylink.ui.logbook.SheetSpec.LIST) { PickSheet(live, vm, nav, key == "pick-all" || allDevices) }
     else -> null
 }
@@ -110,14 +129,11 @@ private fun ColumnScope.BikeSheet(s: AppState, live: Live, vm: AppViewModel, nav
             ListRow("Pair another bike", icon = "bt", onClick = { nav.open("pick") })
             Hairline()
         }
-        if (!live.simulated || st != LinkState.CONNECTED) {
-            ListRow("Use the simulated bike", icon = "sparkles", chevron = false, onClick = { vm.simOn(); nav.close() })
-            Hairline()
-        }
-        ListRow("Connection log", icon = "list", onClick = { nav.open("log") })
+        // The simulated bike and the connection log sit behind More; forgetting asks first (Krishna, 12-20).
+        ListRow("More", icon = "more", onClick = { nav.open("bike-more") })
         if (known || live.simulated) {
             Hairline()
-            ListRow("Forget this bike", icon = "trash", danger = true, chevron = false, onClick = { vm.forgetBike(); nav.close() })
+            ListRow("Forget this bike", icon = "trash", danger = true, chevron = false, onClick = { nav.open("bike-forget") })
         }
     }
 }
