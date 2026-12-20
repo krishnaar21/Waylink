@@ -17,7 +17,7 @@ struct SearchPage: View {
         let shortcuts = Finder.settingsShortcuts(s)
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
+            HStack(spacing: 10) {
                 HStack(spacing: 10) {
                     Magnifier(color: c.ink3)
                     ZStack(alignment: .leading) {
@@ -38,28 +38,29 @@ struct SearchPage: View {
                 .padding(.leading, 14).padding(.trailing, 8).frame(height: 48)
                 .background(c.card, in: shape)
                 .overlay(shape.strokeBorder(focused ? c.ink.opacity(0.5) : c.line, lineWidth: focused ? 1.5 : 1))
-                CircleBtn("x", "Close search", flat: true) { close() }
+                CircleBtn("x", "Close search") { close() }
             }
-            .padding(.leading, 16).padding(.trailing, 10).padding(.top, 12).padding(.bottom, 4)
+            // Even 16 on both sides, like the cards below (Krishna, 12-20).
+            .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if q.isBlank {
-                        SearchLabel("Try asking")
-                        ListCard {
+                        Gap(12)
+                        ListCard(title: "Try asking") {
                             ForEach(Array(Finder.SUGGESTIONS.enumerated()), id: \.offset) { i, e in
                                 if i > 0 { Hairline(start: 66) }
                                 ListRow(e.0, icon: e.1, chevron: false, onClick: { q = e.0 })
                             }
                         }
-                        SearchLabel("Settings")
-                        ListCard {
+                        Gap(20)
+                        ListCard(title: "Settings") {
                             ForEach(Array(shortcuts.enumerated()), id: \.offset) { i, h in
                                 if i > 0 { Hairline(start: 66) }
                                 ListRow(h.title, desc: h.sub, icon: h.icon, onClick: { open(h) })
                             }
                         }
                     } else if groups.isEmpty {
-                        Gap(20)
+                        Gap(12)
                         VStack(alignment: .leading, spacing: 0) {
                             Txt("No results for “\(q.trimmed)”", T.rowTitle, c.ink)
                             Txt("Try a simpler word:", T.rowSub, c.ink3).padding(.top, 4)
@@ -71,9 +72,9 @@ struct SearchPage: View {
                         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                         .background(c.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     } else {
-                        ForEach(Array(groups.enumerated()), id: \.offset) { _, g in
-                            SearchLabel(g.name)
-                            ListCard {
+                        ForEach(Array(groups.enumerated()), id: \.offset) { i0, g in
+                            Gap(i0 == 0 ? 12 : 20)
+                            ListCard(title: g.name) {
                                 ForEach(Array(g.hits.enumerated()), id: \.offset) { i, h in
                                     if i > 0 { Hairline(start: 66) }
                                     ListRow(h.title, desc: h.sub, icon: h.icon, onClick: { open(h) })
@@ -102,14 +103,5 @@ struct SearchPage: View {
                 _ = NavApps.go(src.readsNotifications ? src : NavSource.of("gmaps"), p.address.ifBlank(p.name), p.lat, p.lng)
             }
         } else { go(h.go) }
-    }
-}
-
-private struct SearchLabel: View {
-    let text: String
-    @Environment(\.w) private var c
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Txt(text, T.eyebrow, c.ink3).padding(.leading, 16).padding(.top, 16).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
     }
 }

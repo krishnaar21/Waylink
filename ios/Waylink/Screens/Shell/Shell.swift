@@ -184,6 +184,7 @@ struct RootView: View {
             if k == "sheet:svc" { if let it = m.s.vehicle.service.last { nav.openSheet("svc:\(it.id)") } }
             else if k == "sheet:trip" { if let t = m.s.vehicle.trips.max(by: { $0.start < $1.start }) { nav.openSheet("trip-detail:\(t.id)") } }
             else if k == "sheet:trip-delete" { if let t = m.s.vehicle.trips.max(by: { $0.start < $1.start }) { nav.openSheet("trip-detail:\(t.id)"); nav.open("trip-delete:\(t.id)") } }
+            else if k == "search" { nav.openKey("search") }
             else if k.hasPrefix("sheet:") { nav.openSheet(String(k.dropFirst(6))) } else { nav.openKey(k.contains(":") ? k : "tab:" + k) }
         }
         .onChange(of: phase) { _, p in m.onForeground(p == .active) }

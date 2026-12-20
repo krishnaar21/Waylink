@@ -37,7 +37,7 @@ enum Fonts {
         switch k { case "onest": -0.035; case "garamond", "crimson": -0.01; case "fraunces": -0.02; case "geist": -0.04; default: -0.025 }
     }
     /// web --dw: system titles are 700, the rest 600 (the bundled title files carry their own weight).
-    static func titleWeight(_ k: String) -> CGFloat { k == "system" ? 700 : 600 }
+    static func titleWeight(_ k: String) -> CGFloat { k == "system" ? 600 : 520 } // 15% lighter (Krishna, 12-20)
 
     private static var cache: [String: UIFont] = [:]
 
@@ -112,7 +112,7 @@ enum Fonts {
 
 enum T {
     /// Page titles: "Friday", "Settings".
-    static let title = TStyle(face: .display, size: 27, lineHeight: 30.5)
+    static let title = TStyle(face: .display, size: 23, lineHeight: 27)
     static let onbTitle = title.with(size: 32, lineHeight: 35.8)
     static let slideTitle = title.with(size: 28, lineHeight: 32.2)
     static let sheetTitle = title.with(size: 24, lineHeight: 25.2)

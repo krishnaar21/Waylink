@@ -153,7 +153,7 @@ fun SearchPage(s: AppState, onClose: () -> Unit, go: (String) -> Unit) {
     BackHandler { close() }
     val shape = RoundedCornerShape(16.dp)
     Column(Modifier.fillMaxSize().background(c.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 10.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicTextField(
                 q, { q = it.take(80) }, singleLine = true,
                 textStyle = T.input.copy(color = c.ink), cursorBrush = SolidColor(c.accent),
@@ -181,21 +181,21 @@ fun SearchPage(s: AppState, onClose: () -> Unit, go: (String) -> Unit) {
                     }
                 },
             )
-            Spacer(Modifier.width(6.dp))
-            CircleBtn("x", "Close search", close, flat = true)
+            Spacer(Modifier.width(10.dp))
+            CircleBtn("x", "Close search", close)
         }
         Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             when {
                 q.isBlank() -> {
-                    Label("Try asking")
-                    ListCard {
+                    Spacer(Modifier.height(12.dp))
+                    ListCard(title = "Try asking") {
                         Finder.SUGGESTIONS.forEachIndexed { i, (text, icon) ->
                             if (i > 0) Hairline(66.dp)
                             ListRow(text, icon = icon, chevron = false, onClick = { q = text })
                         }
                     }
-                    Label("Settings")
-                    ListCard {
+                    Spacer(Modifier.height(20.dp))
+                    ListCard(title = "Settings") {
                         shortcuts.forEachIndexed { i, h ->
                             if (i > 0) Hairline(66.dp)
                             ListRow(h.title, h.sub, icon = h.icon, onClick = { open(h) })
@@ -212,9 +212,9 @@ fun SearchPage(s: AppState, onClose: () -> Unit, go: (String) -> Unit) {
                         }
                     }
                 }
-                else -> groups.forEach { g ->
-                    Label(g.name)
-                    ListCard {
+                else -> groups.forEachIndexed { gi, g ->
+                    Spacer(Modifier.height(if (gi == 0) 12.dp else 20.dp))
+                    ListCard(title = g.name) {
                         g.hits.forEachIndexed { i, h ->
                             if (i > 0) Hairline(66.dp)
                             ListRow(h.title, h.sub, icon = h.icon, onClick = { open(h) })
@@ -224,9 +224,4 @@ fun SearchPage(s: AppState, onClose: () -> Unit, go: (String) -> Unit) {
             }
         }
     }
-}
-
-@Composable
-private fun Label(text: String) {
-    Txt(text, T.eyebrow, W.c.ink3, Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp).semantics { heading() })
 }

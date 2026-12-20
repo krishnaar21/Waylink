@@ -83,14 +83,14 @@ struct CardTitle<Right: View>: View {
     var body: some View {
         let row = HStack(spacing: 6) {
             // The bike name's style on the left (Krishna, 12-13); the right side is always HeadNote.
-            Txt(title, band ? T.rowTitle.with(size: 18, weight: 550, lineHeight: 22) : T.rowSub.with(weight: 600), band ? c.ink : c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
+            Txt(title, band ? T.rowTitle.with(size: 15, weight: 520, lineHeight: 20) : T.rowSub.with(weight: 600), band ? c.ink : c.ink3, maxLines: 1).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             right()
         }
         if band {
-            row.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 52)
-                .background(Rectangle().fill(c.inkA(c.dark ? 0.05 : 0.03))) // a shape, so its corners stay square (like the tray)
-                .overlay(alignment: .bottom) { Rectangle().fill(c.inkA(0.07)).frame(height: 1) }
+            row.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 46)
+                .background(Rectangle().fill(c.inkA(c.dark ? 0.03 : 0.018))) // a shape, so its corners stay square (like the tray)
+                .overlay(alignment: .bottom) { Rectangle().fill(c.inkA(0.06)).frame(height: 1) }
                 .padding(.horizontal, -16).padding(.top, -16)
                 .padding(.bottom, 14)
         } else {

@@ -259,7 +259,7 @@ internal fun CardTitle(title: String, band: Boolean = true, right: @Composable (
     }
     // A header band across the card's top (Krishna, 12-13): a faint fill edge to edge with a line under it. It bleeds out
     // of the card's 16 padding (the card's clip rounds its top corners); 14 below it.
-    val line = c.inkA(0.07f)
+    val line = c.inkA(0.06f)
     Row(
         Modifier
             .layout { m, k ->
@@ -267,13 +267,13 @@ internal fun CardTitle(title: String, band: Boolean = true, right: @Composable (
                 val pl = m.measure(k.copy(minWidth = k.maxWidth + e * 2, maxWidth = k.maxWidth + e * 2))
                 layout(k.maxWidth, pl.height - e + 14.dp.roundToPx()) { pl.place(-e, -e) }
             }
-            .heightIn(min = 52.dp).background(c.inkA(if (c.dark) 0.05f else 0.03f))
+            .heightIn(min = 46.dp).background(c.inkA(if (c.dark) 0.03f else 0.018f))
             .drawBehind { drawRect(line, androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The bike name's style on the left (Krishna, 12-13); the right side is always HeadNote.
-        Txt(title, T.rowTitle.copy(fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(550), lineHeight = 22.sp), c.ink, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
+        Txt(title, T.rowTitle.copy(fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(520), lineHeight = 20.sp), c.ink, Modifier.weight(1f).semantics { heading() }, maxLines = 1)
         right()
     }
 }
