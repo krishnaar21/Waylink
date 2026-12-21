@@ -500,7 +500,7 @@ private struct RecordLogBody: View {
                 Gap(8)
                 Btn("Discard", kind: .soft, fill: true) { log.discard(); nav.close(); m.toast("Log discarded.") }
             } else {
-                Txt("Waylink notes what the app does, like the Bluetooth link, location and navigation, while you repeat a problem. No names, places or coordinates. It stops and saves by itself after 20 minutes.", T.sheetLead, c.ink2).noteInset()
+                Txt("Something not working? Start a log, then do what went wrong again. Waylink notes errors and what the app did, so our support team can find the problem and fix it. Send them the file when you stop. No names, places or locations are kept. It stops and saves by itself after 20 minutes.", T.sheetLead, c.ink2).noteInset()
                 Gap(24)
                 Btn("Start recording", icon: "play", fill: true) { m.startDiagLog(); nav.close(); m.toast("Recording a log. Stop it in Settings.") }
                 Gap(8)

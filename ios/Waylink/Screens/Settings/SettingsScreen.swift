@@ -485,7 +485,7 @@ private struct RecordLogRow: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { tl in
             let mins = Int(tl.date.timeIntervalSince(log.started) / 60)
-            ListRow("Record a log", icon: "list", end: log.on ? "Recording · \(mins) min" : "Off", tone: c.amber) { nav.openSheet("log-record") }
+            ListRow("Record a log", desc: log.on ? nil : "Catch errors to send our support team", icon: "list", end: log.on ? "Recording · \(mins) min" : nil, tone: c.amber) { nav.openSheet("log-record") }
         }
     }
 }

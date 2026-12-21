@@ -57,7 +57,7 @@ struct LiveTurnsWidget: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    RouteProgress(s: s, dest: dest, stale: ctx.isStale).padding(.horizontal, 4).padding(.top, 4)
+                    RouteProgress(s: s, dest: dest, stale: ctx.isStale).padding(.horizontal, 4).padding(.top, 10).padding(.bottom, 4)
                 }
             } compactLeading: {
                 if s.arrived { Image(systemName: "checkmark.circle.fill").foregroundStyle(liveTurnGo) }
@@ -82,18 +82,18 @@ struct RouteProgress: View {
     let dest: String
     var stale = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 10) {
             GeometryReader { g in
                 let w = g.size.width, p = max(0.04, min(1, s.progress))
                 ZStack(alignment: .leading) {
-                    Capsule().fill(.white.opacity(0.18)).frame(height: 4)
-                    Capsule().fill(liveTurnGo).frame(width: w * p, height: 4)
+                    Capsule().fill(.white.opacity(0.18)).frame(height: 6)
+                    Capsule().fill(liveTurnGo).frame(width: w * p, height: 6)
                     Image(systemName: "flag.checkered").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.7))
                         .position(x: w - 6, y: 2 - 9)
                 }
-                .frame(height: 4).frame(maxHeight: .infinity, alignment: .center)
+                .frame(height: 6).frame(maxHeight: .infinity, alignment: .center)
             }
-            .frame(height: 8)
+            .frame(height: 10)
             HStack {
                 Text(dest).lineLimit(1)
                 Spacer(minLength: 8)

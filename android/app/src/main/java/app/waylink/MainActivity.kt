@@ -13,7 +13,9 @@ import app.waylink.data.AppViewModel
 import app.waylink.ui.shell.AppRoot
 
 class MainActivity : ComponentActivity() {
-    private val vm: AppViewModel by viewModels()
+    /** One for the whole app, not this screen: a ride keeps recording after Waylink is swiped away from recent
+     *  apps, and opening it again shows the same ride (Krishna, 12-21). The ride service keeps the app alive. */
+    private val vm: AppViewModel by lazy { AppViewModel.shared(application) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

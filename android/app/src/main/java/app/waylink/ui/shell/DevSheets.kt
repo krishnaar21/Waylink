@@ -499,7 +499,7 @@ private fun RecordLogBody(vm: AppViewModel, nav: SheetNav) {
         Spacer(Modifier.height(8.dp))
         Btn("Discard", { log.discard(); nav.close(); vm.toast("Log discarded.") }, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
     } else {
-        Txt("Waylink notes what the app does, like the Bluetooth link, location and navigation, while you repeat a problem. No names, places or coordinates. It stops and saves by itself after 20 minutes.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+        Txt("Something not working? Start a log, then do what went wrong again. Waylink notes errors and what the app did, so our support team can find the problem and fix it. Send them the file when you stop. No names, places or locations are kept. It stops and saves by itself after 20 minutes.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(24.dp))
         Btn("Start recording", { vm.startDiagLog(); nav.close(); vm.toast("Recording a log. Stop it in Settings.") }, Modifier.fillMaxWidth(), icon = "play")
         Spacer(Modifier.height(8.dp))

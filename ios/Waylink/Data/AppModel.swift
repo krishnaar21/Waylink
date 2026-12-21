@@ -144,6 +144,12 @@ final class AppModel: ObservableObject {
             }
         }
         syncComputers()
+        // A ride that was recording when the app was closed carries on (or is saved past 3 hours).
+        if Launch.shot == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.resumeKeptRide() } }
+        // Swiped away mid-ride: keep it and leave a notification (iOS can't warn or stop the swipe).
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { RideKeeper.closing(self?.live.rec) }
+        }
     }
 
     func commit(_ f: (AppState) -> AppState) {
@@ -403,6 +409,11 @@ final class AppModel: ObservableObject {
         if var r = rec { r.top = max(r.top, speed); rec = r }
         if !demo { live.speed = speed }
         live.rec = rec; live.gpsErr = false
+        if let r = rec {
+            RideKeeper.save(r)
+            // 3 hours is the limit: the ride ends and is saved by itself (Krishna, 12-21).
+            if Date().timeIntervalSince1970 - Double(r.start) / 1000 >= RideKeeper.limit { stopRecording(keep: true); toast("Ride saved after 3 hours.") }
+        }
         checkSpeed(speed)
         crashWatcher.speed(kmh ?? 0)
         autoRideCheck(speed)
@@ -425,9 +436,27 @@ final class AppModel: ObservableObject {
         lastFix = nil
         sound.play(.revUp)
         live.rec = Rec(start: nowMs(), auto: auto)
+        if let r = live.rec { RideKeeper.save(r, now: true); RideKeeper.started(at: r.start) }
         ensureGeo()
         crashCheck()
         if !auto { toast("Recording. Ride safe.") }
+    }
+
+    /// A ride kept from before the app was closed: carry on with it, or save it if it passed the 3-hour limit.
+    func resumeKeptRide() {
+        guard live.rec == nil, let k = RideKeeper.load() else { return }
+        let age = Date().timeIntervalSince1970 - Double(k.start) / 1000
+        let r = Rec(start: k.start, km: k.km, top: k.top, pts: k.pts, auto: k.auto)
+        if age >= RideKeeper.limit {
+            live.rec = r
+            stopRecording(keep: true)
+        } else {
+            live.rec = r
+            lastFix = nil
+            ensureGeo()
+            crashCheck()
+            toast("Your ride carries on from \(fmt().num(k.km, 1)) km.")
+        }
     }
 
     // ---------- What happens when the bike links or goes quiet ----------
@@ -455,6 +484,7 @@ final class AppModel: ObservableObject {
 
     func stopRecording(keep: Bool) {
         guard let r = live.rec else { return }
+        RideKeeper.stopped()
         autoStopTask?.cancel(); autoStopTask = nil
         live.rec = nil
         sound.play(.engineOff)

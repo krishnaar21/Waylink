@@ -216,7 +216,7 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
                 val log = app.waylink.data.DiagLog
                 var mins by remember { mutableStateOf(0L) }
                 LaunchedEffect(log.on, log.started) { while (log.on) { mins = (System.currentTimeMillis() - log.started) / 60000; kotlinx.coroutines.delay(30_000) } }
-                ListRow("Record a log", icon = "list", tone = c.amber, end = if (log.on) "Recording · $mins min" else "Off", onClick = { act.sheet("log-record") })
+                ListRow("Record a log", if (log.on) null else "Catch errors to send our support team", icon = "list", tone = c.amber, end = if (log.on) "Recording · $mins min" else null, onClick = { act.sheet("log-record") })
             }
         }
 

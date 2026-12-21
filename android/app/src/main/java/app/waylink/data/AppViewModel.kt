@@ -503,11 +503,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val speed = maxOf(0, Math.round(kmh ?: 0.0).toInt())
         if (rec != null) rec = rec.copy(top = maxOf(rec.top, speed))
         _live.update { it.copy(speed = speed, rec = rec, gpsErr = false) }
+        if (rec != null) {
+            // A reminder after an hour, and the ride ends and is saved by itself after 3 hours (Krishna, 12-21).
+            val age = System.currentTimeMillis() - rec.start
+            if (age >= 3 * 3_600_000L) { stopRecording(true); toast("Ride saved after 3 hours.") }
+            else if (age >= 3_600_000L && hourToldFor != rec.start) {
+                hourToldFor = rec.start
+                RideService.remind(getApplication(), "Still riding?", "Waylink has been recording your ride for an hour. Stop it in the app when you’re done.")
+            }
+        }
         checkSpeed(speed)
         cw?.speed(kmh ?: 0.0)
     }
 
     private fun r6(x: Double) = Math.round(x * 1e6) / 1e6
+
+    /** The ride whose hour reminder went out, so it goes once. */
+    private var hourToldFor = 0L
 
     fun startRecording(auto: Boolean = false) {
         if (_live.value.rec != null) return
@@ -572,6 +584,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val sub = when { l.navPaused -> "Paused"; onBike -> "On your bike"; else -> "Phone only" }
         val head = if (p.name.isEmpty()) "$d $u" else "$d $u · ${p.lead}"
         return RideService.Card(head, p.name.ifEmpty { p.lead }, "Arrive $at · $ld $lu left · $sub", m.glyph, n.exit, l.navPaused)
+    }
+
+    companion object {
+        @Volatile private var one: AppViewModel? = null
+        /** The app's one model, kept for as long as the app's process runs. */
+        fun shared(app: Application): AppViewModel = one ?: synchronized(this) { one ?: AppViewModel(app).also { one = it } }
     }
 
     override fun onCleared() { RideService.show(getApplication(), null); billing.end(); stopGps(); stopWayGps(); sound.release(); runCatching { link.stopScan() }; super.onCleared() }

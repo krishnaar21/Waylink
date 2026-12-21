@@ -105,6 +105,19 @@ class RideService : Service() {
             })
         }
 
+        /** A one-off nudge about the ride, such as the hour reminder (Krishna, 12-21). Skipped without permission. */
+        fun remind(ctx: Context, title: String, text: String) {
+            if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            channel(ctx)
+            val open = PendingIntent.getActivity(
+                ctx, 8, ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP) ?: Intent(),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(small(null)).setContentTitle(title).setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(open).build()
+            runCatching { ctx.getSystemService(NotificationManager::class.java)?.notify(ID + 1, n) }
+        }
+
         private fun build(ctx: Context, c: Card): Notification {
             channel(ctx)
             val open = PendingIntent.getActivity(

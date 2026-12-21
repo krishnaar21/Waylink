@@ -146,7 +146,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
                     Box(Modifier.size(14.dp).clip(CircleShape).background(c.red))
                 }
                 Txt("Start a ride?", T.body.copy(fontSize = 18.sp, fontWeight = FontWeight(650)), c.ink, Modifier.padding(top = 10.dp))
-                Txt("Records your route by GPS and opens the riding screen.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), c.ink3)
+                Txt("Records your route by GPS and opens the riding screen. It keeps going with the phone locked or Waylink closed, until you stop it. It ends by itself after 3 hours.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), c.ink3)
             }
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

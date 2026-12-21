@@ -40,7 +40,7 @@ private struct RecStartBody: View {
                     .frame(width: 48, height: 48)
                     .background(c.inkA(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 Txt("Start a ride?", T.body.with(size: 18, weight: 650), c.ink).padding(.top, 10)
-                Txt("Records your route by GPS and opens the riding screen.", T.row.with(size: 13.5, lineHeight: 19), c.ink3)
+                Txt("Records your route by GPS and opens the riding screen. Lock the phone or switch apps freely, but don’t swipe Waylink away: that pauses the ride. It ends by itself after 3 hours.", T.row.with(size: 13.5, lineHeight: 19), c.ink3)
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

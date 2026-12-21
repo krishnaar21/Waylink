@@ -37,7 +37,7 @@ struct LiveTurnCard: View {
     var stale = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center, spacing: 14) {
                 Group {
                     if s.arrived { Image(systemName: "checkmark.circle.fill").font(.system(size: 44)).foregroundStyle(liveTurnGreen) }
@@ -67,14 +67,14 @@ struct LiveTurnCard: View {
                 }
             }
             // The tracker line from the delivery apps: how far along, what's left.
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 10) {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.18))
                         Capsule().fill(liveTurnGreen).frame(width: g.size.width * max(0.04, min(1, s.progress)))
                     }
                 }
-                .frame(height: 4)
+                .frame(height: 6)
                 HStack {
                     Text("Waylink · \(dest)").lineLimit(1)
                     Spacer(minLength: 8)
