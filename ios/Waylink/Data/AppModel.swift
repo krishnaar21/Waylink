@@ -155,7 +155,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func toast(_ text: String) { live.toast = Toast(text: text) }
+    func toast(_ text: String) { live.toast = Toast(text: text); DiagLog.shared.note("Shown: \(text)") }
     func clearToast() { live.toast = nil }
     private func buzz(_ ms: Int...) { Haptics.buzz(ms) }
     func fmt() -> Fmt { Fmt(s.country.locale) }
@@ -176,7 +176,10 @@ final class AppModel: ObservableObject {
         } else if let r = realState { s = r; realState = nil }
         live.scenario = kind
     }
-    func logLink(_ text: String) { live.linkLog = Array((live.linkLog + [LinkLine(ts: nowMs(), text: text)]).suffix(200)) }
+    func logLink(_ text: String) {
+        live.linkLog = Array((live.linkLog + [LinkLine(ts: nowMs(), text: text)]).suffix(200))
+        DiagLog.shared.note("Link: \(text)")
+    }
 
     // ---------- Onboarding ----------
     func onboardSample() {
@@ -823,6 +826,7 @@ final class AppModel: ObservableObject {
     }
 
     func endNav() {
+        DiagLog.shared.note("Navigation ended")
         stopDemo()
         slowSince = nil; live.navPaused = false
         navTask?.cancel(); navTask = nil; live.nav = nil
@@ -870,6 +874,7 @@ final class AppModel: ObservableObject {
     private var lastFasterCheck = 0
 
     private func startApple(_ c: CLLocationCoordinate2D, name: String) {
+        DiagLog.shared.note("Waylink navigation started")
         guard hasLocation else { Location.shared.request(); toast("Allow location so Waylink can find your route."); return }
         planning = true
         planTask?.cancel()
@@ -1638,6 +1643,7 @@ final class AppModel: ObservableObject {
 
     /// While the app is on screen: check now, then every 2 minutes.
     func onForeground(_ visible: Bool) {
+        DiagLog.shared.note(visible ? "App on screen" : "App in background")
         pollTask?.cancel()
         if visible {
             Reminders.check(s)

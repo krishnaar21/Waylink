@@ -236,7 +236,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         }
     }
 
-    override fun toast(text: String) = _live.update { it.copy(toast = Toast(text)) }
+    override fun toast(text: String) { _live.update { it.copy(toast = Toast(text)) }; DiagLog.note("Shown: $text") }
 
     /** The web app's buzz(): a short vibration (or a pattern, off/on in ms) on toggles and events. Silent if unavailable. */
     private fun buzz(vararg ms: Long) {
@@ -266,7 +266,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         else { val real = realState ?: _state.value; realState = real; _state.value = app.waylink.core.scenarioState(kind, real) }
         _live.update { it.copy(scenario = kind) }
     }
-    fun logLink(text: String) = _live.update { it.copy(linkLog = (it.linkLog + (System.currentTimeMillis() to text)).takeLast(200)) }
+    fun logLink(text: String) { _live.update { it.copy(linkLog = (it.linkLog + (System.currentTimeMillis() to text)).takeLast(200)) }; DiagLog.note("Link: $text") }
 
     // ---------- Onboarding ----------
     fun onboardSample() {

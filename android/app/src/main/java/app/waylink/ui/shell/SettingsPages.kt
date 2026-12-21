@@ -196,6 +196,8 @@ fun SettingsPage(key: String, s: AppState, live: Live, act: SettingsActions, bot
                     ListRow("Try with demo data", if (demo) "On · tap to go back to yours" else "Two bikes, rides, papers, alerts", icon = "play", onClick = { act.scenario(if (demo) null else "demo"); back() })
                 }
                 Spacer(Modifier.height(20.dp))
+                TroubleshootCard()
+                Spacer(Modifier.height(20.dp))
                 // .w.sup: a small ask with one button to the plans.
                 Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
                     app.waylink.ui.today.CardTitle("Support Waylink")
@@ -313,6 +315,26 @@ private fun BarSketch(k: String) {
                     Ic(ic, size = 10.dp, tint = if (i == 0) c.ink else c.ink3)
                 }
             }
+        }
+    }
+}
+
+/** Record a log (Krishna, 12-21): start it, reproduce the problem, then Stop and share sends the file. */
+@Composable
+private fun TroubleshootCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val log = app.waylink.data.DiagLog
+    ListCard(title = "Troubleshooting") {
+        if (log.on) {
+            ListRow("Recording a log", "${log.count} lines so far. Do what went wrong, then stop.", icon = "list", chevron = false, trailing = {
+                androidx.compose.foundation.layout.Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(W.c.red))
+            })
+            Column(Modifier.padding(vertical = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                app.waylink.ui.components.Btn("Stop and share", { if (!log.stopAndShare(ctx)) android.widget.Toast.makeText(ctx, "Couldn’t open the share sheet.", android.widget.Toast.LENGTH_SHORT).show() }, Modifier.fillMaxWidth(), icon = "share")
+                app.waylink.ui.components.Btn("Discard", { log.discard() }, Modifier.fillMaxWidth(), kind = app.waylink.ui.components.BtnKind.SOFT)
+            }
+        } else {
+            ListRow("Record a log", "Collects what the app does while you repeat a problem, to send us", icon = "list", chevron = false, onClick = { log.start(APP_VERSION) })
         }
     }
 }

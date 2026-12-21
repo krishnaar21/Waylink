@@ -205,6 +205,20 @@ final class Location: NSObject, CLLocationManagerDelegate {
         lm.delegate = self
         lm.desiredAccuracy = kCLLocationAccuracyBest
         lm.activityType = .automotiveNavigation
+        // Swiping Waylink away ends its location use: no blue arrow in the Dynamic Island after the app is closed
+        // (Krishna, 12-21). A background session left open would keep it there, and taps on it reopen the app.
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.shutDown()
+        }
+    }
+
+    /// Everything off, whatever state it was in: updates, background permission and the background session.
+    func shutDown() {
+        lm.stopUpdatingLocation()
+        lm.allowsBackgroundLocationUpdates = false
+        lm.showsBackgroundLocationIndicator = false
+        (session as? CLBackgroundActivitySession)?.invalidate(); session = nil
+        watching = false
     }
 
     var status: CLAuthorizationStatus { lm.authorizationStatus }
@@ -274,6 +288,7 @@ final class Location: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ m: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in DiagLog.shared.note("Location error: \(error.localizedDescription)") }
         if !once.isEmpty, (error as? CLError)?.code != .locationUnknown { finishOnce(nil) }
     }
 
