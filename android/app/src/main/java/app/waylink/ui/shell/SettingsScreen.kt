@@ -211,6 +211,12 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
                 ListRow("Support Waylink", icon = "love", tone = c.red, onClick = { act.sheet("support") })
                 Hairline(66.dp)
                 ListRow("Help & about", icon = "info", tone = c.sage, onClick = { act.page("set:help") })
+                Hairline(66.dp)
+                // Troubleshooting (Krishna, 12-21): asks before it starts, stops by itself after 20 minutes.
+                val log = app.waylink.data.DiagLog
+                var mins by remember { mutableStateOf(0L) }
+                LaunchedEffect(log.on, log.started) { while (log.on) { mins = (System.currentTimeMillis() - log.started) / 60000; kotlinx.coroutines.delay(30_000) } }
+                ListRow("Record a log", icon = "list", tone = c.amber, end = if (log.on) "Recording · $mins min" else "Off", onClick = { act.sheet("log-record") })
             }
         }
 

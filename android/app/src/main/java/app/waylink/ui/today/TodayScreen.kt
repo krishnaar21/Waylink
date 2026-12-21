@@ -170,8 +170,7 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
                 Txt(hiName(s.profile.name), T.title, c.ink, Modifier.semantics { heading() }, maxLines = 1)
             }
             val news = s.alerts.missed.size + s.alerts.wa.size
-            // A ride or route running: its pill sits in this row, centred with the round buttons (Krishna, 12-21).
-            if ((live.nav != null || live.rec != null) && !live.rideMode) app.waylink.ui.shell.LivePill(live, Modifier, height = 42.dp) { act.open("tab:ride") }
+            // No ride pill on Today (Krishna, 12-21): the Ride tab and the bike card already show a running ride.
             HeadCircle("bell", if (news > 0) "Alerts, $news new" else "Alerts", pip = news > 0) { act.alerts() }
             CircleBtn("sos", "Emergency SOS", act::sos, tint = c.red)
         }

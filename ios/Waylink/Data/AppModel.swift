@@ -16,7 +16,13 @@ struct TurnTest: Equatable { var maneuver = "TURN_RIGHT"; var m = 250; var exit 
 /// A ride in progress: [pts] are [lat, lng, epoch ms].
 struct Rec: Equatable { var start: Int; var km = 0.0; var top = 0; var pts: [[Double]] = []; var auto = false }
 
-struct Toast: Equatable { let text: String; let id = UUID() }
+struct Toast: Equatable {
+    let text: String
+    /// An optional button on the toast, such as Open for a saved log (Krishna, 12-21).
+    var action: (label: String, run: () -> Void)? = nil
+    let id = UUID()
+    static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
+}
 
 struct Live: Equatable {
     var link = LinkState.idle
@@ -155,7 +161,16 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func toast(_ text: String) { live.toast = Toast(text: text); DiagLog.shared.note("Shown: \(text)") }
+    func toast(_ text: String, action: (label: String, run: () -> Void)? = nil) {
+        live.toast = Toast(text: text, action: action); DiagLog.shared.note("Shown: \(text)")
+    }
+
+    /// Starts a troubleshooting log; after 20 minutes it stops by itself, saves the file and says where it is.
+    func startDiagLog() {
+        DiagLog.shared.start { [weak self] url in
+            self?.toast("Log saved after 20 minutes in Files › Waylink › Logs.", action: ("Open", { DiagLog.openFolder(url) }))
+        }
+    }
     func clearToast() { live.toast = nil }
     private func buzz(_ ms: Int...) { Haptics.buzz(ms) }
     func fmt() -> Fmt { Fmt(s.country.locale) }

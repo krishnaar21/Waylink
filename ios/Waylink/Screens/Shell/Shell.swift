@@ -855,7 +855,13 @@ private struct ToastHost: View {
         VStack {
             Spacer()
             if let t = toast {
-                Txt(t.text, T.row.with(size: 15, lineHeight: 21.75), c.bg)
+                HStack(spacing: 14) {
+                    Txt(t.text, T.row.with(size: 15, lineHeight: 21.75), c.bg)
+                    if let a = t.action {
+                        Txt(a.label, T.row.with(size: 15, weight: 650), c.bg).underline()
+                            .pressable(label: a.label, scale: 0.94) { a.run(); clear() }
+                    }
+                }
                     .padding(.horizontal, 18).padding(.vertical, 12)
                     .background(c.ink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .shadow(color: .black.opacity(0.5), radius: 10, y: 4)
@@ -863,7 +869,7 @@ private struct ToastHost: View {
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.96)).combined(with: .offset(y: 14)).animation(Motion.spring(400)),
                                             removal: .opacity.animation(.easeOut(duration: 0.25))))
                     .task(id: t.id) {
-                        let ms = min(max(t.text.count * 55, 2600), 7000)
+                        let ms = t.action != nil ? 9000 : min(max(t.text.count * 55, 2600), 7000)
                         try? await Task.sleep(nanoseconds: UInt64(ms) * 1_000_000)
                         if !Task.isCancelled { withAnimation(.easeOut(duration: 0.25)) { clear() } }
                     }
@@ -872,7 +878,7 @@ private struct ToastHost: View {
             }
         }
         .padding(.horizontal, 20).padding(.bottom, 96)
-        .allowsHitTesting(false)
+        .allowsHitTesting(toast?.action != nil)
         .animation(Motion.spring(400), value: toast)
     }
 }

@@ -224,8 +224,6 @@ private struct HelpPage: View {
             }
         }
         Gap(20)
-        TroubleshootCard()
-        Gap(20)
         // .w.sup: a small ask with one button to the plans.
         VStack(alignment: .leading, spacing: 0) {
             CardTitle("Support Waylink")
@@ -235,30 +233,5 @@ private struct HelpPage: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card(20)
-    }
-}
-
-/// Record a log (Krishna, 12-21): start it, reproduce the problem, then Stop and share sends the file.
-private struct TroubleshootCard: View {
-    @EnvironmentObject var m: AppModel
-    @ObservedObject private var log = DiagLog.shared
-    @Environment(\.w) private var c
-    var body: some View {
-        ListCard(title: "Troubleshooting") {
-            if log.on {
-                ListRow("Recording a log", desc: "\(log.count) lines so far. Do what went wrong, then stop.", icon: "list", chevron: false) {
-                    Circle().fill(c.red).frame(width: 10, height: 10)
-                }
-                VStack(spacing: 8) {
-                    Btn("Stop and share", icon: "share", fill: true) {
-                        if !log.stopAndShare() { m.toast("Couldn’t open the share sheet.") }
-                    }
-                    Btn("Discard", kind: .soft, fill: true) { log.discard() }
-                }
-                .padding(.vertical, 12)
-            } else {
-                ListRow("Record a log", desc: "Collects what the app does while you repeat a problem, to send us", icon: "list", chevron: false, onClick: { log.start() })
-            }
-        }
     }
 }

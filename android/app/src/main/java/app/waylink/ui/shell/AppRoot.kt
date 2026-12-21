@@ -964,7 +964,7 @@ private fun ToastHost(live: Live, clear: () -> Unit) {
     val t = live.toast
     val density = androidx.compose.ui.platform.LocalDensity.current.density
     // Longer messages stay up longer: about 55 ms a character, between 2.6 and 7 seconds.
-    LaunchedEffect(t?.id) { if (t != null) { delay((t.text.length * 55L).coerceIn(2600L, 7000L)); clear() } }
+    LaunchedEffect(t?.id) { if (t != null) { delay(if (t.action != null) 9000L else (t.text.length * 55L).coerceIn(2600L, 7000L)); clear() } }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 96.dp, start = 20.dp, end = 20.dp), contentAlignment = Alignment.BottomCenter) {
         // toastIn .4s spring: up 14 px from 96 %; out: fadeOut .25s
         AnimatedVisibility(
@@ -974,11 +974,17 @@ private fun ToastHost(live: Live, clear: () -> Unit) {
             exit = fadeOut(tween(250)),
         ) {
             val c = W.c
-            Txt(
-                t?.text ?: "", T.row.copy(fontSize = 15.sp, lineHeight = 21.75.sp), c.bg,
+            Row(
                 Modifier.shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = Color(0x80000000), spotColor = Color(0x80000000))
                     .clip(RoundedCornerShape(16.dp)).background(c.ink).padding(horizontal = 18.dp, vertical = 12.dp),
-            )
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Txt(t?.text ?: "", T.row.copy(fontSize = 15.sp, lineHeight = 21.75.sp), c.bg, Modifier.weight(1f, fill = false))
+                // An optional button, such as Open for a saved log (Krishna, 12-21).
+                val run = t?.action
+                if (run != null) Txt(t?.actionLabel ?: "Open", T.row.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), c.bg,
+                    Modifier.pressable(label = t?.actionLabel ?: "Open") { run(); clear() })
+            }
         }
     }
 }

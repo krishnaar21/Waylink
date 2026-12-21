@@ -34,11 +34,7 @@ struct TodayScreen: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 let news = s.alerts.missed.count + s.alerts.wa.count
-                // A ride or route running: its pill sits in this row, centred with the round buttons (Krishna, 12-21).
-                if (live.nav != nil || live.rec != nil) && !live.rideMode {
-                    LivePill(live: live, height: 42) { nav.goTab(.ride) }
-                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
-                }
+                // No ride pill on Today (Krishna, 12-21): the Ride tab and the bike card already show a running ride.
                 HeadCircle(icon: "bell", label: news > 0 ? "Alerts, \(news) new" : "Alerts", pip: news > 0) { nav.goTab(.alerts) }
                     .accessibilityIdentifier("bell")
                 CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }

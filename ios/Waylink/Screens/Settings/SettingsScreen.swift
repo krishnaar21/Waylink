@@ -121,6 +121,9 @@ struct SettingsScreen: View {
                     ListRow("Support Waylink", icon: "love", tone: c.red) { nav.openSheet("support") }
                     Hairline(start: 66)
                     ListRow("Help & about", icon: "info", tone: c.sage) { nav.goPage("set:help") }
+                    Hairline(start: 66)
+                    // Troubleshooting (Krishna, 12-21): asks before it starts, stops by itself after 20 minutes.
+                    RecordLogRow()
                 }
             }
             .environment(\.bigRowIcons, false)
@@ -474,3 +477,15 @@ private struct AccentDot: View {
     }
 }
 
+/// Settings' "Record a log" row: Off, or how long it has been recording. Both open the "log-record" sheet.
+private struct RecordLogRow: View {
+    @EnvironmentObject var nav: Shell
+    @ObservedObject private var log = DiagLog.shared
+    @Environment(\.w) private var c
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { tl in
+            let mins = Int(tl.date.timeIntervalSince(log.started) / 60)
+            ListRow("Record a log", icon: "list", end: log.on ? "Recording · \(mins) min" : "Off", tone: c.amber) { nav.openSheet("log-record") }
+        }
+    }
+}

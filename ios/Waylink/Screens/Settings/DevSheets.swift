@@ -17,6 +17,7 @@ func devSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "pick-font", "pick-body": return SheetSpec("Fonts", "Appearance") { FontPicker() }
     case "pick-progress": return SheetSpec("Progress style", "Appearance") { ProgressPicker() }
     case "log": return SheetSpec("Connection log", "Developer") { LogBody() }
+    case "log-record": return SheetSpec("Record a log", "Troubleshooting") { RecordLogBody() }
     case "protocol": return SheetSpec("Protocol", "Developer") { ProtocolBody() }
     case "pair-intro":
         return SheetSpec("No bike linked", "Your bike") {
@@ -477,5 +478,34 @@ private struct WeatherSkeleton: View {
         }
         .accessibilityElement().accessibilityLabel("Loading the weather")
         .onAppear { guard !Motion.still else { return }; withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true } }
+    }
+}
+
+/// Asks before a troubleshooting log starts, and stops it (Krishna, 12-21).
+private struct RecordLogBody: View {
+    @EnvironmentObject var m: AppModel
+    @EnvironmentObject var nav: Shell
+    @ObservedObject private var log = DiagLog.shared
+    @Environment(\.w) private var c
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Gap(12)
+            if log.on {
+                Txt("Recording: \(log.count) lines so far. Repeat what went wrong, then stop. It stops by itself after 20 minutes.", T.sheetLead, c.ink2).noteInset()
+                Gap(24)
+                Btn("Stop and share", icon: "share", fill: true) {
+                    nav.close()
+                    if !log.stopAndShare() { m.toast("Couldn’t save the log.") }
+                }
+                Gap(8)
+                Btn("Discard", kind: .soft, fill: true) { log.discard(); nav.close(); m.toast("Log discarded.") }
+            } else {
+                Txt("Waylink notes what the app does, like the Bluetooth link, location and navigation, while you repeat a problem. No names, places or coordinates. It stops and saves by itself after 20 minutes.", T.sheetLead, c.ink2).noteInset()
+                Gap(24)
+                Btn("Start recording", icon: "play", fill: true) { m.startDiagLog(); nav.close(); m.toast("Recording a log. Stop it in Settings.") }
+                Gap(8)
+                Btn("Not now", kind: .soft, fill: true) { nav.close() }
+            }
+        }
     }
 }

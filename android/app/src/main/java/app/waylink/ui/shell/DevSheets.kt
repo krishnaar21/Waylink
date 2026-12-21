@@ -94,6 +94,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
     "pick-font", "pick-body" -> SheetSpec("Fonts", "Appearance") { FontPicker(s, vm) }
     "pick-progress" -> SheetSpec("Progress style", "Appearance") { ProgressPicker(s, vm) }
     "log" -> SheetSpec("Connection log", "Developer") { LogBody(live) }
+    "log-record" -> SheetSpec("Record a log", "Troubleshooting") { RecordLogBody(vm, nav) }
     "protocol" -> SheetSpec("Protocol", "Developer") { ProtocolBody() }
     "pair-intro" -> SheetSpec("No bike linked", "Your bike") {
         Spacer(Modifier.height(8.dp))
@@ -482,5 +483,26 @@ private fun WeatherSkeleton() {
         }
         Box(Modifier.padding(top = 24.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(fill))
         Spacer(Modifier.height(30.dp))
+    }
+}
+
+/** Asks before a troubleshooting log starts, and stops it (Krishna, 12-21). */
+@Composable
+private fun RecordLogBody(vm: AppViewModel, nav: SheetNav) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val log = app.waylink.data.DiagLog
+    Spacer(Modifier.height(12.dp))
+    if (log.on) {
+        Txt("Recording: ${log.count} lines so far. Repeat what went wrong, then stop. It stops by itself after 20 minutes.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(24.dp))
+        Btn("Stop and share", { nav.close(); if (!log.stopAndShare(ctx)) vm.toast("Couldn’t save the log.") }, Modifier.fillMaxWidth(), icon = "share")
+        Spacer(Modifier.height(8.dp))
+        Btn("Discard", { log.discard(); nav.close(); vm.toast("Log discarded.") }, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+    } else {
+        Txt("Waylink notes what the app does, like the Bluetooth link, location and navigation, while you repeat a problem. No names, places or coordinates. It stops and saves by itself after 20 minutes.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(24.dp))
+        Btn("Start recording", { vm.startDiagLog(); nav.close(); vm.toast("Recording a log. Stop it in Settings.") }, Modifier.fillMaxWidth(), icon = "play")
+        Spacer(Modifier.height(8.dp))
+        Btn("Not now", { nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
     }
 }

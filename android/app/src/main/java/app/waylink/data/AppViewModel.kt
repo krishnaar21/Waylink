@@ -136,7 +136,8 @@ data class TurnTest(val maneuver: String = "TURN_RIGHT", val m: Int = 250, val e
 /** A ride in progress: [pts] are [lat, lng, epoch ms]. */
 data class Rec(val start: Long, val km: Double = 0.0, val top: Int = 0, val pts: List<List<Double>> = emptyList(), val auto: Boolean = false)
 
-data class Toast(val text: String, val id: Long = System.nanoTime())
+/** A message at the foot of the screen, with an optional button such as Open for a saved log (Krishna, 12-21). */
+data class Toast(val text: String, val id: Long = System.nanoTime(), val actionLabel: String? = null, val action: (() -> Unit)? = null)
 
 /**
  * Holds the app's state and saves it to a JSON file on this phone (same shape as the web app's
@@ -237,6 +238,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     }
 
     override fun toast(text: String) { _live.update { it.copy(toast = Toast(text)) }; DiagLog.note("Shown: $text") }
+    fun toast(text: String, actionLabel: String, action: () -> Unit) { _live.update { it.copy(toast = Toast(text, actionLabel = actionLabel, action = action)) } }
+
+    /** Starts a troubleshooting log; after 20 minutes it stops by itself, saves the file and says where it is. */
+    fun startDiagLog() {
+        val ctx: Application = getApplication()
+        DiagLog.start(ctx, app.waylink.ui.shell.APP_VERSION) { uri ->
+            toast(if (android.os.Build.VERSION.SDK_INT >= 29) "Log saved after 20 minutes in Downloads › Waylink." else "Log saved after 20 minutes.", "Open") { DiagLog.open(ctx, uri) }
+        }
+    }
 
     /** The web app's buzz(): a short vibration (or a pattern, off/on in ms) on toggles and events. Silent if unavailable. */
     private fun buzz(vararg ms: Long) {
