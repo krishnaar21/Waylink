@@ -66,11 +66,13 @@ extension Notification.Name { static let waylinkShot = Notification.Name("waylin
 private struct LiveTurnPreview: View {
     private let rows: [LiveTurnAttributes.ContentState] = [
         .init(glyph: "left", exit: 0, dist: "340", unit: "m", lead: "Turn left onto", road: "7th Cross Road",
-              arrive: Date().addingTimeInterval(19 * 60), left: "5.4 km", paused: false, bike: true),
+              arrive: Date().addingTimeInterval(19 * 60), left: "5.4 km", paused: false, bike: true, progress: 0.62),
         .init(glyph: "roundabout-right", exit: 3, dist: "1.2", unit: "km", lead: "Exit 3 onto", road: "Hosur Road",
-              arrive: Date().addingTimeInterval(42 * 60), left: "23 km", paused: false, bike: true),
+              arrive: Date().addingTimeInterval(42 * 60), left: "23 km", paused: false, bike: true, progress: 0.2),
         .init(glyph: "keep-right", exit: 0, dist: "80", unit: "m", lead: "Keep right onto", road: "Hebbal Flyover",
-              arrive: Date().addingTimeInterval(8 * 60), left: "2.1 km", paused: true, bike: false),
+              arrive: Date().addingTimeInterval(8 * 60), left: "2.1 km", paused: true, bike: false, progress: 0.85),
+        .init(glyph: "destination", exit: 0, dist: "0", unit: "m", lead: "", road: "",
+              arrive: Date(), left: "0 m", paused: false, bike: true, progress: 1, arrived: true),
     ]
     var body: some View {
         ZStack {

@@ -178,6 +178,8 @@ struct RootView: View {
             if s.onboarded && !s.settings.adFree && Launch.shot == nil { AdMobHost.shared.consentAndStart() }
             if s.settings.adFree { AdMobHost.shared.clear() }
         }
+        // A tap on the live turn (lock screen or Dynamic Island) opens the ride (waylink://ride).
+        .onOpenURL { u in if u.scheme == "waylink" && u.host == "ride" { nav.page = nil; nav.goTab(.ride) } }
         // CI screenshots: open the screen or sheet asked for at launch.
         .onReceive(NotificationCenter.default.publisher(for: .waylinkShot)) { n in
             guard let k = n.object as? String else { return }

@@ -10,6 +10,10 @@ final class LiveTurns {
     private var activity: Activity<LiveTurnAttributes>?
     private var last: LiveTurnAttributes.ContentState?
     private var lastAt = Date.distantPast
+    /// The route's length when the live turn started, for the progress line.
+    private var startTotal: Double = 0
+    /// An arrived live turn left up for a minute; later clean-ups leave it alone.
+    private var arrivedId: String?
     private(set) var note = ""
 
     /// Off in Settings > Notifications > Waylink > Live Activities, or never offered on this phone.
@@ -56,6 +60,7 @@ final class LiveTurns {
         guard allowed else { note = "Live Activities are off for Waylink"; return }
         // One live turn at a time: an old one from a ride that ended oddly goes first.
         for a in Activity<LiveTurnAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        startTotal = 0
         do {
             activity = try Activity.request(attributes: LiveTurnAttributes(dest: dest.take(40)),
                                             content: ActivityContent(state: st, staleDate: Date().addingTimeInterval(120)))
@@ -67,9 +72,16 @@ final class LiveTurns {
     }
 
     func end() {
-        activity = nil; last = nil
-        // Every one, not just ours: a live turn from an earlier run of the app must not linger.
-        for a in Activity<LiveTurnAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        // Arrived (like a delivery app's "Delivered"): the island shows it for a minute, then it goes by itself.
+        if let a = activity, var st = last, st.glyph == "destination" || st.progress > 0.97 {
+            st.arrived = true; st.progress = 1; st.paused = false
+            arrivedId = a.id
+            let done = st
+            Task { await a.end(ActivityContent(state: done, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(60))) }
+        }
+        activity = nil; last = nil; startTotal = 0
+        // Every other one, not just ours: a live turn from an earlier run of the app must not linger.
+        for a in Activity<LiveTurnAttributes>.activities where a.id != arrivedId { Task { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     private func state(_ n: Nav, bike: Bool, paused: Bool) -> LiveTurnAttributes.ContentState {
@@ -77,7 +89,10 @@ final class LiveTurns {
         let (d, u) = distText(n.stepMeters)
         let p = ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit)
         let (ld, lu) = distText(n.totalMeters)
+        let total = Double(n.totalMeters)
+        if total > startTotal { startTotal = total }
+        let progress = startTotal > 0 ? min(1, max(0, 1 - total / startTotal)) : 0
         return .init(glyph: m.glyph, exit: n.exit, dist: d, unit: u, lead: p.name.isEmpty ? "" : p.lead, road: p.name.isEmpty ? p.lead : p.name,
-                     arrive: Date(timeIntervalSince1970: Double(n.eta) / 1000), left: "\(ld) \(lu)", paused: paused, bike: bike)
+                     arrive: Date(timeIntervalSince1970: Double(n.eta) / 1000), left: "\(ld) \(lu)", paused: paused, bike: bike, progress: progress)
     }
 }
