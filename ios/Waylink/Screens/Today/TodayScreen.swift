@@ -25,15 +25,20 @@ struct TodayScreen: View {
             // Header (Krishna, 2026-12-13): "Sun, 13 Dec · 27° clear" over "Hi, Krishna"; search, bell and SOS on the right.
             let hello = hiName(s.profile.name)
             let w: Weather.Data? = { switch live.weather { case .ready(let x): return x; case .loading(let x): return x; default: return nil } }()
-            let wx = w.map { " · \(Int($0.temp.rounded()))° \(Weather.wmo($0.code, day: $0.day).0.lowercased())" } ?? ""
+            let wx = w.map { "\(Int($0.temp.rounded()))° \(Weather.wmo($0.code, day: $0.day).0.lowercased())" }
             HStack(alignment: .center, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     if s.sample || live.simulated || live.scenario != nil { DemoPill() }
-                    else { Txt("\(String(weekday.prefix(3))), \(cal.component(.day, from: now)) \(String(MONTHS[cal.component(.month, from: now) - 1].prefix(3)))\(wx)", T.subtitle, c.ink3, maxLines: 1) }
+                    else { DateRoll(date: "\(String(weekday.prefix(3))), \(cal.component(.day, from: now)) \(String(MONTHS[cal.component(.month, from: now) - 1].prefix(3)))", weather: wx) }
                     Txt(hello, T.title, c.ink, maxLines: 1).accessibilityAddTraits(.isHeader)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 let news = s.alerts.missed.count + s.alerts.wa.count
+                // A ride or route running: its pill sits in this row, centred with the round buttons (Krishna, 12-21).
+                if (live.nav != nil || live.rec != nil) && !live.rideMode {
+                    LivePill(live: live, height: 42) { nav.goTab(.ride) }
+                        .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                }
                 HeadCircle(icon: "bell", label: news > 0 ? "Alerts, \(news) new" : "Alerts", pip: news > 0) { nav.goTab(.alerts) }
                     .accessibilityIdentifier("bell")
                 CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }
@@ -649,5 +654,32 @@ private struct Cell<V: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
         if let onClick { inner.pressable(label: label, action: onClick) } else { inner }
+    }
+}
+
+/// The date and the weather take turns on Today's top line, rolling up every 5 s (Krishna, 12-21), so the line
+/// stays short and one thing reads at a time. Without weather it shows the date alone; Reduce Motion fades instead.
+struct DateRoll: View {
+    let date: String
+    let weather: String?
+    @Environment(\.w) private var c
+    @State private var showWeather = false
+    var body: some View {
+        let text = showWeather ? (weather ?? date) : date
+        ZStack(alignment: .leading) {
+            Txt(text, T.subtitle, c.ink3, maxLines: 1)
+                .id(text)
+                .transition(Motion.still ? .opacity : .asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .move(edge: .top).combined(with: .opacity)))
+        }
+        .clipped()
+        .accessibilityElement().accessibilityLabel([date, weather].compactMap { $0 }.joined(separator: ", "))
+        .task(id: weather == nil) {
+            guard weather != nil else { showWeather = false; return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                if Task.isCancelled { break }
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { showWeather.toggle() }
+            }
+        }
     }
 }

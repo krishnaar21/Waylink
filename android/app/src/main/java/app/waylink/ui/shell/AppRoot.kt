@@ -497,8 +497,14 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         ) {
             CircleBtn("back", "Back to Today", { page = null; tab = Tab.TODAY }, size = 56.dp, iconSize = 24.dp)
             Spacer(Modifier.weight(1f))
-            Box(Modifier.size(width = 72.dp, height = 56.dp).clip(CircleShape).background(W.c.red).pressable(label = "End route") { openSheet("nav-end") }, contentAlignment = Alignment.Center) {
-                Txt("End", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650)), Color.White)
+            // The back button's look, with End in the theme's red: readable in light and dark (Krishna, 12-21).
+            Row(
+                Modifier.height(56.dp).clip(CircleShape).background(W.c.card).border(1.dp, W.c.line, CircleShape)
+                    .pressable(label = "End route") { openSheet("nav-end") }.padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Ic("stop", size = 18.dp, tint = W.c.red)
+                Txt("End", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650)), W.c.red)
             }
         }
         else TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin || (floatBar && inner), sub = inner,
@@ -532,14 +538,14 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         // tap it to go to Rides (or Route). Hidden on the tab that already shows it, on inner pages and in ride mode.
         val pRec = live.rec; val pNav = live.nav
         val pillOn = (pNav != null || pRec != null) && !live.rideMode && page == null && stack.isEmpty() &&
-            !(tab == Tab.RIDE || (pNav == null && tab == Tab.TODAY))
+            !(tab == Tab.RIDE || tab == Tab.TODAY) // on Today it sits in the header row (Krishna, 12-21)
         androidx.compose.animation.AnimatedVisibility(
             pillOn, Modifier.align(Alignment.TopEnd),
             enter = fadeIn(tween(220)) + androidx.compose.animation.scaleIn(tween(350, easing = app.waylink.ui.theme.Spring), initialScale = 0.8f),
             exit = fadeOut(tween(160)),
         ) {
             // On Today it sits beside the 42 dp SOS button, centred on it; elsewhere it takes the header's top corner.
-            LivePill(live, Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = if (tab == Tab.TODAY) 36.dp else 22.dp, end = if (tab == Tab.TODAY) 120.dp else 20.dp)) {
+            LivePill(live, Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 22.dp, end = 20.dp)) {
                 page = null; tab = Tab.RIDE
             }
         }
@@ -1041,7 +1047,7 @@ private fun SosSheet(s: AppState, @Suppress("UNUSED_PARAMETER") live: Live, near
 }
 
 @Composable
-private fun LivePill(live: Live, modifier: Modifier, onClick: () -> Unit) {
+internal fun LivePill(live: Live, modifier: Modifier, height: androidx.compose.ui.unit.Dp = 32.dp, onClick: () -> Unit) {
     val c = W.c
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis() } }
@@ -1050,8 +1056,8 @@ private fun LivePill(live: Live, modifier: Modifier, onClick: () -> Unit) {
     val blink = androidx.compose.animation.core.rememberInfiniteTransition(label = "pill")
     val a by blink.animateFloat(initialValue = 1f, targetValue = 0.25f, animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "dot")
     Row(
-        modifier.height(32.dp).shadow(8.dp, RoundedCornerShape(16.dp), ambientColor = Color(0x73000000), spotColor = Color(0x73000000))
-            .clip(RoundedCornerShape(16.dp)).background(c.ink).pressable(label = if (nav != null) "Back to the route" else "Back to the ride", onClick = onClick)
+        modifier.height(height).shadow(8.dp, RoundedCornerShape(height / 2), ambientColor = Color(0x73000000), spotColor = Color(0x73000000))
+            .clip(RoundedCornerShape(height / 2)).background(c.ink).pressable(label = if (nav != null) "Back to the route" else "Back to the ride", onClick = onClick)
             .padding(start = 9.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

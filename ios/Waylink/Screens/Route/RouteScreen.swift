@@ -809,7 +809,8 @@ struct NumberedSteps: View {
 }
 
 /// Set false to hide the Fake ride button (it can move to developer settings later).
-let SHOW_FAKE_RIDE = false // hidden (Krishna, 12-21)
+/// Fake ride shows on En route only when Settings › Developer turns it on (Krishna, 12-21).
+var SHOW_FAKE_RIDE: Bool { UserDefaults.standard.bool(forKey: "devFakeRide") }
 
 /// The guidance that replaces the arrival figures near a turn that needs care: amber, or green for the finish.
 struct AttentionRow: View {

@@ -289,11 +289,16 @@ private struct MainView: View {
                         CircleBtn("back", "Back to Today", size: 56, iconSize: 24) { nav.goTab(.today) }
                             .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 12, y: 5)
                         Spacer()
-                        Txt("End", T.body.with(size: 16, weight: 650), .white)
-                            .frame(width: 72, height: 56)
-                            .background(c.red, in: Capsule())
-                            .shadow(color: c.red.opacity(0.3), radius: 12, y: 5)
-                            .pressable(label: "End route", scale: 0.92) { nav.openSheet("nav-end") } // asks first
+                        // The back button's look, with End in the theme's red: readable in light and dark (Krishna, 12-21).
+                        HStack(spacing: 6) {
+                            Ic("stop", size: 18, tint: c.red)
+                            Txt("End", T.body.with(size: 16, weight: 650), c.red)
+                        }
+                        .padding(.horizontal, 20).frame(height: 56)
+                        .background(c.card, in: Capsule())
+                        .overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
+                        .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 12, y: 5)
+                        .pressable(label: "End route", scale: 0.92) { nav.openSheet("nav-end") } // asks first
                     }
                     .padding(.horizontal, 20).padding(.bottom, 8)
                 }
@@ -423,7 +428,7 @@ private struct MainView: View {
     @ViewBuilder private var livePill: some View {
         let live = m.live
         let on = (live.nav != nil || live.rec != nil) && !live.rideMode && nav.page == nil && nav.stack.isEmpty &&
-            !(nav.tab == .ride || (live.nav == nil && nav.tab == .today))
+            !(nav.tab == .ride || nav.tab == .today)
         VStack {
             HStack {
                 Spacer()
@@ -432,8 +437,8 @@ private struct MainView: View {
                         .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.8)).animation(Motion.spring(350)), removal: .opacity.animation(.easeOut(duration: 0.16))))
                 }
             }
-            // On Today it sits beside the 42 pt SOS button, centred on it; elsewhere it takes the header's top corner.
-            .padding(.top, nav.tab == .today ? 36 : 22).padding(.trailing, nav.tab == .today ? 120 : 20)
+            // On Today it sits in the header row itself, beside the bell; elsewhere it takes the header's top corner.
+            .padding(.top, 22).padding(.trailing, 20)
             Spacer()
         }
         .animation(Motion.spring(350), value: on)
@@ -873,8 +878,9 @@ private struct ToastHost: View {
 }
 
 /// .live-pill: 32 tall, ink, the turn or a blinking dot, then distance or km and time.
-private struct LivePill: View {
+struct LivePill: View {
     let live: Live
+    var height: CGFloat = 32
     let action: () -> Void
     @Environment(\.w) private var c
     @State private var dim = false
@@ -894,8 +900,8 @@ private struct LivePill: View {
                 }()
                 Txt(text, T.rowSub.with(size: 13.5, weight: 600), c.bg, maxLines: 1).monospacedDigit()
             }
-            .padding(.leading, 9).padding(.trailing, 12).frame(height: 32)
-            .background(c.ink, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.leading, 9).padding(.trailing, 12).frame(height: height)
+            .background(c.ink, in: RoundedRectangle(cornerRadius: height / 2, style: .continuous))
             .shadow(color: .black.opacity(0.45), radius: 8, y: 3)
         }
         .pressable(label: live.nav != nil ? "Back to the route" : "Back to the ride", action: action)

@@ -125,7 +125,21 @@ interface RouteActions {
 }
 
 /** Set false to hide the Fake ride button (it can move to Developer settings later). */
-const val SHOW_FAKE_RIDE = false // hidden (Krishna, 12-21)
+/** Developer switches kept on this phone only. Fake ride shows on En route when Settings › Developer turns it on (Krishna, 12-21). */
+object DevFlags {
+    private var loaded = false
+    var fakeRide by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    fun load(ctx: android.content.Context) {
+        if (loaded) return
+        loaded = true
+        fakeRide = ctx.getSharedPreferences("dev", android.content.Context.MODE_PRIVATE).getBoolean("fakeRide", false)
+    }
+    fun setFakeRide(ctx: android.content.Context, on: Boolean) {
+        fakeRide = on
+        ctx.getSharedPreferences("dev", android.content.Context.MODE_PRIVATE).edit().putBoolean("fakeRide", on).apply()
+    }
+}
 
 /** The Route tab, a port of route() in web-v0/js/views.js. */
 @Composable
@@ -396,7 +410,8 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
                     else -> "Testing one turn"
                 }, T.subtitle, c.ink3, maxLines = 1)
             }
-            if (ways && SHOW_FAKE_RIDE) {
+            DevFlags.load(androidx.compose.ui.platform.LocalContext.current)
+            if (ways && DevFlags.fakeRide) {
                 // A fake ride along this route, to see the riding view without moving. Tap the speed to change it.
                 if (way.demo) { Btn("${way.demoRate}×", vm::cycleDemoRate, kind = BtnKind.LINE, small = true); Spacer(Modifier.width(8.dp)) }
                 Btn(if (way.demo) "Stop" else "Fake", vm::toggleDemo, kind = if (way.demo) BtnKind.ACCENT else BtnKind.LINE, icon = if (way.demo) "stop" else "play", small = true)

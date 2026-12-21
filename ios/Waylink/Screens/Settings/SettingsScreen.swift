@@ -162,6 +162,8 @@ func lookSummary(_ st: Settings) -> String {
 
 private struct DevCard: View {
     let unlock: () -> Void
+    /// Fake ride on En route, for testing the riding view without moving (Krishna, 12-21: a developer tool).
+    @AppStorage("devFakeRide") private var fakeRide = false
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Shell
     @Environment(\.w) private var c
@@ -198,6 +200,8 @@ private struct DevCard: View {
                 }
                 Hairline(start: 66)
                 ListRow("Simulated bike", desc: "Try it all without a bike", icon: "bolt") { WSwitch(on: simOn, label: "Simulated bike") { if simOn { m.simOff() } else { m.simOn() } } }
+                Hairline(start: 66)
+                ListRow("Fake ride", desc: "Play a route without moving", icon: "play") { WSwitch(on: fakeRide, label: "Fake ride") { fakeRide.toggle() } }
                 Hairline(start: 66)
                 ListRow("Show Bluetooth messages", desc: "Raw bytes on the Route tab", icon: "btMsgs") { WSwitch(on: st.devFrames, label: "Show Bluetooth messages") { m.toggleSetting("devFrames") } }
                 Hairline(start: 66)

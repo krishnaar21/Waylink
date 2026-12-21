@@ -40,6 +40,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -155,16 +160,18 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
     ) {
         // Header (Krishna, 2026-12-13): "Sun, 13 Dec · 27° clear" over "Hi, Krishna"; search, bell and SOS on the right.
         val wd = when (val w = live.weather) { is Weather.State.Ready -> w.data; is Weather.State.Loading -> w.last; else -> null }
-        val wx = wd?.let { " · ${it.temp.roundToInt()}° ${Weather.wmo(it.code, it.day).first.lowercase()}" } ?: ""
+        val wx = wd?.let { "${it.temp.roundToInt()}° ${Weather.wmo(it.code, it.day).first.lowercase()}" }
         Row(Modifier.padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 val today = LocalDate.now()
                 if (s.sample || live.simulated || live.scenario != null) DemoPill()
-                else Txt("${today.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)}, ${today.dayOfMonth} ${today.month.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)}$wx", T.subtitle, c.ink3, maxLines = 1)
+                else DateRoll("${today.dayOfWeek.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)}, ${today.dayOfMonth} ${today.month.getDisplayName(JTextStyle.SHORT, Locale.ENGLISH)}", wx)
                 Spacer(Modifier.height(2.dp))
                 Txt(hiName(s.profile.name), T.title, c.ink, Modifier.semantics { heading() }, maxLines = 1)
             }
             val news = s.alerts.missed.size + s.alerts.wa.size
+            // A ride or route running: its pill sits in this row, centred with the round buttons (Krishna, 12-21).
+            if ((live.nav != null || live.rec != null) && !live.rideMode) app.waylink.ui.shell.LivePill(live, Modifier, height = 42.dp) { act.open("tab:ride") }
             HeadCircle("bell", if (news > 0) "Alerts, $news new" else "Alerts", pip = news > 0) { act.alerts() }
             CircleBtn("sos", "Emergency SOS", act::sos, tint = c.red)
         }
@@ -672,4 +679,26 @@ private fun TrayLine() {
         drawLine(line, androidx.compose.ui.geometry.Offset(0f, 0.5f), androidx.compose.ui.geometry.Offset(size.width, 0.5f), 1.dp.toPx(),
             pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
     }
+}
+
+/** The date and the weather take turns on Today's top line, rolling up every 5 s (Krishna, 12-21). */
+@Composable
+private fun DateRoll(date: String, weather: String?) {
+    val c = W.c
+    var showWeather by remember { mutableStateOf(false) }
+    LaunchedEffect(weather == null) {
+        if (weather == null) { showWeather = false; return@LaunchedEffect }
+        while (true) { kotlinx.coroutines.delay(5000); showWeather = !showWeather }
+    }
+    val text = if (showWeather) weather ?: date else date
+    androidx.compose.animation.AnimatedContent(
+        text,
+        Modifier.clipToBounds().semantics { contentDescription = listOfNotNull(date, weather).joinToString(", ") },
+        transitionSpec = {
+            if (app.waylink.ui.theme.Motion.still) androidx.compose.animation.fadeIn() togetherWith androidx.compose.animation.fadeOut()
+            else (androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn()) togetherWith
+                (androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut())
+        },
+        label = "dateRoll",
+    ) { Txt(it, T.subtitle, c.ink3, maxLines = 1) }
 }

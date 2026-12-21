@@ -248,6 +248,10 @@ fun SettingsScreen(s: AppState, live: Live, act: SettingsActions, bottom: Dp, on
             Hairline(66.dp)
             ListRow("Simulated bike", "Try it all without a bike", icon = "bolt", trailing = { Switch(simOn, "Simulated bike", { act.sim(!simOn) }) })
             Hairline(66.dp)
+            val devCtx = androidx.compose.ui.platform.LocalContext.current
+            app.waylink.ui.route.DevFlags.load(devCtx)
+            ListRow("Fake ride", "Play a route without moving", icon = "play", trailing = { Switch(app.waylink.ui.route.DevFlags.fakeRide, "Fake ride", { app.waylink.ui.route.DevFlags.setFakeRide(devCtx, !app.waylink.ui.route.DevFlags.fakeRide) }) })
+            Hairline(66.dp)
             ListRow("Show Bluetooth messages", "Raw bytes on the Route tab", icon = "btMsgs", trailing = { Switch(st.devFrames, "Show Bluetooth messages", { act.toggle("devFrames") }) })
             Hairline(66.dp)
             ListRow("Pair from all devices", "If your bike isn’t listed", icon = "bt", onClick = { act.dev("pair-all") })
