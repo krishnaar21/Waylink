@@ -1,5 +1,6 @@
 import ActivityKit
 import Foundation
+import UIKit
 import WaylinkCore
 
 /// Keeps the lock screen's live turn (a Live Activity) in step with the ride. Started when a guided ride starts (the
@@ -13,6 +14,26 @@ final class LiveTurns {
 
     /// Off in Settings > Notifications > Waylink > Live Activities, or never offered on this phone.
     var allowed: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+
+    init() {
+        // A live turn left from a run of the app that was closed mid-ride goes at launch: no ride is guiding yet.
+        for a in Activity<LiveTurnAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        // Swiping Waylink away from the app switcher ends the live turn too, so the Dynamic Island doesn't keep
+        // showing a ride nobody is guiding (Krishna, 12-21). iOS gives a moment here, so wait for the end briefly.
+        NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            LiveTurns.endAllNow()
+        }
+    }
+
+    /// Ends every live turn before returning, waiting at most 2 s. For the app's last moments only.
+    nonisolated static func endAllNow() {
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            for a in Activity<LiveTurnAttributes>.activities { await a.end(nil, dismissalPolicy: .immediate) }
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 2)
+    }
 
     func sync(_ nav: Nav?, dest: String, bike: Bool, paused: Bool) {
         guard let nav, ["apple", "rehearse"].contains(nav.mode) else { end(); return }
@@ -46,9 +67,9 @@ final class LiveTurns {
     }
 
     func end() {
-        guard let a = activity else { return }
         activity = nil; last = nil
-        Task { await a.end(nil, dismissalPolicy: .immediate) }
+        // Every one, not just ours: a live turn from an earlier run of the app must not linger.
+        for a in Activity<LiveTurnAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
     }
 
     private func state(_ n: Nav, bike: Bool, paused: Bool) -> LiveTurnAttributes.ContentState {

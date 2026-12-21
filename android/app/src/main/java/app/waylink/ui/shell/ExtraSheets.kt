@@ -108,7 +108,7 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
             var showPhoto by remember { mutableStateOf(false) }
             // .w-plan (r35): map inset 8 at the top of the card, then when and where, the photo, and Walk back.
             Column(Modifier.fillMaxWidth().card(20.dp)) {
-                app.waylink.ui.components.MapPeek(p.lat, p.lng, Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp).fillMaxWidth().height(200.dp))
+                Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) { ParkMap(p.lat, p.lng, 200.dp) }
                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
                     Txt("Parked ${tShort(p.ts)}", T.body.copy(fontSize = 17.sp, fontWeight = FontWeight(650)), c.ink)
                     Txt(p.address ?: "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng), T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, Modifier.padding(top = 2.dp), maxLines = 2)
@@ -429,17 +429,9 @@ private fun ParkingNew(s: AppState, vm: AppViewModel, nav: SheetNav, host: Extra
             Txt("Finding where you are…", T.row, c.ink3)
         }
     } else {
-        var tall by remember { mutableStateOf(false) }
-        val vh = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-        val mapH by androidx.compose.animation.core.animateDpAsState(if (tall) (vh * 0.40f).dp else 170.dp, label = "parkMap")
-        Box(Modifier.fillMaxWidth().height(mapH)) {
-            app.waylink.ui.components.MapPeek(here.first, here.second, Modifier.fillMaxWidth().height(mapH), onMove = { la, ln ->
-                fix = Triple(la, ln, here.third); moved = true
-                vm.streetOf(la, ln) { street = it }
-            })
-            Box(Modifier.padding(10.dp).size(40.dp).clip(CircleShape).background(c.card).pressable(label = if (tall) "Make map smaller" else "Make map bigger") { tall = !tall }, contentAlignment = Alignment.Center) {
-                Ic(if (tall) "collapse" else "expand", size = 20.dp, tint = c.ink)
-            }
+        ParkMap(here.first, here.second, 170.dp) { la, ln ->
+            fix = Triple(la, ln, here.third); moved = true
+            vm.streetOf(la, ln) { street = it }
         }
     }
     Spacer(Modifier.height(14.dp))
@@ -486,5 +478,20 @@ private fun ParkingPhoto(path: String, modifier: Modifier = Modifier) {
         val b = img
         if (b != null) Image(b, "Photo of the parking spot", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop)
         else Txt("Photo missing", T.row, c.ink3)
+    }
+}
+
+/** A parking map with a round button that grows it to 40% of the screen and back (Krishna, 12-19 / 12-21). */
+@Composable
+private fun ParkMap(lat: Double, lng: Double, base: androidx.compose.ui.unit.Dp, onMove: ((Double, Double) -> Unit)? = null) {
+    val c = W.c
+    var tall by remember { mutableStateOf(false) }
+    val vh = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val mapH by androidx.compose.animation.core.animateDpAsState(if (tall) maxOf(base, (vh * 0.40f).dp) else base, label = "parkMap")
+    Box(Modifier.fillMaxWidth().height(mapH)) {
+        app.waylink.ui.components.MapPeek(lat, lng, Modifier.fillMaxWidth().height(mapH), onMove = onMove)
+        Box(Modifier.padding(10.dp).size(40.dp).clip(CircleShape).background(c.card).pressable(label = if (tall) "Make map smaller" else "Make map bigger") { tall = !tall }, contentAlignment = Alignment.Center) {
+            Ic(if (tall) "collapse" else "expand", size = 20.dp, tint = c.ink)
+        }
     }
 }

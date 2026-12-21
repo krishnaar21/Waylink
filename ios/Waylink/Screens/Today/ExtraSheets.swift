@@ -112,8 +112,6 @@ private struct ParkingNew: View {
     @State private var saved = false
     @State private var tries = 0
     @State private var camera = false
-    /// The map grows to most of the screen for a closer look (Krishna, 12-19); the sheet grows up with it.
-    @State private var tall = false
     /// The rider dragged the map to place the pin themselves.
     @State private var moved = false
 
@@ -122,19 +120,11 @@ private struct ParkingNew: View {
             Gap(8)
             if let here = fix {
                 // 40% of the screen, so the sheet still fits with its buttons and bottom gap (Krishna, 12-20).
-                MapPeek(lat: here.lat, lng: here.lng, height: tall ? (UIScreen.main.bounds.height * 0.40).rounded() : 170, onMove: { la, ln in
+                MapPeek(lat: here.lat, lng: here.lng, height: 170, onMove: { la, ln in
                     guard let f = fix, abs(f.lat - la) > 0.000005 || abs(f.lng - ln) > 0.000005 else { return }
                     fix = (la, ln, f.acc); moved = true
                     m.streetOf(la, ln) { street = $0 }
                 })
-                    .overlay(alignment: .topLeading) {
-                        Ic(tall ? "collapse" : "expand", size: 18, tint: c.ink)
-                            .frame(width: 40, height: 40)
-                            .background(c.raised, in: Circle())
-                            .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
-                            .padding(10)
-                            .pressable(label: tall ? "Smaller map" : "Bigger map", scale: 0.9) { withAnimation(Motion.spring(420)) { tall.toggle() } }
-                    }
             }
             else {
                 Txt("Finding where you are…", T.row, c.ink3)

@@ -210,6 +210,7 @@ private struct MainView: View {
     var body: some View {
         let s = m.s, live = m.live
         let key = nav.page ?? nav.tab.rawValue
+        let riding = nav.tab == .ride && nav.page == nil && live.nav != nil
         let shownTab: Tab = nav.page == "logbook" || nav.page == "fuel" ? .bike : nav.page == "profile" || nav.page?.hasPrefix("set:") == true ? .settings : nav.tab
         // Alerts has no tab of its own: the bar shows Today, where its bell lives.
         let barTab: Tab = shownTab == .alerts ? .today : shownTab
@@ -279,6 +280,26 @@ private struct MainView: View {
             // The keyboard covers it rather than lifting it up the page.
             .offset(y: tabDrop)
             .ignoresSafeArea(.keyboard, edges: .bottom)
+            // Riding (Krishna, 12-21): no tab bar, just a floating back button and End in the bottom corners.
+            .opacity(riding ? 0 : 1).allowsHitTesting(!riding)
+            if riding {
+                VStack {
+                    Spacer()
+                    HStack {
+                        CircleBtn("back", "Back to Today", size: 56, iconSize: 24) { nav.goTab(.today) }
+                            .shadow(color: c.dark ? .clear : c.ink.opacity(0.14), radius: 12, y: 5)
+                        Spacer()
+                        Txt("End", T.body.with(size: 16, weight: 650), .white)
+                            .frame(width: 72, height: 56)
+                            .background(c.red, in: Capsule())
+                            .shadow(color: c.red.opacity(0.3), radius: 12, y: 5)
+                            .pressable(label: "End route", scale: 0.92) { nav.openSheet("nav-end") } // asks first
+                    }
+                    .padding(.horizontal, 20).padding(.bottom, 8)
+                }
+                .offset(y: tabDrop)
+                .transition(.opacity)
+            }
             livePill
             if nav.searching && !live.rideMode {
                 SearchPage(onClose: { withAnimation(.easeOut(duration: 0.14)) { nav.searching = false } }) { k in

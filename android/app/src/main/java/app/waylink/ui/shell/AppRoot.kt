@@ -81,6 +81,8 @@ import app.waylink.core.AppState
 import app.waylink.data.AppViewModel
 import app.waylink.data.LinkState
 import app.waylink.data.Live
+import app.waylink.ui.components.CircleBtn
+import app.waylink.ui.components.Txt
 import app.waylink.ui.components.Btn
 import app.waylink.ui.components.BtnKind
 import app.waylink.ui.components.Ic
@@ -487,7 +489,19 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
         val barTab = if (shownTab == Tab.ALERTS) Tab.TODAY else shownTab
         var lastTap by remember { mutableStateOf(0L) }
         val inner = page != null || tab == Tab.ALERTS
-        TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin || (floatBar && inner), sub = inner,
+        // Riding (Krishna, 12-21): no tab bar, just a floating back button and End in the bottom corners.
+        val riding = barTab == Tab.RIDE && page == null && live.nav != null
+        if (riding) Row(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleBtn("back", "Back to Today", { page = null; tab = Tab.TODAY }, size = 56.dp, iconSize = 24.dp)
+            Spacer(Modifier.weight(1f))
+            Box(Modifier.size(width = 72.dp, height = 56.dp).clip(CircleShape).background(W.c.red).pressable(label = "End route") { openSheet("nav-end") }, contentAlignment = Alignment.Center) {
+                Txt("End", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650)), Color.White)
+            }
+        }
+        else TabBar(tapTab ?: barTab, s, live, Modifier.align(Alignment.BottomCenter), haze = haze, minimized = barMin || (floatBar && inner), sub = inner,
             quiet = barTab == Tab.RIDE && page == null && live.nav != null,
             // On an inner page (and Alerts) the bar stays folded to one back circle (Krishna, 2026-12-12/13).
             onExpand = { if (page != null) page = null else if (tab == Tab.ALERTS) tab = backTab else barMin = false }, onSwipe = { dir ->

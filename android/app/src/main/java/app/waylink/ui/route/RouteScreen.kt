@@ -125,7 +125,7 @@ interface RouteActions {
 }
 
 /** Set false to hide the Fake ride button (it can move to Developer settings later). */
-const val SHOW_FAKE_RIDE = true
+const val SHOW_FAKE_RIDE = false // hidden (Krishna, 12-21)
 
 /** The Route tab, a port of route() in web-v0/js/views.js. */
 @Composable
@@ -403,7 +403,7 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
                 Spacer(Modifier.width(8.dp))
             }
             // Waylink's own route asks first (Krishna, 12-13); following a maps app just stops reading it.
-            Btn("End", { if (n.mode == "maps") { vm.endNav(); vm.toast("Stopped. $srcName keeps guiding on the phone.") } else openSheet("nav-end") }, kind = BtnKind.LINE, icon = "x", small = true)
+            // End lives in the bottom right corner while riding (Krishna, 12-21).
         }
         Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 16.dp, vertical = 22.dp)) {
             // The arrow takes the top-right corner; the bike status and the distance stack on the left.

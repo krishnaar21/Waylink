@@ -69,6 +69,9 @@ fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int =
     // Drag the map under the fixed pin to mark the exact spot (Krishna, 12-20); the new centre is sent on release.
     var pan by remember { mutableStateOf(Offset.Zero) }
     val move = androidx.compose.runtime.rememberUpdatedState(onMove)
+    // A soft ring that keeps pulsing out from the pin's tip (Krishna, 12-21).
+    val ripple by androidx.compose.animation.core.rememberInfiniteTransition(label = "pin").animateFloat(
+        0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearOutSlowInEasing)), label = "ripple")
     val at = androidx.compose.runtime.rememberUpdatedState(Triple(fx, fy, n))
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(c.inkA(0.04f)).semantics { contentDescription = label }
         .pointerInput(Unit) {
@@ -124,6 +127,7 @@ fun MapPeek(lat: Double, lng: Double, modifier: Modifier = Modifier, zoom: Int =
                 cubicTo(head.x + r, head.y + r * 0.6f, tip.x + r * 0.9f, tip.y - r * 1.1f, tip.x, tip.y)
                 close()
             }
+            drawCircle(accent.copy(alpha = 0.35f * (1f - ripple)), 22.dp.toPx() * (0.2f + 0.8f * ripple), tip)
             drawCircle(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.18f), r * 0.5f, Offset(tip.x, tip.y + 2.dp.toPx()))
             drawPath(p, accent)
             drawPath(p, card, style = Stroke(2.dp.toPx()))

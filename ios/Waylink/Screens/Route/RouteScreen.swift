@@ -311,7 +311,7 @@ private struct EnRoute: View {
                     if m.demo { Btn("\(m.demoRate)×", kind: .line, small: true) { m.cycleDemoRate() } }
                     Btn(m.demo ? "Stop" : "Fake", kind: m.demo ? .accent : .line, icon: m.demo ? "stop" : "play", small: true) { m.toggleDemo() }
                 }
-                Btn("End", kind: .line, icon: "x", small: true) { nav.openSheet("nav-end") } // asks first (Krishna, 12-13)
+                // End lives in the bottom right corner while riding (Krishna, 12-21).
             }
             // Title, card text and the speed pills all start where the card's corner ends, 16 in (Krishna, 12-19).
             .padding(.leading, 16).padding(.trailing, 6)
@@ -809,7 +809,7 @@ struct NumberedSteps: View {
 }
 
 /// Set false to hide the Fake ride button (it can move to developer settings later).
-let SHOW_FAKE_RIDE = true
+let SHOW_FAKE_RIDE = false // hidden (Krishna, 12-21)
 
 /// The guidance that replaces the arrival figures near a turn that needs care: amber, or green for the finish.
 struct AttentionRow: View {

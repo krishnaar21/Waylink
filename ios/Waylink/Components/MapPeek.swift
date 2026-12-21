@@ -9,28 +9,77 @@ struct MapPeek: View {
     var height: CGFloat = 170
     /// Set to let the rider drag the map under a fixed centre pin to mark the exact spot (Krishna, 12-20).
     var onMove: ((Double, Double) -> Void)? = nil
+    /// A round button in the top left grows the map to 40% of the screen and back (Krishna, 12-19 / 12-21).
+    var expandable = true
     @Environment(\.w) private var c
+    @State private var tall = false
     var body: some View {
         let at = CLLocationCoordinate2D(latitude: lat, longitude: lng)
         Map(initialPosition: .region(MKCoordinateRegion(center: at, latitudinalMeters: 350, longitudinalMeters: 350)), interactionModes: [.zoom, .pan]) {
-            if onMove == nil { Marker("", coordinate: at).tint(c.accent) }
+            if onMove == nil { Annotation("", coordinate: at, anchor: .bottom) { MapPin() } }
             UserAnnotation()
         }
         // A button back to where you are, once you've panned away (Krishna, 12-13).
         .mapControls { MapUserLocationButton() }
         .onMapCameraChange(frequency: .onEnd) { ctx in onMove?(ctx.region.center.latitude, ctx.region.center.longitude) }
         .overlay {
-            if onMove != nil {
-                // The teardrop's tip sits on the map's centre.
-                Image(systemName: "mappin.circle.fill").font(.system(size: 30)).symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, c.accent)
-                    .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
-                    .offset(y: -15).allowsHitTesting(false).accessibilityHidden(true)
+            // The pin's tip sits on the map's centre while the map moves under it.
+            if onMove != nil { MapPin().offset(y: -MapPin.tall / 2).allowsHitTesting(false) }
+        }
+        .overlay(alignment: .topLeading) {
+            if expandable {
+                Ic(tall ? "collapse" : "expand", size: 18, tint: c.ink)
+                    .frame(width: 40, height: 40)
+                    .background(c.raised, in: Circle())
+                    .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
+                    .padding(10)
+                    .pressable(label: tall ? "Smaller map" : "Bigger map", scale: 0.9) { withAnimation(Motion.spring(420)) { tall.toggle() } }
             }
         }
-        .frame(maxWidth: .infinity).frame(height: height)
+        .frame(maxWidth: .infinity).frame(height: tall ? max(height, (UIScreen.main.bounds.height * 0.40).rounded()) : height)
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .accessibilityLabel(onMove == nil ? "Map of the spot" : "Map of the spot. Drag the map to move the pin.")
+    }
+}
+
+/// The location pin (Krishna, 12-21): a teardrop with a white dot, and a soft ring that keeps pulsing out from its tip.
+struct MapPin: View {
+    static let tall: CGFloat = 40
+    @Environment(\.w) private var c
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var pulse = false
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Circle().fill(c.accent.opacity(pulse ? 0 : 0.35))
+                .frame(width: 44, height: 44).scaleEffect(pulse ? 1 : 0.2)
+                .offset(y: 22)
+            Ellipse().fill(.black.opacity(0.22)).frame(width: 12, height: 5).offset(y: 2.5)
+            Teardrop().fill(c.accent)
+                .overlay(Teardrop().stroke(.white, lineWidth: 2))
+                .overlay(alignment: .top) { Circle().fill(.white).frame(width: 9, height: 9).padding(.top, 9) }
+                .frame(width: 28, height: MapPin.tall)
+                .shadow(color: .black.opacity(0.25), radius: 3, y: 2)
+        }
+        .frame(width: 44, height: MapPin.tall, alignment: .bottom)
+        .accessibilityHidden(true)
+        .onAppear {
+            guard !still else { return }
+            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) { pulse = true }
+        }
+    }
+}
+
+/// A map pin's outline: a round head tapering to a point at the bottom centre.
+struct Teardrop: Shape {
+    func path(in r: CGRect) -> Path {
+        let w = r.width, rad = w / 2, cx = r.midX, head = r.minY + rad, tip = CGPoint(x: cx, y: r.maxY)
+        var p = Path()
+        p.move(to: tip)
+        p.addCurve(to: CGPoint(x: r.minX, y: head), control1: CGPoint(x: cx - rad * 0.55, y: r.maxY - rad * 0.9), control2: CGPoint(x: r.minX, y: head + rad * 0.75))
+        p.addArc(center: CGPoint(x: cx, y: head), radius: rad, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+        p.addCurve(to: tip, control1: CGPoint(x: r.maxX, y: head + rad * 0.75), control2: CGPoint(x: cx + rad * 0.55, y: r.maxY - rad * 0.9))
+        p.closeSubpath()
+        return p
     }
 }
 
