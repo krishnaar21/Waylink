@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 55
     defaults:
       run:
         working-directory: ios
@@ -37,7 +37,7 @@ jobs:
           grep -E "^/.*error:" build.log | sort -u | sed 's|.*/ios/||' | head -n 150 || true
           grep -q "BUILD SUCCEEDED" build.log
       - name: Screenshots
-        timeout-minutes: 15
+        timeout-minutes: 22
         run: |
           DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
           echo "device $DEV"
