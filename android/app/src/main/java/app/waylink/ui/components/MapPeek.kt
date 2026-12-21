@@ -2,6 +2,7 @@ package app.waylink.ui.components
 
 import android.graphics.BitmapFactory
 import android.os.Build
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
