@@ -619,7 +619,7 @@ private fun Readings(s: AppState, live: Live, f: Fmt, fs: app.waylink.core.FuelS
     val c = W.c
     val v = s.vehicle
     val ctx = LocalContext.current
-    val battery = remember { batteryPercent(ctx) }
+    val battery by androidx.compose.runtime.produceState(batteryPercent(ctx)) { while (true) { kotlinx.coroutines.delay(60_000); value = batteryPercent(ctx) } }
     Column(Modifier.fillMaxWidth().card(20.dp).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 2.dp)) {
         // The title sits inside the card like the other widgets (2026-12-13).
         CardTitle("Readings") {

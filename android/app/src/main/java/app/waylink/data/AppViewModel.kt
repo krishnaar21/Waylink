@@ -795,7 +795,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun declineCall() { ringJob?.cancel(); if (!realAct(answer = false)) return; _live.update { it.copy(call = null) } }
     fun endCall() { ringJob?.cancel(); if (!realAct(answer = false)) return; _live.update { it.copy(call = null) }; toast("Call ended.") }
 
-    fun openRideMode(open: Boolean) { if (open) buzz(12); _live.update { it.copy(rideMode = open) } }
+    fun openRideMode(open: Boolean) {
+        if (open) buzz(12)
+        // The phone's battery, with or without a bike linked (it read "—" until the first link).
+        val bat = if (open) PhoneStatus.read(getApplication()).battery else null
+        _live.update { it.copy(rideMode = open, battery = bat ?: it.battery) }
+    }
 
     /**
      * For a real call, presses Answer or Decline on the phone's own call card. False (and a hint) when the card
@@ -911,13 +916,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             label.startsWith("Turn") -> "tbt"; label.startsWith("Missed call") -> "missedCall"
             label.startsWith("WhatsApp") || label.startsWith("SMS") -> "alerts"; else -> "general"
         }
-        if (!_live.value.simulated) link.write(ch, bytes)
+        // Only the newest turn and status matter to the bike; alerts are all sent.
+        val slot = when { ch == "tbt" -> "tbt"; label == "Status" -> "status"; label.startsWith("Status") -> "legacy"; else -> null }
+        if (!_live.value.simulated) link.write(ch, bytes, slot)
         _live.update { it.copy(frames = (it.frames + "$label · ${app.waylink.core.Protocol.hex(bytes)}").takeLast(6), lastFrame = label to bytes, frameCount = it.frameCount + 1) }
     }
+    private var batteryTold = -1
     private fun startStream() {
         streamJob?.cancel()
+        batteryTold = -1
         streamJob = viewModelScope.launch {
             beat = 0L
+            var guiding = false
             while (_live.value.link == LinkState.CONNECTED) {
                 val l = _live.value
                 val now = System.currentTimeMillis()
@@ -934,7 +944,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                     if (call != null) pushFrame("Status (legacy)", app.waylink.core.Protocol.generalLegacy(bat, cs, call.name, _state.value.alerts.missed.size,
                         ph.volume, link.acceptAck, link.rejectAck))
                     _live.update { it.copy(battery = ph.battery ?: it.battery) }
+                    if (bat / 10 != batteryTold) { batteryTold = bat / 10; logLink("Phone battery ${ph.battery?.let { b -> "$b %" } ?: "unknown"} sent to the bike") }
                 }
+                // Ended or arrived: clear the bike's turn screen, or it keeps showing the last turn and distance.
+                if (l.nav == null && guiding) pushFrame("Turn off", app.waylink.core.Protocol.tbtStopFrame())
+                guiding = l.nav != null
                 l.nav?.let { n ->
                     val eta = java.time.Instant.ofEpochMilli(n.eta).atZone(java.time.ZoneId.systemDefault())
                     pushFrame("Turn", app.waylink.core.Protocol.tbtFrame(app.waylink.core.Maneuvers.of(n.maneuver).op, n.stepMeters, n.totalMeters,
@@ -1046,13 +1060,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     private var lastReroute = 0L
     private var lastFasterCheck = 0L
     private var slowSince: Long? = null
+    /** At least this long between new routes: short after riding the current one, longer when a new one didn't help. */
+    private var rerouteGap = 8_000L
+    private var replanning = false
+    /** The last raw fix, for a speed when the phone doesn't give one. */
+    private var rawFix: Triple<Double, Double, Long>? = null
+    private var navNoted = 0L
+    private var gpsWatch: Job? = null
     private val _way = MutableStateFlow(WayUi())
     /** The route Waylink is following, its other ways and place names, for En route and ride mode. */
     val wayUi: StateFlow<WayUi> = _way.asStateFlow()
 
 
     private val wayListener = android.location.LocationListener { l ->
-        wayFix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, if (l.hasAccuracy()) l.accuracy.toDouble() else 999.0)
+        wayFix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, if (l.hasAccuracy()) l.accuracy.toDouble() else 999.0,
+            course = if (l.hasBearing()) l.bearing.toDouble() else null)
     }
     private var wayWatching = false
 
@@ -1064,11 +1086,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 else android.location.LocationManager.NETWORK_PROVIDER
             locations.requestLocationUpdates(provider, 1000L, 0f, wayListener, android.os.Looper.getMainLooper())
             wayWatching = true
+            // No fix for 10 s on a ride: say so on screen and in the log, as the turns can't move without one.
+            rawFix = null
+            gpsWatch?.cancel()
+            gpsWatch = viewModelScope.launch {
+                while (true) {
+                    delay(5_000)
+                    val last = rawFix ?: continue
+                    val age = (System.currentTimeMillis() - last.third) / 1000
+                    if (age >= 10 && !_live.value.gpsErr && !_way.value.demo) { _live.update { it.copy(gpsErr = true) }; logLink("No GPS for $age s") }
+                }
+            }
         } catch (e: Exception) { _live.update { it.copy(gpsErr = true) } }
     }
 
     private fun stopWayGps() {
         if (wayWatching) { runCatching { locations.removeUpdates(wayListener) }; wayWatching = false }
+        gpsWatch?.cancel(); gpsWatch = null
         if (_live.value.rec == null) _live.update { it.copy(speed = 0) }
     }
 
@@ -1091,7 +1125,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             RideKeeper.saveRoute(getApplication(), lat, lng, dest)
             RideKeeper.addRecent(getApplication(), lat, lng, dest)
             _way.update { it.copy(planning = false) }
-            lastReroute = System.currentTimeMillis(); lastFasterCheck = System.currentTimeMillis()
+            lastReroute = System.currentTimeMillis(); lastFasterCheck = System.currentTimeMillis(); rerouteGap = 8_000L
             startWayGps()
             toast(if (_live.value.link == LinkState.CONNECTED) "Turns are going to your bike." else "Navigating on the phone. Link the bike to see turns on the cluster.")
         }
@@ -1128,10 +1162,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         } ?: lastAny()?.let { it.latitude to it.longitude }
     }
 
-    /** OSRM's routes from here to there, quickest first; empty on any failure. */
-    private suspend fun planRoutes(fLat: Double, fLng: Double, tLat: Double, tLng: Double, name: String): List<app.waylink.core.WayRoute> = withContext(Dispatchers.IO) {
+    /**
+     * OSRM's routes from here to there, quickest first; empty on any failure. With [heading], one that starts the way
+     * the rider is going, or any route when no road there runs that way.
+     */
+    private suspend fun planRoutes(fLat: Double, fLng: Double, tLat: Double, tLng: Double, name: String, heading: Double? = null): List<app.waylink.core.WayRoute> {
+        if (heading != null) askRoutes(fLat, fLng, tLat, tLng, name, heading).let { if (it.isNotEmpty()) return it }
+        return askRoutes(fLat, fLng, tLat, tLng, name, null)
+    }
+
+    private suspend fun askRoutes(fLat: Double, fLng: Double, tLat: Double, tLng: Double, name: String, heading: Double?): List<app.waylink.core.WayRoute> = withContext(Dispatchers.IO) {
         runCatching {
-            val c = java.net.URL(app.waylink.core.WayRoute.url(fLat, fLng, tLat, tLng)).openConnection() as java.net.HttpURLConnection
+            val c = java.net.URL(app.waylink.core.WayRoute.url(fLat, fLng, tLat, tLng, heading)).openConnection() as java.net.HttpURLConnection
             try {
                 c.connectTimeout = 10_000; c.readTimeout = 15_000
                 c.setRequestProperty("User-Agent", "Waylink/1.0 (Android; github.com/krishnaar21/Waylink)"); c.setRequestProperty("Accept", "application/json")
@@ -1200,32 +1242,49 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         _live.update { it.copy(nav = Nav("way", i, st.maneuver, stepMeters, total, st.street, st.say, st.exit, eta)) }
     }
 
-    private fun wayFix(lat: Double, lng: Double, kmhIn: Double?, acc: Double, fromDemo: Boolean = false) {
+    private fun wayFix(lat: Double, lng: Double, kmhIn: Double?, acc: Double, fromDemo: Boolean = false, course: Double? = null) {
         // While the fake ride runs, the real GPS stays out of it.
         if (_way.value.demo && !fromDemo) return
         val n = way ?: return
         if (_live.value.nav?.mode != "way" || acc < 0 || acc >= 200) return
-        val kmh = kmhIn ?: _live.value.speed.toDouble()
-        if (!fromDemo && _live.value.rec == null) _live.update { it.copy(speed = maxOf(0, Math.round(kmh).toInt()), gpsErr = false) }
-        // Stopped for 4 s: pause. The turn stays on screen and on the bike; arrival, distance and reroutes freeze
-        // (GPS drifts at a standstill and would otherwise fake an off-route). Moving again resumes at once.
         val now = System.currentTimeMillis()
-        if (kmh < 4) {
+        // Some fixes carry no speed. Taking that as 0 paused the turns for good, so work it out from the move instead.
+        val kmh = kmhIn ?: rawFix?.let { (a, b, t) -> if (now > t) haversine(listOf(a, b), listOf(lat, lng)) / ((now - t) / 1000.0) * 3.6 else null } ?: _live.value.speed.toDouble()
+        rawFix = Triple(lat, lng, now)
+        if (!fromDemo && _live.value.rec == null) _live.update { it.copy(speed = maxOf(0, Math.round(kmh).toInt()), gpsErr = false) }
+        // Stopped for 4 s: "Paused", and the ride's own distance waits. The turn still follows the phone, so crawling up
+        // to a turn in traffic keeps counting down; only a new route waits, as GPS drifts at a standstill.
+        val still = kmh < 4
+        if (still) {
             if (slowSince == null) slowSince = now
             if (!_live.value.navPaused && now - (slowSince ?: now) >= 4000) _live.update { it.copy(navPaused = true) }
-            if (_live.value.navPaused) return
         } else {
             slowSince = null
-            if (_live.value.navPaused) { _live.update { it.copy(navPaused = false) }; lastReroute = now }
+            if (_live.value.navPaused) _live.update { it.copy(navPaused = false) }
         }
-        lastNavFix?.let { (pl, pg, pt) ->
-            val d = haversine(listOf(pl, pg), listOf(lat, lng))
-            if (d < 2000) navMeters += d
-            navSeconds += (now - pt) / 1000.0 * (if (fromDemo) _way.value.demoRate else 1)
+        if (!_live.value.navPaused) {
+            lastNavFix?.let { (pl, pg, pt) ->
+                val d = haversine(listOf(pl, pg), listOf(lat, lng))
+                if (d < 2000) navMeters += d
+                navSeconds += (now - pt) / 1000.0 * (if (fromDemo) _way.value.demoRate else 1)
+            }
+            lastNavFix = Triple(lat, lng, now)
         }
-        lastNavFix = Triple(lat, lng, now)
-        when (val p = n.update(lat, lng, acc)) {
-            is app.waylink.core.WayRoute.Progress.On -> showWay(p.step, p.stepMeters, p.totalMeters)
+        // The phone's heading is only worth trusting while moving.
+        val at = n.update(lat, lng, acc, course.takeIf { fromDemo || kmh >= 7 }, still)
+        var lost = false
+        when (val p = at) {
+            is app.waylink.core.WayRoute.Progress.On -> {
+                showWay(p.step, p.stepMeters, p.totalMeters)
+                lost = p.reroute
+                if (!lost) rerouteGap = 8_000L
+                if (now - navNoted >= 10_000 || (lost && now - navNoted >= 3_000)) {
+                    navNoted = now
+                    DiagLog.note("Turn ${p.step + 1} of ${n.steps.size} in ${p.stepMeters.toInt()} m, ${kmh.toInt()} km/h, GPS ±${acc.toInt()} m" + (if (lost) ", off the route" else "") + (if (still) ", stopped" else ""))
+                }
+                // Off the route: a new one from here.
+                if (lost && !_way.value.demo && !replanning && now - lastReroute > rerouteGap && planJob?.isActive != true) { lastReroute = now; replan(n, lat, lng, "New route from here.") }
+            }
             app.waylink.core.WayRoute.Progress.Arrived -> {
                 buzz(20)
                 val done = Arrival(n.name, navMeters, navSeconds, now, _way.value.demo)
@@ -1235,14 +1294,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 toast("You’ve arrived at ${n.name}.")
                 return
             }
-            app.waylink.core.WayRoute.Progress.Off -> {
-                // Off the route: a new one from here, at most every 20 s.
-                if (now - lastReroute > 20_000 && planJob?.isActive != true) { lastReroute = now; replan(n, lat, lng, "New route from here.") }
-            }
         }
         // Every 5 minutes, ask again; switch if another way now saves 3+ minutes.
         val cur = _live.value.nav
-        if (!_way.value.demo && now - lastFasterCheck > 300_000 && planJob?.isActive != true && cur != null && cur.mode == "way") {
+        if (!lost && !_way.value.demo && now - lastFasterCheck > 300_000 && planJob?.isActive != true && cur != null && cur.mode == "way") {
             lastFasterCheck = now
             replan(n, lat, lng, null, ifFasterThan = (cur.eta - now) / 1000.0)
         }
@@ -1251,9 +1306,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     /** Asks for routes from (lat, lng). With [ifFasterThan], only switches when the quickest saves 3+ minutes and 5 %. */
     private fun replan(n: app.waylink.core.WayRoute, lat: Double, lng: Double, why: String?, ifFasterThan: Double? = null) {
         planJob = viewModelScope.launch {
-            val all = planRoutes(lat, lng, n.destLat, n.destLng, n.name)
-            val best = all.firstOrNull() ?: return@launch
-            if (way == null) return@launch
+            replanning = true
+            val all = try { planRoutes(lat, lng, n.destLat, n.destLng, n.name, n.heading) } finally { replanning = false }
+            val best = all.firstOrNull() ?: run { DiagLog.note("New route: no answer, trying again"); return@launch }
+            if (way !== n) return@launch
             if (ifFasterThan != null) {
                 val saves = ifFasterThan - best.seconds
                 if (saves < 180 || saves < ifFasterThan * 0.05) return@launch
@@ -1261,6 +1317,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 toast("Faster route found. Saves ${Math.round(saves / 60)} min.")
             } else {
                 useWay(best, all.drop(1))
+                rerouteGap = 20_000L // if this one doesn't fit either, ask less often
                 if (why != null) toast(why)
             }
         }
@@ -1283,7 +1340,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             val p = currentFix(fresh = true)
             if (p == null) { if (!quiet) toast("Couldn’t get your location. Try again in a moment."); return@launch }
             slowSince = null; _live.update { it.copy(navPaused = false) }
-            wayFix(p.first, p.second, 10.0, 10.0)
+            wayFix(p.first, p.second, 5.0, 10.0)
             if (_way.value.places.isEmpty()) namePlaces(n)
             if (!quiet) toast("Updated from where you are.")
         }
@@ -1317,7 +1374,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 at = minOf(cur.total, at + kmh / 3.6 * 0.5 * _way.value.demoRate)
                 val p = cur.point(at) ?: break
                 _live.update { it.copy(speed = Math.round(kmh).toInt()) }
-                wayFix(p.first, p.second, kmh, 5.0, fromDemo = true)
+                val ahead = cur.point(at + 3)
+                val dir = if (ahead != null && at + 3 < cur.total) app.waylink.core.RouteFollower.bearing(p, ahead) else null
+                wayFix(p.first, p.second, kmh, 5.0, fromDemo = true, course = dir)
             }
         }
     }

@@ -68,7 +68,9 @@ public enum ClusterProtocol {
     public static func tbtStopFrame() -> [UInt8] { tbtFrame(0, 0, 0, etaHour: 0, etaMinute: 0, isAm: true, roundaboutExit: 0, streetText: "", type: 0) }
 
     nonisolated(unsafe) private static var heartbeat = 0
-    private static func batBars4(_ p: Int) -> Int { p >= 75 ? 3 : p >= 50 ? 2 : p >= 25 ? 1 : 0 }
+    /// The cluster's battery drawing: 0 is an empty outline. PulsarNav's steps gave 0 to anything under 25 %, so a
+    /// phone with 20 % left looked dead on the bike (Krishna, 12-22). Empty now means under 10 %.
+    private static func batBars4(_ p: Int) -> Int { p >= 70 ? 3 : p >= 40 ? 2 : p >= 10 ? 1 : 0 }
 
     /// 89-byte General Status (V2), sent after link-up and every 5 s.
     public static func generalV2(_ batteryPercent: Int, callState: Int = 0, callerName: String? = nil, missedCallCount: Int = 0, volumeLevel: Int = 8,
@@ -101,7 +103,7 @@ public enum ClusterProtocol {
         var b = [UInt8](repeating: 0, count: LEGACY)
         b[0] = b8((volumeLevel.clamped(0, 15) & 0x0f) | 0xc0)
         let p = batteryPercent
-        let bars = p >= 80 ? 4 : p >= 60 ? 3 : p >= 40 ? 2 : p >= 20 ? 1 : 0
+        let bars = p >= 80 ? 4 : p >= 55 ? 3 : p >= 30 ? 2 : p >= 10 ? 1 : 0
         b[1] = b8(((bars & 7) << 3) | (callState & 0x0f))
         b[2] = 4
         b[3] = callState == Call.ACTIVE ? 1 : 0

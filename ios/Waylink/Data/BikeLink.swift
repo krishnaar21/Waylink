@@ -145,7 +145,7 @@ final class BikeLink: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
     private func teardown() {
         pollTimer?.invalidate(); pollTimer = nil
         connectTimer?.invalidate(); connectTimer = nil
-        queue.removeAll(); writing = false
+        queue.clear(); writeTimeout?.cancel(); writing = false
         chars = [:]
         if let p = peripheral { central.cancelPeripheralConnection(p) }
         peripheral = nil
@@ -212,30 +212,37 @@ final class BikeLink: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
         set(.connected, "Linked to \(deviceName).")
     }
 
-    // ---------- Writes: one at a time ----------
-    private var queue: [(String, Data)] = []
+    // ---------- Writes: one at a time, always the newest turn and status (Outbox) ----------
+    private var queue = Outbox()
     private var writing = false
     private(set) var frames = 0
 
-    func write(_ key: String, _ bytes: [UInt8]) {
+    /// [slot]: a newer frame with the same one replaces this if it is still waiting; nil keeps both.
+    func write(_ key: String, _ bytes: [UInt8], slot: String? = nil) {
         guard state == .connected, chars[key] != nil else { return }
-        if queue.count >= 30 { queue.removeFirst() }
-        queue.append((key, Data(bytes)))
+        queue.put(key, bytes, slot: slot)
         pump()
     }
 
     private var writeTimeout: DispatchWorkItem?
 
     private func pump() {
-        guard !writing, let p = peripheral, !queue.isEmpty else { return }
-        let (k, d) = queue.removeFirst()
-        guard let ch = chars[k] else { pump(); return }
-        if ch.properties.contains(.writeWithoutResponse) && !ch.properties.contains(.write) {
-            guard p.canSendWriteWithoutResponse else { queue.insert((k, d), at: 0); return }
+        guard !writing, let p = peripheral, let item = queue.first else { return }
+        let k = item.key, d = Data(item.bytes)
+        guard let ch = chars[k] else { _ = queue.next(); pump(); return }
+        // Without a reply where the cluster takes it, as the web app and Android do: waiting for one the cluster is slow
+        // to give held each turn up by as much as 1.5 s. A frame too long to go that way asks for the reply.
+        let quick = ch.properties.contains(.writeWithoutResponse)
+            && (d.count <= p.maximumWriteValueLength(for: .withoutResponse) || !ch.properties.contains(.write))
+        if quick {
+            // Busy: it stays first in line, and a newer turn takes its place until peripheralIsReady.
+            guard p.canSendWriteWithoutResponse else { return }
+            _ = queue.next()
             p.writeValue(d, for: ch, type: .withoutResponse)
             frames += 1
             DispatchQueue.main.async { [weak self] in self?.pump() }
         } else {
+            _ = queue.next()
             writing = true
             p.writeValue(d, for: ch, type: .withResponse)
             let t = DispatchWorkItem { [weak self] in

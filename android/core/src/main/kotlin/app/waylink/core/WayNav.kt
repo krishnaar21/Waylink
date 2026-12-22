@@ -107,48 +107,37 @@ object OsrmTurn {
 }
 
 /**
- * A planned route Waylink is following. [update] places a GPS fix on the line; four fixes in a row away from it say
- * the rider left the route. [point] walks the line, for the demo ride.
+ * A planned route Waylink is following. [update] places a GPS fix on the line (RouteFollower) and says which turn is
+ * next, how far it is, and whether the rider left the route. [point] walks the line, for the demo ride.
  */
 class WayRoute(
     val destLat: Double, val destLng: Double, val name: String,
     val pts: List<Pair<Double, Double>>, val seconds: Double, val via: String, steps: List<WayStep>,
 ) {
     sealed interface Progress {
-        data class On(val step: Int, val stepMeters: Double, val totalMeters: Double) : Progress
-        data object Off : Progress
+        /** [reroute]: the rider left the route. The distances keep counting (back to it) until a new one comes. */
+        data class On(val step: Int, val stepMeters: Double, val totalMeters: Double, val reroute: Boolean = false) : Progress
         data object Arrived : Progress
     }
 
     private val cum: DoubleArray = DoubleArray(pts.size).also { c -> for (i in 1 until pts.size) c[i] = c[i - 1] + Geo.meters(pts[i - 1], pts[i]) }
     val total: Double = if (pts.size > 1) cum.last() else 0.0
     val steps: List<WayStep> = steps.map { it.copy(at = min(it.at, total)) }
-    private var seg = 0
-    private var offCount = 0
+    private val follower = RouteFollower(pts)
 
     /** How far along the route the rider is, in metres. */
-    var progress: Double = 0.0
-        private set
+    val progress: Double get() = follower.along
+    /** The way the rider is heading, 0–360; null until they move. */
+    val heading: Double? get() = follower.heading
 
-    fun update(lat: Double, lng: Double, accuracy: Double): Progress {
+    /** [course] is the phone's heading when it is moving, [still] that the rider has stopped (RouteFollower.update). */
+    fun update(lat: Double, lng: Double, accuracy: Double, course: Double? = null, still: Boolean = false): Progress {
         if (pts.size < 2 || steps.isEmpty()) return Progress.Arrived
-        var bd = Double.POSITIVE_INFINITY; var bi = seg; var ba = progress
-        val lo = max(0, seg - 4); val hi = min(pts.size - 2, seg + 80)
-        for (i in lo..hi) {
-            val (d, t) = project(lat to lng, pts[i], pts[i + 1])
-            if (d < bd) { bd = d; bi = i; ba = cum[i] + t * (cum[i + 1] - cum[i]) }
-        }
-        val slack = max(50.0, min(accuracy, 100.0))
-        if (bd > slack) {
-            offCount++
-            if (offCount >= 4) { offCount = 0; return Progress.Off }
-        } else {
-            offCount = 0; seg = bi; progress = max(progress, ba)
-        }
-        val left = max(0.0, total - progress)
-        if (left < 25) return Progress.Arrived
-        val i = steps.indexOfFirst { it.at > progress + 8 }.let { if (it < 0) steps.size - 1 else it }
-        return Progress.On(i, max(0.0, steps[i].at - progress), left)
+        val p = follower.update(lat to lng, accuracy, course, still)
+        val left = max(0.0, total - p.along)
+        if (left < 25 && p.onRoute) return Progress.Arrived
+        val i = steps.indexOfFirst { it.at > p.along + 8 }.let { if (it < 0) steps.size - 1 else it }
+        return Progress.On(i, max(0.0, steps[i].at - p.along) + p.astray, left + p.astray, p.reroute)
     }
 
     /** The point [m] metres along the route. */
@@ -162,25 +151,16 @@ class WayRoute(
         return (pts[i].first + (pts[i + 1].first - pts[i].first) * t) to (pts[i].second + (pts[i + 1].second - pts[i].second) * t)
     }
 
-    /** Distance from p to the segment a–b in metres, and how far along it (0–1) the closest point is. */
-    private fun project(p: Pair<Double, Double>, a: Pair<Double, Double>, b: Pair<Double, Double>): Pair<Double, Double> {
-        val k = cos(a.first * PI / 180) * 111_320.0; val m = 110_540.0
-        val bx = (b.second - a.second) * k; val by = (b.first - a.first) * m
-        val px = (p.second - a.second) * k; val py = (p.first - a.first) * m
-        val len2 = bx * bx + by * by
-        val t = if (len2 > 0) ((px * bx + py * by) / len2).coerceIn(0.0, 1.0) else 0.0
-        val dx = px - t * bx; val dy = py - t * by
-        return sqrt(dx * dx + dy * dy) to t
-    }
-
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** The FOSSGIS OSRM car router: routes from (lat, lng) to (lat, lng), up to two alternatives, full line. */
-        fun url(fromLat: Double, fromLng: Double, toLat: Double, toLng: Double): String =
+        /** The FOSSGIS OSRM car router: routes from (lat, lng) to (lat, lng), up to two alternatives, full line.
+         * With [heading], the route starts the way the rider is already going instead of behind them. */
+        fun url(fromLat: Double, fromLng: Double, toLat: Double, toLng: Double, heading: Double? = null): String =
             "https://routing.openstreetmap.de/routed-car/route/v1/driving/" +
                 "%.6f,%.6f;%.6f,%.6f".format(java.util.Locale.ROOT, fromLng, fromLat, toLng, toLat) +
-                "?alternatives=2&steps=true&overview=full&geometries=polyline6"
+                "?alternatives=2&steps=true&overview=full&geometries=polyline6" +
+                (heading?.let { "&bearings=${Math.floorMod(Math.round(it).toInt(), 360)},60;" } ?: "")
 
         /** OSRM's answer to routes, quickest first. Empty when it found none. */
         fun parse(body: String, destLat: Double, destLng: Double, name: String, leftHand: Boolean = true): List<WayRoute> {

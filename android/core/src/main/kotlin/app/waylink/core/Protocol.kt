@@ -71,7 +71,11 @@ object Protocol {
     fun tbtStopFrame() = tbtFrame(0, 0.0, 0.0, 0, 0, true, 0, "", type = 0)
 
     private var heartbeat = 0
-    private fun batBars4(p: Int) = if (p >= 75) 3 else if (p >= 50) 2 else if (p >= 25) 1 else 0
+    /**
+     * The cluster's battery drawing: 0 is an empty outline. PulsarNav's steps gave 0 to anything under 25 %, so a
+     * phone with 20 % left looked dead on the bike (Krishna, 12-22). Empty now means under 10 %.
+     */
+    private fun batBars4(p: Int) = if (p >= 70) 3 else if (p >= 40) 2 else if (p >= 10) 1 else 0
 
     /** 89-byte General Status (V2), sent after link-up and every 5 s. */
     fun generalV2(batteryPercent: Int, callState: Int = 0, callerName: String? = null, missedCallCount: Int = 0, volumeLevel: Int = 8, signalBars: Int = 4, phoneModel: String = "Android",
@@ -108,7 +112,7 @@ object Protocol {
         val b = ByteArray(LEGACY)
         b[0] = ((volumeLevel.coerceIn(0, 15) and 0x0f) or 0xc0).toByte()
         val p = batteryPercent
-        val bars = if (p >= 80) 4 else if (p >= 60) 3 else if (p >= 40) 2 else if (p >= 20) 1 else 0
+        val bars = if (p >= 80) 4 else if (p >= 55) 3 else if (p >= 30) 2 else if (p >= 10) 1 else 0
         b[1] = (((bars and 7) shl 3) or (callState and 0x0f)).toByte()
         b[2] = 4
         b[3] = if (callState == Call.ACTIVE) 1 else 0
