@@ -447,7 +447,8 @@ class ScenarioTest {
             compose.mainClock.advanceTimeBy(600)
             compose.waitForIdle()
         }
-        assertTrue(compose.onAllNodesWithText("Today", substring = true).fetchSemanticsNodes().isNotEmpty())
+        // Back on Today: only there is the round button Search.
+        assertTrue(compose.onAllNodesWithContentDescription("Search").fetchSemanticsNodes().isNotEmpty())
     }
 
     /** Repeats are gone: no Shortcuts or Quick Actions row on Today, no Records section in Settings. */
