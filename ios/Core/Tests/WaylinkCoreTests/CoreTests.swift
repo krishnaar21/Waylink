@@ -62,6 +62,22 @@ final class CoreTests: XCTestCase {
         it = it.markDone(10020); XCTAssertEqual(it.targetKm, 15020)
     }
 
+    /// A backup can come from anyone: its picture paths may only name Waylink's own pictures.
+    func testBackupCannotPointAtOtherFiles() throws {
+        func back(_ p: String) throws -> AppState {
+            var s = sample
+            s.profile.photo = p
+            s.vehicles = s.vehicles.map { var v = $0; v.photo = p; v.photoSrc = p; v.parking = Parking(lat: 1, lng: 2, ts: 3, photo: p); return v }
+            return try Vault.import(Vault.export(s))
+        }
+        for bad in ["/etc/passwd", "../waylink-state.json", "../glove/bike-1.jpg", "bike-1.jpg/..", "..", "sticker-1.png.exe", ""] {
+            let s = try back(bad)
+            XCTAssertNil(s.profile.photo, bad); XCTAssertNil(s.vehicles[0].photo, bad)
+            XCTAssertNil(s.vehicles[0].photoSrc, bad); XCTAssertNil(s.vehicles[0].parking?.photo, bad)
+        }
+        XCTAssertEqual(try back("sticker-1700000000000.png").vehicles[0].photo, "sticker-1700000000000.png")
+    }
+
     func testBackupsRoundTrip() throws {
         let s = sample.updateVehicle(sample.vehicles[0].id) { var v = $0; v.bike = PairedBike(id: "dev1", name: "Cluster"); return v }
         let back = try Vault.import(Vault.export(s))

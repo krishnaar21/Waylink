@@ -40,7 +40,18 @@ public enum Vault {
               var s = try? JSONDecoder().decode(AppState.self, from: raw) else { throw NotABackup() }
         s = normalise(s)
         s.onboarded = true; s.glove = []
+        s.profile.photo = ownPhoto(s.profile.photo)
+        s.vehicles = s.vehicles.map { var v = $0; v.photo = ownPhoto(v.photo); v.photoSrc = ownPhoto(v.photoSrc); v.parking?.photo = ownPhoto(v.parking?.photo); return v }
         return s
+    }
+
+    /// A picture path from a backup, only if it names one of Waylink's own pictures. A backup can come from anyone,
+    /// and these paths are opened and deleted later.
+    public static func ownPhoto(_ path: String?) -> String? {
+        guard let path else { return nil }
+        let parts = path.components(separatedBy: CharacterSet(charactersIn: "/\\"))
+        guard let name = parts.last, name.fullMatch("(profile|bike|sticker|p)-[0-9]{1,20}\\.(jpg|png|webp)"), !parts.contains(".."), !parts.contains(".") else { return nil }
+        return path
     }
 
     /// Keeps state valid: a vehicle always exists, the active one is real, the theme is a known one.

@@ -11,7 +11,7 @@ import org.json.JSONObject
  */
 object RideKeeper {
     const val LIMIT_MS = 3 * 3_600_000L
-    private const val PREFS = "ride-keep"
+    const val PREFS = "ride-keep"
     private var lastSave = 0L
 
     data class Route(val lat: Double, val lng: Double, val name: String, val at: Long)

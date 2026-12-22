@@ -86,7 +86,7 @@ private struct SvcBody: View {
                 Gap(12)
                 Btn("Save", fill: true) {
                     m.serviceDone(id, at: pickDate, km: parseNum(km.wrappedValue) ?? v.odo)
-                    m.toast("\(it.name) · logged \(dFull(pickDate))")
+                    m.toast("\(it.name) · logged \(dFull(pickDate))", log: "Service marked done")
                     nav.close()
                 }
             }

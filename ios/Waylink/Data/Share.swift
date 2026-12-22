@@ -24,6 +24,11 @@ enum Share {
         return true
     }
 
+    /// Files made for sharing and papers opened for viewing are copies: they go the next time the app starts.
+    static func clear() {
+        for d in ["share", "papers"] { try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(d, isDirectory: true)) }
+    }
+
     /// Writes [data] to a temporary file named [name] and shares it, so "Save to Files" keeps the name.
     @MainActor
     static func file(_ data: Data, name: String) -> Bool {

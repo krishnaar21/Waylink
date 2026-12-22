@@ -20,15 +20,26 @@ object LinkSync {
     private val VEHICLE_TEXT = mapOf("nickname" to 20, "plate" to 13, "model" to 20)
     private val PROFILE_TEXT = mapOf("name" to 30, "city" to 24, "country" to 2)
     private val COLOUR = Regex("^#[0-9A-Fa-f]{6}$")
-    /** Kept on the phone only: Medical ID, contact details, documents, call alerts, places, pairing and parking. */
-    private val PRIVATE_PROFILE = setOf("blood", "medical", "iceName", "icePhone", "phone", "email", "licenceNo", "photo")
+    /**
+     * The only fields that leave for a linked computer. Everything else stays on the phone: Medical ID, contact details,
+     * documents, call alerts, saved places, parking, pairing, where the weather is read. A field added to the
+     * model later stays private until it is listed here (LinkTest checks this).
+     */
+    private val STATE = setOf("v", "onboarded", "sample", "active")
+    private val PROFILE = setOf("name", "city", "country", "avatar", "since")
+    private val SETTINGS = setOf("theme", "accent", "sounds", "font", "bodyFont", "iconStyle", "icons", "progress", "rideChart")
+    private val VEHICLE = setOf("id", "model", "nickname", "plate", "colour", "addedAt", "odo", "tripA", "tripB", "fuel", "fuelPrice",
+        "service", "records", "checklist", "trips", "rideNo", "display")
 
-    /** The vault: the app state minus private fields, with the last op applied and who sent it. */
+    /** The vault: only the listed fields of the app state, with the last op applied and who sent it. */
     fun vault(s: AppState, ackSeq: Long, device: String, now: Long = System.currentTimeMillis()): String {
         val st = Vault.json.encodeToJsonElement(AppState.serializer(), s).jsonObject
-        val profile = JsonObject(st["profile"]!!.jsonObject.filterKeys { it !in PRIVATE_PROFILE })
-        val vehicles = JsonArray(st["vehicles"]!!.jsonArray.map { v -> JsonObject(v.jsonObject.filterKeys { it != "bike" && it != "parking" }) })
-        val state = JsonObject(st.filterKeys { it !in setOf("alerts", "glove", "places") } + mapOf("profile" to profile, "vehicles" to vehicles))
+        // The petrol rate needs the state ("Karnataka"), never the town the location gave.
+        val area = s.profile.fuelArea?.let { mapOf("fuelArea" to JsonObject(mapOf("state" to JsonPrimitive(it.state)))) } ?: emptyMap()
+        val profile = JsonObject(st["profile"]!!.jsonObject.filterKeys { it in PROFILE } + area)
+        val settings = JsonObject(st["settings"]!!.jsonObject.filterKeys { it in SETTINGS })
+        val vehicles = JsonArray(st["vehicles"]!!.jsonArray.map { v -> JsonObject(v.jsonObject.filterKeys { it in VEHICLE }) })
+        val state = JsonObject(st.filterKeys { it in STATE } + mapOf("profile" to profile, "settings" to settings, "vehicles" to vehicles))
         val out = JsonObject(mapOf(
             "format" to JsonPrimitive("waylink-sync"), "v" to JsonPrimitive(1), "state" to state,
             "ackSeq" to JsonPrimitive(ackSeq), "device" to JsonPrimitive(device.take(60)), "at" to JsonPrimitive(now),

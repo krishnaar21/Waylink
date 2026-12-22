@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The rider's data is kept in Android's own backup, like the web app's export file. -->
+<!-- The rider's data is kept in Android's own backup, like the web app's export file,
+     and only when that backup is locked end to end (it holds the Medical ID). -->
 <full-backup-content>
-    <include domain="file" path="waylink-state.json" />
+    <include domain="file" path="waylink-state.json" requireFlags="clientSideEncryption" />
+    <include domain="file" path="waylink-state.json" requireFlags="deviceToDeviceTransfer" />
 </full-backup-content>

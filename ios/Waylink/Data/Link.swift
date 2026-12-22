@@ -18,7 +18,10 @@ enum LinkCrypto {
     /// What the browser's QR code holds.
     struct Qr { let pairId, secret, pub, relay: String }
 
-    /// Reads waylink://link?v=1&p=…&s=…&k=…&r=…, or nil if it isn't one.
+    /// Waylink's own relay. A code naming any other server is refused, so a planted code can't send the garage elsewhere.
+    static let RELAY = "waylink-relay.krishnaar-work.workers.dev"
+
+    /// Reads waylink://link?v=1&p=…&s=…&k=…&r=…, or nil if it isn't one or names another relay.
     static func parseQr(_ text: String) -> Qr? {
         guard text.hasPrefix("waylink://link?"), let qs = text.split(separator: "?", maxSplits: 1).last else { return nil }
         var q: [String: String] = [:]
@@ -27,8 +30,8 @@ enum LinkCrypto {
             q[String(kv[..<i])] = String(kv[kv.index(after: i)...]).removingPercentEncoding
         }
         guard q["v"] == "1", let p = q["p"], let s = q["s"], let k = q["k"], let r = q["r"] else { return nil }
-        let id = "^[A-Za-z0-9_-]+$", host = "^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$"
-        guard p.count == 22, p.matches(id), s.count == 22, s.matches(id), k.count == 87, k.matches(id), r.matches(host) else { return nil }
+        let id = "^[A-Za-z0-9_-]+$"
+        guard p.count == 22, p.matches(id), s.count == 22, s.matches(id), k.count == 87, k.matches(id), r == RELAY else { return nil }
         return Qr(pairId: p, secret: s, pub: k, relay: r)
     }
 
@@ -112,9 +115,10 @@ final class LinkClient {
         return URLSession(configuration: c)
     }()
 
-    private func base(_ relay: String) -> String {
-        let host = relay.components(separatedBy: ":")[0]
-        return host == "localhost" || host == "127.0.0.1" ? "http://\(relay)" : "https://\(relay)"
+    /// Links saved by an older version are checked too, so nothing is ever sent to another server.
+    private func base(_ relay: String) throws -> String {
+        guard relay == LinkCrypto.RELAY else { throw Failure.failed(0) }
+        return "https://\(relay)"
     }
 
     private func call(_ url: String, _ method: String, token: String? = nil, body: Data? = nil, type: String = "application/octet-stream") async throws -> (Int, Data) {
@@ -140,7 +144,7 @@ final class LinkClient {
         let box = LinkCrypto.b64url(try LinkCrypto.seal(l.key, l.linkId, "hello", hello))
         let body = json(["pub": LinkCrypto.b64url(kp.publicKey.x963Representation), "box": box])
         let r: (Int, Data)
-        do { r = try await call("\(base(qr.relay))/v1/pair/\(qr.pairId)", "POST", body: Data(body.utf8), type: "application/json") } catch Failure.gone { throw Failure.expired }
+        do { r = try await call("\(try base(qr.relay))/v1/pair/\(qr.pairId)", "POST", body: Data(body.utf8), type: "application/json") } catch Failure.gone { throw Failure.expired }
         if r.0 == 404 || r.0 == 409 { throw Failure.expired }
         guard (200..<300).contains(r.0) else { throw Failure.failed(r.0) }
         return Computer(linkId: l.linkId, token: l.token, key: LinkCrypto.b64url(l.key), relay: qr.relay, linkedAt: now)
@@ -148,13 +152,13 @@ final class LinkClient {
 
     func push(_ c: Computer, _ vaultJson: String) async throws {
         guard let key = LinkCrypto.unb64url(c.key) else { throw Failure.failed(0) }
-        let r = try await call("\(base(c.relay))/v1/link/\(c.linkId)/vault", "PUT", token: c.token, body: try LinkCrypto.seal(key, c.linkId, "vault", vaultJson))
+        let r = try await call("\(try base(c.relay))/v1/link/\(c.linkId)/vault", "PUT", token: c.token, body: try LinkCrypto.seal(key, c.linkId, "vault", vaultJson))
         guard (200..<300).contains(r.0) else { throw Failure.failed(r.0) }
     }
 
     /// The web's changes after ackSeq, opened, in order. A change that won't open is skipped (and acknowledged).
     func pull(_ c: Computer) async throws -> ([String], Int) {
-        let r = try await call("\(base(c.relay))/v1/link/\(c.linkId)/ops?after=\(c.ackSeq)", "GET", token: c.token)
+        let r = try await call("\(try base(c.relay))/v1/link/\(c.linkId)/ops?after=\(c.ackSeq)", "GET", token: c.token)
         guard r.0 == 200, let o = try JSONSerialization.jsonObject(with: r.1) as? [String: Any], let ops = o["ops"] as? [[String: Any]],
               let key = LinkCrypto.unb64url(c.key) else { throw Failure.failed(r.0) }
         var last = c.ackSeq
@@ -169,12 +173,12 @@ final class LinkClient {
 
     /// Drops changes the phone has applied.
     func ack(_ c: Computer, _ upto: Int) async throws {
-        if upto > 0 { _ = try await call("\(base(c.relay))/v1/link/\(c.linkId)/ops?upto=\(upto)", "DELETE", token: c.token) }
+        if upto > 0 { _ = try await call("\(try base(c.relay))/v1/link/\(c.linkId)/ops?upto=\(upto)", "DELETE", token: c.token) }
     }
 
     /// Wipes the link on the relay. The computer forgets the phone the next time it checks.
     func unlink(_ c: Computer) async throws {
-        do { _ = try await call("\(base(c.relay))/v1/link/\(c.linkId)", "DELETE", token: c.token) } catch Failure.gone {}
+        do { _ = try await call("\(try base(c.relay))/v1/link/\(c.linkId)", "DELETE", token: c.token) } catch Failure.gone {}
     }
 }
 
@@ -184,17 +188,27 @@ enum LinkSync {
     static let COLLS: Set<String> = ["fuel", "records", "service", "checklist", "trips"]
     private static let VEHICLE_TEXT = ["nickname": 20, "plate": 13, "model": 20]
     private static let PROFILE_TEXT = ["name": 30, "city": 24, "country": 2]
-    /// Kept on the phone only: Medical ID, contact details, documents, call alerts, places, pairing and parking.
-    private static let PRIVATE_PROFILE: Set<String> = ["blood", "medical", "iceName", "icePhone", "phone", "email", "licenceNo", "photo"]
+    /// The only fields that leave for a linked computer, the same as Android (checked by LinkTest there). Everything
+    /// else stays on the phone: Medical ID, contact details, documents, call alerts, saved places, parking, pairing,
+    /// where the weather is read. A field added to the model later stays private until it is listed here.
+    private static let STATE: Set<String> = ["v", "onboarded", "sample", "active"]
+    private static let PROFILE: Set<String> = ["name", "city", "country", "avatar", "since"]
+    private static let SETTINGS: Set<String> = ["theme", "accent", "sounds", "font", "bodyFont", "iconStyle", "icons", "progress", "rideChart"]
+    private static let VEHICLE: Set<String> = ["id", "model", "nickname", "plate", "colour", "addedAt", "odo", "tripA", "tripB", "fuel", "fuelPrice",
+        "service", "records", "checklist", "trips", "rideNo", "display"]
 
     private static func tree(_ s: AppState) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Vault.encode(s)) as? [String: Any]) ?? [:] }
 
-    /// The vault: the app state minus private fields, with the last op applied and who sent it.
+    /// The vault: only the listed fields of the app state, with the last op applied and who sent it.
     static func vault(_ s: AppState, _ ackSeq: Int, _ device: String, now: Int = nowMs()) -> String {
-        var st = tree(s)
-        st["profile"] = (st["profile"] as? [String: Any] ?? [:]).filter { !PRIVATE_PROFILE.contains($0.key) }
-        st["vehicles"] = (st["vehicles"] as? [[String: Any]] ?? []).map { $0.filter { $0.key != "bike" && $0.key != "parking" } }
-        for k in ["alerts", "glove", "places"] { st.removeValue(forKey: k) }
+        let all = tree(s)
+        var st = all.filter { STATE.contains($0.key) }
+        var profile = (all["profile"] as? [String: Any] ?? [:]).filter { PROFILE.contains($0.key) }
+        // The petrol rate needs the state ("Karnataka"), never the town the location gave.
+        if let a = s.profile.fuelArea { profile["fuelArea"] = ["state": a.state] }
+        st["profile"] = profile
+        st["settings"] = (all["settings"] as? [String: Any] ?? [:]).filter { SETTINGS.contains($0.key) }
+        st["vehicles"] = (all["vehicles"] as? [[String: Any]] ?? []).map { $0.filter { VEHICLE.contains($0.key) } }
         let out: [String: Any] = ["format": "waylink-sync", "v": 1, "state": st, "ackSeq": ackSeq, "device": device.take(60), "at": now]
         return String(decoding: (try? JSONSerialization.data(withJSONObject: out)) ?? Data(), as: UTF8.self)
     }

@@ -2,6 +2,7 @@ import CoreLocation
 import Foundation
 import SwiftUI
 import UIKit
+import UserNotifications
 import WaylinkCore
 
 struct Call: Equatable { var name: String; var ringing: Bool; var since: Int }
@@ -123,6 +124,7 @@ final class AppModel: ObservableObject {
         sound.enabled = s.settings.sounds
         computers = ComputerStore.load()
         if preview != nil { realState = s; return }
+        Share.clear()
         billing.start()
         calls.onChange = { [weak self] ch in self?.phoneCall(ch) }
         Location.shared.onFix = { [weak self] l in
@@ -173,8 +175,9 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func toast(_ text: String, action: (label: String, run: () -> Void)? = nil) {
-        live.toast = Toast(text: text, action: action); DiagLog.shared.note("Shown: \(text)")
+    /// [log] is what the troubleshooting log gets when the message holds a name, a place or the rider's own words.
+    func toast(_ text: String, log: String? = nil, action: (label: String, run: () -> Void)? = nil) {
+        live.toast = Toast(text: text, action: action); DiagLog.shared.note("Shown: \(log ?? text)")
     }
 
     /// Starts a troubleshooting log; after 20 minutes it stops by itself, saves the file and says where it is.
@@ -249,7 +252,7 @@ final class AppModel: ObservableObject {
         buzz(10)
         if s.active == id || !s.vehicles.contains(where: { $0.id == id }) { return }
         commit { var x = $0; x.active = id; return x }
-        toast("Now riding \(vehicleTitle(s)).")
+        toast("Now riding \(vehicleTitle(s)).", log: "Now riding another bike")
     }
 
     // ---------- Logbook ----------
@@ -272,7 +275,7 @@ final class AppModel: ObservableObject {
             }
             return v
         }
-        if at == nil { toast("\(it0.name) · done at \(fmt().num(s.vehicle.odo)) km") }
+        if at == nil { toast("\(it0.name) · done at \(fmt().num(s.vehicle.odo)) km", log: "Service marked done") }
     }
 
     /// "Yesterday" and "Last week": back-dates the job and guesses the odometer from recent riding.
@@ -280,7 +283,7 @@ final class AppModel: ObservableObject {
         let v = s.vehicle
         let at = nowMs() - days * DAY_MS
         serviceDone(id, at: at, km: max((v.odo - kmPerDay(v) * Double(days)).rounded(), 0))
-        if let it = item(id) { toast("\(it.name) · logged \(days == 1 ? "yesterday" : "last week")") }
+        if let it = item(id) { toast("\(it.name) · logged \(days == 1 ? "yesterday" : "last week")", log: "Service marked done") }
     }
 
     /// Adds a reminder (nil id) or saves an edited one. Returns an error to show, or nil.
@@ -493,7 +496,7 @@ final class AppModel: ObservableObject {
         }
         if let n = k.route { rideWithWaylink(lat: n.lat, lng: n.lng, name: n.name) }
         keepFuse()
-        toast(k.route != nil ? "Carrying on to \(k.route!.name)." : "Your ride carries on.")
+        toast(k.route != nil ? "Carrying on to \(k.route!.name)." : "Your ride carries on.", log: "Carrying on")
     }
 
     /// End what was cut short: the ride so far is saved, the route is dropped.
@@ -561,9 +564,9 @@ final class AppModel: ObservableObject {
         let name = nameIn.trimmed.take(32).ifEmpty("Rohan")
         guard live.link == .connected else { toast("Link your bike first, then try again."); return }
         switch kind {
-        case "ring": ring(name, test: true); buzz(30, 60, 30); toast("Test call from \(name). It stops on its own in 25 s.")
+        case "ring": ring(name, test: true); buzz(30, 60, 30); toast("Test call from \(name). It stops on its own in 25 s.", log: "Test call")
         case "missed": pushFrame("Missed call (test)", ClusterProtocol.missedCall(name)); toast("Test missed call sent.")
-        case "wa": pushFrame("WhatsApp (test)", ClusterProtocol.whatsAppAlert(name)); toast("\(name) on the display for 6 s.")
+        case "wa": pushFrame("WhatsApp (test)", ClusterProtocol.whatsAppAlert(name)); toast("\(name) on the display for 6 s.", log: "Test chat")
         default: break
         }
     }
@@ -973,7 +976,7 @@ final class AppModel: ObservableObject {
             let near = Location.shared.lastLocation?.coordinate
             let hit = await AppleNav.find(q, near: near)
             guard let self, !Task.isCancelled else { return }
-            guard let h = hit else { self.planning = false; self.toast("Couldn’t find “\(q)”. Try a fuller name."); return }
+            guard let h = hit else { self.planning = false; self.toast("Couldn’t find “\(q)”. Try a fuller name.", log: "Couldn’t find that place"); return }
             self.startApple(h.0, name: h.1)
         }
     }
@@ -1063,7 +1066,7 @@ final class AppModel: ObservableObject {
         let pick = others[id]
         var rest = others; rest.remove(at: id); rest.append(cur)
         use(pick, others: rest.sorted { $0.seconds < $1.seconds })
-        toast(pick.via.isEmpty ? "Switched route." : "Switched to the route via \(pick.via).")
+        toast(pick.via.isEmpty ? "Switched route." : "Switched to the route via \(pick.via).", log: "Switched route")
     }
 
     /// The route Waylink is following now: where it goes and its turns, for the En route timeline.
@@ -1253,7 +1256,7 @@ final class AppModel: ObservableObject {
             endNav()
             arrival = done
             openRideMode(false)
-            toast("You’ve arrived at \(n.name).")
+            toast("You’ve arrived at \(n.name).", log: "Arrived")
         }
         // Every 5 minutes, ask again with today's traffic; switch if another way now saves 3+ minutes.
         if !lost, !demo, nowMs() - lastFasterCheck > 300_000, !planning, !replanning, let cur = live.nav, cur.mode == "apple" {
@@ -1393,7 +1396,7 @@ final class AppModel: ObservableObject {
     }
 
     private func setParking(_ lat: Double, _ lng: Double, address: String? = nil, photo: String? = nil) {
-        if let old = s.vehicle.parking?.photo, old != photo { try? FileManager.default.removeItem(atPath: Photos.resolve(old)) }
+        if let old = s.vehicle.parking?.photo, old != photo { Photos.delete(old) }
         veh { var v = $0; v.parking = Parking(lat: self.r6(lat), lng: self.r6(lng), ts: nowMs(), address: address?.take(120), photo: photo); return v }
         toast("Parking saved.")
     }
@@ -1402,7 +1405,7 @@ final class AppModel: ObservableObject {
     func confirmParking(_ lat: Double, _ lng: Double, address: String?, photo: String?) { setParking(lat, lng, address: address, photo: photo) }
 
     func clearParking() {
-        if let p = s.vehicle.parking?.photo { try? FileManager.default.removeItem(atPath: Photos.resolve(p)) }
+        if let p = s.vehicle.parking?.photo { Photos.delete(p) }
         veh { var v = $0; v.parking = nil; return v }
         toast("Parking cleared.")
     }
@@ -1411,7 +1414,7 @@ final class AppModel: ObservableObject {
     func saveParkingPhoto(_ img: UIImage) -> String? { Photos.save(img, prefix: "p", max: 1280, quality: 0.85) }
 
     func discardParkingPhoto(_ path: String?) {
-        if let path, path != s.vehicle.parking?.photo { try? FileManager.default.removeItem(atPath: Photos.resolve(path)) }
+        if let path, path != s.vehicle.parking?.photo { Photos.delete(path) }
     }
 
     func streetOf(_ lat: Double, _ lng: Double, _ done: @escaping (String?) -> Void) { Task { done(await Location.streetOf(lat, lng)) } }
@@ -1428,7 +1431,7 @@ final class AppModel: ObservableObject {
     func addDoc(_ slot: String, data: Data, name: String, type: String) {
         guard type.hasPrefix("image/") || type == "application/pdf" else { toast("Choose a photo or a PDF."); return }
         guard data.count <= 15 * 1024 * 1024 else { toast("That file is over 15 MB. Try a smaller photo."); return }
-        do { try data.write(to: Self.docFile(slot), options: .atomic) } catch { toast("Couldn’t save the file."); return }
+        do { try data.write(to: Self.docFile(slot), options: [.atomic, .completeFileProtection]) } catch { toast("Couldn’t save the file."); return }
         commit { s in
             var x = s
             let old = s.glove.first { $0.slot == slot }
@@ -1528,7 +1531,7 @@ final class AppModel: ObservableObject {
         guard let sq = img.squareCropped(320), let out = Photos.save(sq, prefix: "profile", max: 320, quality: 0.86) else { toast("Couldn’t open that picture"); return }
         let old = s.profile.photo
         commit { var x = $0; x.profile.photo = out; return x }
-        if let old, old != out { try? FileManager.default.removeItem(atPath: Photos.resolve(old)) }
+        if let old, old != out { Photos.delete(old) }
     }
 
     /// A bike photo for the vehicle sheet: scaled to 960 px on its long side and kept as the original, then cut out
@@ -1609,8 +1612,8 @@ final class AppModel: ObservableObject {
             self.commit { var x = $0; x.profile.fuelArea = FuelArea(state: hit.state, place: place.isBlank ? hit.state : place, ts: nowMs()); return x }
             if let p = hit.price {
                 self.commit { var x = $0; x.vehicles = x.vehicles.map { var v = $0; v.fuelPrice = p; return v }; return x }
-                self.toast("Petrol in \(hit.state): \(self.s.country.cur)\(self.fmt().num(p, 2)) a litre.")
-            } else { self.toast("No rate for \(hit.state) yet. Enter your pump price.") }
+                self.toast("Petrol in \(hit.state): \(self.s.country.cur)\(self.fmt().num(p, 2)) a litre.", log: "Petrol price found")
+            } else { self.toast("No rate for \(hit.state) yet. Enter your pump price.", log: "No petrol price here") }
         }, fail: { [weak self] in self?.toast($0) })
     }
 
@@ -1652,15 +1655,19 @@ final class AppModel: ObservableObject {
             commit { $0.updateVehicle(id) { var v = $0; v.model = m; v.nickname = nick; v.plate = pl; v.odo = (odo * 10).rounded() / 10; v.colour = col
                 v.photo = photo; v.photoSrc = src; v.display = display; return v } }
             // The photo, sticker or original this bike no longer uses goes.
-            for p in [was?.photo, was?.photoSrc].compactMap({ $0 }) where p != photo && p != src { try? FileManager.default.removeItem(atPath: Photos.resolve(p)) }
+            for p in [was?.photo, was?.photoSrc].compactMap({ $0 }) where p != photo && p != src { Photos.delete(p) }
             toast("Saved.")
         }
         return nil
     }
 
     func deleteVehicle(_ id: String) {
-        guard s.vehicles.count >= 2, s.vehicles.contains(where: { $0.id == id }) else { return }
-        commit { st in var x = st; let rest = st.vehicles.filter { $0.id != id }; x.vehicles = rest; if st.active == id { x.active = rest[0].id }; return x }
+        guard s.vehicles.count >= 2, let gone = s.vehicles.first(where: { $0.id == id }) else { return }
+        let papers = s.glove.filter { $0.slot.hasPrefix("\(id):") }
+        commit { st in var x = st; let rest = st.vehicles.filter { $0.id != id }; x.vehicles = rest; if st.active == id { x.active = rest[0].id }; x.glove.removeAll { $0.slot.hasPrefix("\(id):") }; return x }
+        // Its pictures and papers go with it.
+        for p in [gone.photo, gone.photoSrc, gone.parking?.photo].compactMap({ $0 }) { Photos.delete(p) }
+        for d in papers { try? FileManager.default.removeItem(at: Self.docFile(d.slot)) }
         toast("Removed from your garage.")
     }
 
@@ -1682,18 +1689,34 @@ final class AppModel: ObservableObject {
 
     /// Wipes everything on this phone and returns to onboarding.
     func eraseAll() {
-        simOff()
+        wipeTraces()
         commit { s in var x = freshState(); x.settings = s.settings; return x }
-        wipeGlove()
         toast("Erased. Waylink starts fresh.")
     }
 
     /// Like a fresh install: data and every setting go.
     func resetAll() {
-        simOff()
-        computers.map(\.linkId).forEach(unlinkComputer)
+        wipeTraces()
         commit { _ in freshState() }
+    }
+
+    /// What the rider's data left outside the saved state: a ride under way, linked computers, pictures, papers,
+    /// recent places and searches, logs.
+    private func wipeTraces() {
+        if realState != nil { setScenario(nil) } // a developer preview must not shield the real data
+        simOff()
+        stopRecording(keep: false); endNav()
+        computers.map(\.linkId).forEach(unlinkComputer)
         wipeGlove()
+        Photos.deleteAll()
+        Share.clear()
+        RideKeeper.wipe()
+        for k in ["recentSearches", "reminders-told"] { UserDefaults.standard.removeObject(forKey: k) }
+        let c = UNUserNotificationCenter.current()
+        c.removeAllDeliveredNotifications(); c.removeAllPendingNotificationRequests()
+        DiagLog.shared.discard()
+        if let logs = try? DiagLog.folder() { try? FileManager.default.removeItem(at: logs) }
+        live.linkLog = []; live.frames = []; live.toast = nil
     }
 
     // ---------- Linked computers (Waylink for desktop, relay/PROTOCOL.md) ----------
@@ -1705,10 +1728,19 @@ final class AppModel: ObservableObject {
 
     private func saveComputers(_ f: ([Computer]) -> [Computer]) { computers = f(computers); ComputerStore.save(computers) }
 
-    /// Answers a QR code from the computer's screen.
-    func linkComputer(_ text: String) {
-        guard let qr = LinkCrypto.parseQr(text.trimmed) else { toast("That isn’t a Waylink code. Open Waylink on your computer to show one."); return }
-        if linking { return }
+    private var scanned: LinkCrypto.Qr?
+
+    /// Reads a QR code. True when it is Waylink's; nothing is sent until the rider says yes (linkComputer).
+    func scanLink(_ text: String) -> Bool {
+        scanned = LinkCrypto.parseQr(text.trimmed)
+        if scanned == nil { toast("That isn’t a Waylink code. Open Waylink on your computer to show one.") }
+        return scanned != nil
+    }
+
+    /// Answers the scanned code from the computer's screen, once the rider has agreed.
+    func linkComputer() {
+        guard !linking, let qr = scanned else { return }
+        scanned = nil
         linking = true
         let state = realState ?? s, name = deviceName
         Task {

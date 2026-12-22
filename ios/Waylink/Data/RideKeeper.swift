@@ -37,6 +37,8 @@ enum RideKeeper {
         let next = [Route(lat: lat, lng: lng, name: name, at: nowMs())] + recents().filter { $0.name.caseInsensitiveCompare(name) != .orderedSame }
         if let d = try? JSONEncoder().encode(Array(next.prefix(5))) { UserDefaults.standard.set(d, forKey: recentKey) }
     }
+    /// Erase: the ride and route being kept, and the recent places, go too.
+    static func wipe() { for k in [key, navKey, recentKey] { UserDefaults.standard.removeObject(forKey: k) } }
     private static let remindId = "ride-hour"
     private static var lastSave = Date.distantPast
 

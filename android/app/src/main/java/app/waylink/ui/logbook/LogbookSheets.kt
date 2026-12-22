@@ -164,7 +164,7 @@ private fun SvcBody(s: AppState, id: String, vm: AppViewModel, nav: SheetNav) {
         Spacer(Modifier.height(12.dp))
         Btn("Save", {
             vm.serviceDone(id, pickDate, parseNum(pickKm) ?: v.odo)
-            vm.toast("${it.name} · logged ${dFull(pickDate)}")
+            vm.toast("${it.name} · logged ${dFull(pickDate)}", log = "Service marked done")
             nav.close()
         }, Modifier.fillMaxWidth())
     }

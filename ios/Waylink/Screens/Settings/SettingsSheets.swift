@@ -33,6 +33,11 @@ func settingsSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
     case "pick-tabbar": return SheetSpec("Tab bar", "Appearance") { TabBarBody() }
     case "backup": return SheetSpec("Backup & restore", "Data") { BackupBody() }
     case "computers": return SheetSpec("Linked computers", "Waylink for desktop") { ComputersBody() }
+    case "link-computer":
+        return SheetSpec("Link this computer?", "Linked computers") {
+            Confirm(text: "It will show your bikes, rides, fuel and service. Only link a computer in front of you.", yes: "Link", no: "Cancel",
+                    danger: false, onYes: { m.linkComputer(); nav.close() }, onNo: { nav.close() })
+        }
     case "unlink-computer":
         return SheetSpec("Unlink this computer?", "Linked computers") {
             Confirm(text: "It stops showing your garage. Relink anytime.", yes: "Unlink", no: "Keep it",
@@ -105,6 +110,7 @@ struct CheckDot: View {
 
 struct Confirm: View {
     let text, yes, no: String
+    var danger = true
     let onYes: () -> Void
     let onNo: () -> Void
     var body: some View {
@@ -112,7 +118,7 @@ struct Confirm: View {
             Gap(12)
             Lead(text)
             Gap(24)
-            Btn(yes, kind: .danger, fill: true, action: onYes)
+            if danger { Btn(yes, kind: .danger, fill: true, action: onYes) } else { Btn(yes, fill: true, action: onYes) }
             Gap(8)
             Btn(no, kind: .line, fill: true, action: onNo)
         }
@@ -478,7 +484,11 @@ private struct CopyBody: View {
                 .padding(14)
                 .background(c.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             Gap(12)
-            Btn("Copy", icon: "copy", fill: true) { UIPasteboard.general.string = text; m.toast("Backup copied.") }
+            Btn("Copy", icon: "copy", fill: true) { 
+                // It holds personal data, so it leaves the clipboard by itself after 10 minutes.
+                UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text]], options: [.expirationDate: Date().addingTimeInterval(600)])
+                m.toast("Backup copied. Paste it within 10 minutes.")
+            }
         }
         .onAppear { if text.isEmpty { text = String(data: m.backupData(), encoding: .utf8) ?? "" } }
     }
@@ -527,7 +537,7 @@ private struct ComputersBody: View {
             Btn(m.linking ? "Linking…" : "Link a computer", icon: "camera", fill: true) { if !m.linking { scanning = true } }
         }
         .fullScreenCover(isPresented: $scanning) {
-            QRScanSheet(title: "Scan the code on your computer", onCode: { m.linkComputer($0) }, onError: { m.toast($0) })
+            QRScanSheet(title: "Scan the code on your computer", onCode: { if m.scanLink($0) { nav.open("link-computer") } }, onError: { m.toast($0) })
         }
     }
 }
@@ -538,7 +548,7 @@ private let FAQ: [(String, String)] = [
     ("How is mileage worked out?", "Brim to brim: litres used ÷ km ridden."),
     ("Where does the petrol price come from?", "Built-in state rates. Tap the price in Fuel to change it."),
     ("Why does weather say offline?", "Add your city in Profile and check your internet."),
-    ("Is my data shared?", "Never sold. It leaves this phone only in a backup or sync you start. Ads may use your ad ID if you allow it."),
+    ("Is my data shared?", "Never sold. Maps, routes and weather get only the place they need. The rest leaves only in a backup or sync you start. Ads may use your ad ID if you allow it."),
 ]
 
 private struct Faq: View {
@@ -613,6 +623,7 @@ private struct ReportBody: View {
             }
             Gap(8)
             Btn("Copy report", kind: .ghost, fill: true) { UIPasteboard.general.string = subj.trimmed + "\n\n" + full(); m.toast("Report copied.") }
+            Txt("GitHub reports are public.", T.rowSub, c.ink3).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 10)
             Txt("\(SUPPORT_EMAIL) · \(REPO_URL.removePrefix("https://"))", T.rowSub, c.ink3)
                 .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.top, 10)
         }

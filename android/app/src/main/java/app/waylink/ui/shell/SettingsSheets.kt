@@ -185,12 +185,20 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
         }
         "backup" -> SheetSpec("Backup & restore", "Data") { BackupBody(vm, nav) }
         "computers" -> SheetSpec("Linked computers", "Waylink for desktop") { ComputersBody(s, vm, nav) }
+        "link-computer" -> SheetSpec("Link this computer?", "Linked computers") {
+            Spacer(Modifier.height(12.dp))
+            Txt("It will show your bikes, rides, fuel and service. Only link a computer in front of you.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(24.dp))
+            Btn("Link", { vm.linkComputer(); nav.close() }, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            Btn("Cancel", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
+        }
         "unlink-computer" -> SheetSpec("Unlink this computer?", "Linked computers") {
             Confirm("It stops showing your garage. Relink anytime.", "Unlink", "Keep it", { vm.unlinkComputer(arg); nav.close() }, nav::close)
         }
         "copy" -> SheetSpec("Your backup", "Backup") {
             val c = W.c
-            val board = LocalClipboardManager.current
+            val ctx = LocalContext.current
             val text = remember { vm.backupText() }
             Spacer(Modifier.height(8.dp))
             Txt("Keep it safe, or paste it on your new phone.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
@@ -198,7 +206,7 @@ fun settingsSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: S
             Txt(text.take(1200) + if (text.length > 1200) "…" else "", T.plate.copy(fontSize = 11.sp, lineHeight = 16.sp), c.ink2,
                 Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)).background(c.raised).padding(14.dp))
             Spacer(Modifier.height(12.dp))
-            Btn("Copy", { board.setText(AnnotatedString(text)); vm.toast("Backup copied.") }, Modifier.fillMaxWidth(), icon = "copy")
+            Btn("Copy", { copyPrivately(ctx, text); vm.toast("Backup copied.") }, Modifier.fillMaxWidth(), icon = "copy")
             Hint("It holds all your data. Keep it private.")
         }
         "paste" -> SheetSpec("Restore from text", "Backup") {
@@ -465,6 +473,13 @@ private fun BackupBody(vm: AppViewModel, nav: SheetNav) {
     }
 }
 
+/** Copies text that holds personal data: Android hides it from the clipboard preview and keyboards that respect the mark. */
+private fun copyPrivately(ctx: android.content.Context, text: String) {
+    val clip = android.content.ClipData.newPlainText("Waylink backup", text)
+    clip.description.extras = android.os.PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+    runCatching { ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(clip) }
+}
+
 /** Waylink for desktop: scan the code on the computer, see what's linked, unlink. */
 @Composable
 private fun ComputersBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
@@ -489,7 +504,7 @@ private fun ComputersBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
         Spacer(Modifier.height(12.dp))
     }
     Btn(if (linking) "Linking…" else "Link a computer", {
-        if (!linking) app.waylink.data.QrScan.scan(ctx, onCode = vm::linkComputer, onError = vm::toast)
+        if (!linking) app.waylink.data.QrScan.scan(ctx, onCode = { if (vm.scanLink(it)) nav.open("link-computer") }, onError = vm::toast)
     }, Modifier.fillMaxWidth(), icon = "camera")
 }
 
@@ -511,7 +526,7 @@ private val FAQ = listOf(
     "How is mileage worked out?" to "Fill to the brim, ride, fill to the brim again. Distance ÷ litres added.",
     "Where does the petrol price come from?" to "State averages built into the app. Tap the price in Fuel to change it.",
     "Why does weather say offline?" to "It needs internet and your city. Add your city in Profile, then pull to refresh.",
-    "Is my data shared?" to "Never sold. It leaves this phone only in your phone’s backup or a sync you start. Ads may use your ad ID; Backers and Patrons see none.",
+    "Is my data shared?" to "Never sold. Maps, routes and weather get only the place they need. The rest leaves only in your phone’s backup or a sync you start. Ads may use your ad ID; Backers and Patrons see none.",
 )
 
 @Composable
@@ -575,6 +590,7 @@ private fun ReportBody(s: AppState, live: Live, vm: AppViewModel) {
     }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "code")
     Spacer(Modifier.height(8.dp))
     Btn("Copy report", { board.setText(AnnotatedString(subj.trim() + "\n\n" + full())); vm.toast("Report copied.") }, Modifier.fillMaxWidth(), kind = BtnKind.GHOST)
+    Txt("GitHub reports are public.", T.rowSub.copy(textAlign = TextAlign.Center), c.ink3, Modifier.fillMaxWidth().padding(top = 10.dp))
     Txt("$SUPPORT_EMAIL · ${REPO_URL.removePrefix("https://")}", T.rowSub.copy(textAlign = TextAlign.Center), c.ink3, Modifier.fillMaxWidth().padding(top = 10.dp))
 }
 

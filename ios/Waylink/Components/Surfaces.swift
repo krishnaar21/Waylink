@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WaylinkCore
 
 /// Paper grain over the whole app, like the web app's body::after overlay: a 160 pt noise tile, as is on light themes,
 /// inverted at 45 % on dark ones.
@@ -126,8 +127,14 @@ enum Photos {
         cache.setObject(i, forKey: full as NSString)
         return i
     }
-    /// Photos live in Application Support/photos; a stored path is just its file name (or an absolute path from an older build).
-    static func resolve(_ path: String) -> String { path.hasPrefix("/") ? path : dir.appendingPathComponent(path).path }
+    /// Photos live in Application Support/photos; a stored path is just its file name (or an absolute path from an older
+    /// build). Only Waylink's own picture names are looked up, always in that folder, so a doctored backup can't point elsewhere.
+    static func resolve(_ path: String) -> String {
+        guard let own = Vault.ownPhoto(path) else { return dir.appendingPathComponent("missing").path }
+        return dir.appendingPathComponent((own as NSString).lastPathComponent).path
+    }
+    static func delete(_ path: String) { forget(path); try? FileManager.default.removeItem(atPath: resolve(path)) }
+    static func deleteAll() { cache.removeAllObjects(); try? FileManager.default.removeItem(at: dir) }
     static var dir: URL {
         let d = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("photos", isDirectory: true)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)

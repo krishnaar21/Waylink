@@ -414,7 +414,7 @@ private struct PlaceOpenBody: View {
             .card(16)
             Gap(18)
             Btn("Ride with Waylink", kind: .accent, icon: "nav", fill: true) {
-                if NavApps.alreadyThere(p.lat, p.lng) { m.toast("You’re already at \(p.name)."); return }
+                if NavApps.alreadyThere(p.lat, p.lng) { m.toast("You’re already at \(p.name).", log: "Already there"); return }
                 if let la = p.lat, let ln = p.lng { m.rideWithWaylink(lat: la, lng: ln, name: p.name) }
                 else if let g = GeoLink.parse(p.address) { m.rideWithWaylink(lat: g.0, lng: g.1, name: p.name) }
                 else { m.rideWithWaylink(query: p.address.ifBlank(p.name)) }

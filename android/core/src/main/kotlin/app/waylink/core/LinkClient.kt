@@ -26,16 +26,16 @@ data class Computer(
  * Talks to the relay (relay/PROTOCOL.md). Plain HttpURLConnection, blocking: call it off the main thread.
  * Everything sent is sealed first, so the relay only ever sees locked bytes.
  */
-class LinkClient(private val timeoutMs: Int = 15_000) {
+class LinkClient(private val timeoutMs: Int = 15_000, private val trusted: String = LinkCrypto.RELAY) {
     /** The link is gone (unlinked from the computer, or unused for 120 days). */
     class Gone : Exception("unlinked")
     /** The QR code was already used or has expired. */
     class Expired : Exception("expired")
 
     private fun base(relay: String): String {
-        val host = relay.substringBefore(':')
-        // Only the local dev relay is plain http; Android blocks cleartext anyway.
-        return if (host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2") "http://$relay" else "https://$relay"
+        // Links saved by an older version are checked too, so nothing is ever sent to another server.
+        require(relay == trusted) { "Unknown relay" }
+        return "https://$relay"
     }
 
     private class Res(val code: Int, val body: ByteArray)

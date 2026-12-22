@@ -49,7 +49,7 @@ It's built for:
 
 ## Private by design
 
-Everything you enter stays on your phone. There's no account and no server holding your data. The only things that leave the phone are your rough location, sent to [Open-Meteo](https://open-meteo.com) for weather and [OpenStreetMap](https://nominatim.openstreetmap.org) for place names. Use *Settings → Backup & restore* to move to a new phone; the backup file works in both the Android and web apps.
+Everything you enter stays on your phone. There's no account and no server holding your data. These things leave the phone, and only when you use them: your city or rough location for weather ([Open-Meteo](https://open-meteo.com)); what you search for, your start and destination for a route, and the map area you look at (OpenStreetMap services on Android, Apple Maps on iPhone); a rough position for nearby pumps and hospitals; and an end-to-end encrypted copy of your garage if you link a computer. Free plans show Google ads. Your phone's own backup can hold a copy too; on Android the cloud copy is made only when it is end-to-end encrypted. Use *Settings → Backup & restore* to move to a new phone; the backup file works in both the Android and web apps.
 
 ---
 

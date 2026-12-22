@@ -562,7 +562,7 @@ func buildSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
             Btn("Ride with Waylink", icon: "nav", fill: true) {
                 nav.close()
                 // Planning takes a few seconds: say so at once, then En route opens when the way is found.
-                m.toast("Finding your route to \(head)…")
+                m.toast("Finding your route to \(head)…", log: "Finding a route")
                 if let lat, let lng { m.rideWithWaylink(lat: lat, lng: lng, name: name) } else { m.rideWithWaylink(query: name) }
             }
             Gap(8)

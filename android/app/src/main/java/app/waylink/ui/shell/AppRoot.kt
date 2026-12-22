@@ -640,7 +640,7 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
                 Btn("Ride with Waylink", {
                     nav.close()
                     // Planning takes a few seconds: say so at once, then En route opens when the way is found.
-                    vm.toast("Finding your route to $head…")
+                    vm.toast("Finding your route to $head…", log = "Finding a route")
                     if (lat != null && lng != null) vm.rideWithWaylink(lat, lng, name) else vm.rideWithWaylink(name)
                 }, Modifier.fillMaxWidth(), icon = "nav")
                 Spacer(Modifier.height(8.dp))
