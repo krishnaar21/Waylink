@@ -248,6 +248,13 @@ final class Location: NSObject, CLLocationManagerDelegate {
         watching = true
     }
 
+    /// The GPS went quiet on a ride: stop and start it, keeping the background session.
+    func restart() {
+        guard watching else { return }
+        lm.stopUpdatingLocation()
+        keepAwake()
+    }
+
     /// Sets everything the screen-off GPS needs again; safe to call while it already runs.
     func keepAwake() {
         lm.allowsBackgroundLocationUpdates = true
@@ -380,10 +387,17 @@ final class CrashWatch {
 enum PhoneStatus {
     struct Now { let battery: Int?; let bars: Int?; let volume: Int; let model: String }
 
+    /// The last level iOS gave. It answers -1 for a moment after monitoring starts, which showed as no battery.
+    nonisolated(unsafe) private static var known: Int?
+
+    /// Call once at launch, so the level is ready before the first screen or bike asks.
+    static func start() { UIDevice.current.isBatteryMonitoringEnabled = true; _ = read() }
+
     static func read() -> Now {
-        UIDevice.current.isBatteryMonitoringEnabled = true
+        if !UIDevice.current.isBatteryMonitoringEnabled { UIDevice.current.isBatteryMonitoringEnabled = true }
         let lvl = UIDevice.current.batteryLevel
-        let battery = lvl < 0 ? nil : Int((lvl * 100).rounded())
+        if lvl >= 0 { known = Int((lvl * 100).rounded()) }
+        let battery = known
         let volume = Int((AVAudioSessionVolume.output * 15).rounded())
         return Now(battery: battery, bars: nil, volume: volume, model: "iPhone")
     }

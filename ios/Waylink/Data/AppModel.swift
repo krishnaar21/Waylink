@@ -126,9 +126,16 @@ final class AppModel: ObservableObject {
         billing.start()
         calls.onChange = { [weak self] ch in self?.phoneCall(ch) }
         Location.shared.onFix = { [weak self] l in
+            self?.fixAt = Date()
             self?.onFix(l.coordinate.latitude, l.coordinate.longitude, l.speed >= 0 ? l.speed : nil, l.horizontalAccuracy, Int(l.timestamp.timeIntervalSince1970 * 1000))
             self?.appleFix(l)
             self?.lockedFix(l)
+        }
+        // The phone's battery from the start and as it changes, bike linked or not (Ride mode read "—" until a link).
+        PhoneStatus.start()
+        live.battery = PhoneStatus.read().battery
+        NotificationCenter.default.addObserver(forName: UIDevice.batteryLevelDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if let b = PhoneStatus.read().battery { self?.live.battery = b } }
         }
         watchLock()
         refreshWeather()
@@ -370,10 +377,35 @@ final class AppModel: ObservableObject {
             }
         } else if want {
             simTask?.cancel(); simTask = nil
-            if !Location.shared.watching && hasLocation { Location.shared.start() }
+            if !Location.shared.watching && hasLocation { Location.shared.start(); watchGps() }
         } else {
+            gpsWatch?.cancel(); gpsWatch = nil
             Location.shared.stop(); simTask?.cancel(); simTask = nil
             live.speed = 0
+        }
+    }
+
+    private var gpsWatch: Task<Void, Never>?
+    /// When the last GPS fix came in.
+    private var fixAt = Date()
+
+    /// Turns can't move without GPS. When iOS goes quiet for 10 s on a ride, start it again and say so (on screen "No
+    /// GPS", and in the log), rather than leave the last turn and distance standing.
+    private func watchGps() {
+        fixAt = Date()
+        gpsWatch?.cancel()
+        gpsWatch = Task { [weak self] in
+            var tried = Date.distantPast
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                guard let self, !Task.isCancelled else { return }
+                let age = Date().timeIntervalSince(self.fixAt)
+                guard age >= 10, !self.demo, Location.shared.watching, Date().timeIntervalSince(tried) >= 15 else { continue }
+                tried = Date()
+                self.live.gpsErr = true
+                self.logLink("No GPS for \(Int(age)) s, starting it again")
+                Location.shared.restart()
+            }
         }
     }
 
@@ -771,7 +803,9 @@ final class AppModel: ObservableObject {
         let ch: String
         if label.hasPrefix("Turn") { ch = "tbt" } else if label.hasPrefix("Missed call") { ch = "missedCall" }
         else if label.hasPrefix("WhatsApp") || label.hasPrefix("SMS") { ch = "alerts" } else { ch = "general" }
-        if !live.simulated { link.write(ch, bytes) }
+        // Only the newest turn and status matter to the bike; alerts are all sent.
+        let slot: String? = ch == "tbt" ? "tbt" : label == "Status" ? "status" : label.hasPrefix("Status") ? "legacy" : nil
+        if !live.simulated { link.write(ch, bytes, slot: slot) }
         live.frames = Array((live.frames + ["\(label) · \(ClusterProtocol.hex(bytes))"]).suffix(6))
         live.lastFrame = LastFrame(name: label, bytes: bytes)
         live.frameCount += 1
@@ -781,6 +815,7 @@ final class AppModel: ObservableObject {
         streamTask?.cancel()
         streamTask = Task { [weak self] in
             self?.beat = 0
+            var guiding = false, batteryTold = -1
             while let self, self.live.link == .connected, !Task.isCancelled {
                 let l = self.live
                 let now = nowMs()
@@ -797,7 +832,11 @@ final class AppModel: ObservableObject {
                                                                                          volumeLevel: ph.volume, callAcceptAck: self.link.acceptAck, callRejectAck: self.link.rejectAck))
                     }
                     if let b = ph.battery { self.live.battery = b }
+                    if bat / 10 != batteryTold { batteryTold = bat / 10; self.logLink("Phone battery \(ph.battery.map { "\($0) %" } ?? "unknown") sent to the bike") }
                 }
+                // Ended or arrived: clear the bike's turn screen, or it keeps showing the last turn and distance.
+                if l.nav == nil && guiding { self.pushFrame("Turn off", ClusterProtocol.tbtStopFrame()) }
+                guiding = l.nav != nil
                 if let n = l.nav {
                     let (h, m) = clockOf(n.eta)
                     self.pushFrame("Turn", ClusterProtocol.tbtFrame(Maneuvers.of(n.maneuver).op, n.stepMeters, n.totalMeters,
@@ -911,6 +950,10 @@ final class AppModel: ObservableObject {
     private var apple: AppleNav?
     private var planTask: Task<Void, Never>?
     private var lastReroute = 0
+    /// At least this long between new routes: short after riding the current one, longer when a new one didn't help.
+    private var rerouteGap = 8_000
+    private var replanning = false
+    private var navNoted = 0
     /// A route is being worked out.
     @Published var planning = false
 
@@ -963,7 +1006,7 @@ final class AppModel: ObservableObject {
                 RideKeeper.saveRoute(lat: c.latitude, lng: c.longitude, name: name)
                 RideKeeper.addRecent(lat: c.latitude, lng: c.longitude, name: name)
                 self.keepFuse()
-                self.lastReroute = nowMs(); self.lastFasterCheck = nowMs()
+                self.lastReroute = nowMs(); self.lastFasterCheck = nowMs(); self.rerouteGap = 8_000
                 self.ensureGeo()
                 self.toast(self.live.link == .connected ? "Turns are going to your bike." : "Navigating on the phone. Link the bike to see turns on the cluster.")
             } catch {
@@ -1148,8 +1191,9 @@ final class AppModel: ObservableObject {
                 at += kmh / 3.6 * 0.5 * Double(self.demoRate)
                 guard let p = cur.point(at: at) else { return }
                 self.live.speed = Int(kmh.rounded())
+                let dir = at + 3 < cur.total ? cur.point(at: at + 3).map { RouteFollower.direction(p, $0) } ?? -1 : -1
                 self.appleFix(CLLocation(coordinate: CLLocationCoordinate2D(latitude: p.0, longitude: p.1), altitude: 0,
-                                         horizontalAccuracy: 5, verticalAccuracy: -1, timestamp: Date()), demo: true)
+                                         horizontalAccuracy: 5, verticalAccuracy: -1, course: dir, speed: -1, timestamp: Date()), demo: true)
             }
         }
     }
@@ -1163,27 +1207,46 @@ final class AppModel: ObservableObject {
         // While the demo runs, the real GPS stays out of it.
         if demo && !fromDemo { return }
         guard let n = apple, live.nav?.mode == "apple", l.horizontalAccuracy >= 0, l.horizontalAccuracy < 200 else { return }
-        // Stopped for 4 s: pause. The turn stays on screen and on the bike; arrival, distance and reroutes freeze
-        // (GPS drifts at a standstill and would otherwise fake an off-route). Moving again resumes at once.
+        // iOS first hands over the last place it knew, which can be minutes old.
+        if l.timestamp.timeIntervalSinceNow < -10 { return }
+        // Stopped for 4 s: "Paused", and the ride's own distance waits. The turn still follows the phone, so crawling up
+        // to a turn in traffic keeps counting down; only a new route waits, as GPS drifts at a standstill.
         let kmh = fromDemo || l.speed < 0 ? Double(live.speed) : l.speed * 3.6
-        if kmh < 4 {
+        let still = kmh < 4
+        if still {
             if slowSince == nil { slowSince = nowMs() }
             if !live.navPaused, nowMs() - (slowSince ?? nowMs()) >= 4000 { live.navPaused = true }
-            if live.navPaused { return }
         } else {
             slowSince = nil
-            if live.navPaused { live.navPaused = false; lastReroute = nowMs() }
+            if live.navPaused { live.navPaused = false }
         }
         // The odometer and clock for the arrival card (a demo's time counts at its play speed).
         let here = (l.coordinate.latitude, l.coordinate.longitude), t = nowMs()
-        if let p = lastNavFix {
-            let d = TurnShape.meters((p.0, p.1), here)
-            if d < 2000 { navMeters += d }
-            navSeconds += Double(t - p.2) / 1000 * (fromDemo ? Double(demoRate) : 1)
+        if !live.navPaused {
+            if let p = lastNavFix {
+                let d = TurnShape.meters((p.0, p.1), here)
+                if d < 2000 { navMeters += d }
+                navSeconds += Double(t - p.2) / 1000 * (fromDemo ? Double(demoRate) : 1)
+            }
+            lastNavFix = (here.0, here.1, t)
         }
-        lastNavFix = (here.0, here.1, t)
-        switch n.update((l.coordinate.latitude, l.coordinate.longitude), accuracy: l.horizontalAccuracy) {
-        case let .on(step, m, total): showApple(step: step, stepMeters: m, total: total)
+        // The phone's heading is only worth trusting while moving.
+        let course = l.course >= 0 && (fromDemo || (kmh >= 7 && l.courseAccuracy <= 45)) ? l.course : nil
+        var lost = false
+        switch n.update(here, accuracy: l.horizontalAccuracy, course: course, still: still) {
+        case let .on(step, m, total, reroute):
+            showApple(step: step, stepMeters: m, total: total)
+            lost = reroute
+            if !lost { rerouteGap = 8_000 }
+            if t - navNoted >= 10_000 || (lost && t - navNoted >= 3_000) {
+                navNoted = t
+                DiagLog.shared.note("Turn \(step + 1) of \(n.steps.count) in \(Int(m)) m, \(Int(kmh)) km/h, GPS ±\(Int(l.horizontalAccuracy)) m\(lost ? ", off the route" : "")\(still ? ", stopped" : "")")
+            }
+            // Off the route: a new one from here.
+            if lost, !demo, !planning, !replanning, t - lastReroute > rerouteGap {
+                lastReroute = t
+                replan(n, from: l.coordinate, why: "New route from here.")
+            }
         case .arrived:
             buzz(20)
             let done = Arrival(name: n.name, meters: navMeters, seconds: navSeconds, at: nowMs(), demo: demo)
@@ -1191,27 +1254,26 @@ final class AppModel: ObservableObject {
             arrival = done
             openRideMode(false)
             toast("You’ve arrived at \(n.name).")
-        case .off:
-            // Off the route: a new one from here, at most every 20 s.
-            guard nowMs() - lastReroute > 20_000, !planning else { return }
-            lastReroute = nowMs()
-            replan(n, why: "New route from here.")
         }
         // Every 5 minutes, ask again with today's traffic; switch if another way now saves 3+ minutes.
-        if !demo, nowMs() - lastFasterCheck > 300_000, !planning, let cur = live.nav, cur.mode == "apple" {
+        if !lost, !demo, nowMs() - lastFasterCheck > 300_000, !planning, !replanning, let cur = live.nav, cur.mode == "apple" {
             lastFasterCheck = nowMs()
             let leftSec = Double(cur.eta - nowMs()) / 1000
-            replan(n, why: nil, ifFasterThan: leftSec)
+            replan(n, from: l.coordinate, why: nil, ifFasterThan: leftSec)
         }
     }
 
     /// Asks Apple for routes from where the phone is now. With [ifFasterThan], only switches when the quickest saves at
     /// least 3 minutes (and 5 %) on the seconds left; otherwise it always takes the new route (the rider left the line).
-    private func replan(_ n: AppleNav, why: String?, ifFasterThan left: Double? = nil) {
+    private func replan(_ n: AppleNav, from: CLLocationCoordinate2D, why: String?, ifFasterThan left: Double? = nil) {
         let dest = n.dest, name = n.name, lh = leftHand
+        replanning = true
         planTask = Task { [weak self] in
-            guard let all = try? await AppleNav.plan(to: dest, name: name, leftHand: lh), let best = all.first else { return }
-            guard let self, !Task.isCancelled, self.apple != nil else { return }
+            let all = (try? await AppleNav.plan(to: dest, name: name, leftHand: lh, from: from)) ?? []
+            guard let self else { return }
+            self.replanning = false
+            guard !Task.isCancelled, self.apple === n else { return }
+            guard let best = all.first else { DiagLog.shared.note("New route: no answer, trying again"); return }
             if let left {
                 let saves = left - best.seconds
                 guard saves >= 180, saves >= left * 0.05 else { return }
@@ -1220,6 +1282,7 @@ final class AppModel: ObservableObject {
                 self.toast("Faster route found. Saves \(Int((saves / 60).rounded())) min.")
             } else {
                 self.use(best, others: Array(all.dropFirst()))
+                self.rerouteGap = 20_000 // if this one doesn't fit either, ask less often
                 if let why { self.toast(why) }
             }
         }

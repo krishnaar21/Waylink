@@ -52,10 +52,13 @@ class WayNavTest {
         val p = r.update(12.9750, 77.5900, 5.0) as WayRoute.Progress.On
         assertEquals(0, p.step)
         assertTrue(p.stepMeters in 540.0..580.0)
-        // Far off the line four times in a row: off route.
-        repeat(3) { r.update(13.0, 77.7, 5.0) }
-        assertEquals(WayRoute.Progress.Off, r.update(13.0, 77.7, 5.0))
+        // Far off the line three times in a row: off route.
+        repeat(2) { assertEquals(false, (r.update(13.0, 77.7, 5.0) as WayRoute.Progress.On).reroute) }
+        assertTrue((r.update(13.0, 77.7, 5.0) as WayRoute.Progress.On).reroute)
+        val near = r.point(r.total - 40)!!
+        r.update(near.first, near.second, 5.0, 90.0)
         val end = r.point(r.total)!!
+        r.update(end.first, end.second, 5.0, 90.0)
         assertEquals(WayRoute.Progress.Arrived, r.update(end.first, end.second, 5.0))
     }
 
