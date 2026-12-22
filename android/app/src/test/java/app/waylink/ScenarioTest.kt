@@ -441,6 +441,8 @@ class ScenarioTest {
         compose.setContent { AppRoot(vm) }
         compose.waitForIdle()
         for (tab in listOf("Ride", "Bike", "Settings", "Today", "Ride", "Today")) {
+            // The test clock starts near zero, and the bar ignores taps within 400 ms of a swipe: tap at a person's pace.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
             compose.onAllNodesWithContentDescription(tab).onFirst().performClick()
             compose.mainClock.advanceTimeBy(600)
             compose.waitForIdle()
