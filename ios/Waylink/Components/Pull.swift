@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let TRIGGER: CGFloat = 104
+private let TRIGGER: CGFloat = 112
 
 /// The tyre's tread blocks (web PTR_MARK), in a 100 × 100 box.
 private let TREAD: [[CGFloat]] = "83.5 50.0 91.9 57.2,82.1 59.4 88.2 68.7,78.2 68.1 81.4 78.7,71.9 75.3 72.0 86.4,63.9 80.5 60.9 91.1,54.8 83.2 48.8 92.5,45.2 83.2 36.9 90.4,36.1 80.5 26.1 85.1,28.1 75.3 17.1 76.9,21.8 68.1 10.9 66.6,17.9 59.4 7.8 54.9,16.5 50.0 8.1 42.8,17.9 40.6 11.8 31.3,21.8 31.9 18.6 21.3,28.1 24.7 28.0 13.6,36.1 19.5 39.1 8.9,45.2 16.8 51.2 7.5,54.8 16.8 63.1 9.6,63.9 19.5 73.9 14.9,71.9 24.7 82.9 23.1,78.2 31.9 89.1 33.4,82.1 40.6 92.2 45.1"
@@ -59,7 +59,8 @@ struct PullToRefresh<Content: View>: View {
                     let spin = st.busy ? tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 0.7) / 0.7 * 360 : 0
                     Wheel(draw: draw, roll: Double(d) * 3 + spin, ink: c.ink, rim: c.accent)
                         .frame(width: 46, height: 46)
-                        .offset(y: st.busy ? 30 : d * 0.6 - 23 + 2)
+                        // Centred in the open band, with room above and below (Krishna, 12-22).
+                        .offset(y: st.busy ? 39 : d * 0.5 - 23 + 8)
                         .opacity(st.busy ? 1 : Double(min(1, p * 1.4)))
                 }
                 .allowsHitTesting(false)

@@ -331,7 +331,12 @@ private fun Planner(
         var trying by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
         Spacer(Modifier.height(20.dp))
         ListCard(title = "Turns on the bike") {
-            ListRow("Rehearse a route", icon = "route", compact = true, onClick = { trying = !trying })
+            // The chevron turns down while the rehearsal is open (Krishna, 12-22).
+            val turn by androidx.compose.animation.core.animateFloatAsState(if (trying) 90f else 0f, label = "rehearse")
+            ListRow("Rehearse a route", icon = "route", chevron = false, compact = true, onClick = { trying = !trying }, trailing = {
+                Spacer(Modifier.width(6.dp))
+                Ic("chev", Modifier.graphicsLayer { rotationZ = turn }, size = 15.dp, tint = c.ink3)
+            })
             Hairline()
             ListRow("Test one turn", icon = "turnRight", compact = true, onClick = { openSheet("turn-test") })
             Hairline()

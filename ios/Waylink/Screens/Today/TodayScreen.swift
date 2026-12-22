@@ -43,7 +43,15 @@ struct TodayScreen: View {
             .stickyInfo(hello, end: AnyView(CircleBtn("sos", "Emergency SOS", tint: c.red) { nav.openSheet("sos") }))
             AttentionChip { nav.openKey($0) }
             if let sc = live.scenario { Gap(26); PreviewBar(kind: sc) { m.setScenario(nil) } }
-            Gap(live.scenario != nil ? 14 : 20)
+            // Riding: the next turn (or the ride being recorded) with End, above the bike card (Krishna, 12-22).
+            let riding = live.nav != nil || live.rec != nil
+            if riding {
+                Gap(live.scenario != nil ? 10 : 26)
+                RidingRow(live: live, open: { nav.page = nil; nav.goTab(.ride) },
+                          end: { nav.openSheet(live.nav != nil ? "nav-end" : "rec-end") })
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+            Gap(live.scenario != nil || riding ? 14 : 20)
             // The bike card: name, link and a sentence of lifetime numbers, with the shortcuts in a tray at its foot.
             BikeCard(fs: fs)
             if s.settings.fuelNudge, let range = fs.range, fs.onReserve || range < 50 {
@@ -374,8 +382,21 @@ struct Magnifier: View {
     let color: Color
     var size: CGFloat = 18
     var line: CGFloat = 1.8
+    /// The bar's round button (Krishna, 12-22): a rounder lens with a glint and a short, heavier handle.
+    var glint = false
     var body: some View {
         Canvas { ctx, size in
+            if glint {
+                let s = min(size.width, size.height), r = s * 0.31, cx = size.width * 0.44, cy = size.height * 0.44
+                ctx.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(color), lineWidth: line)
+                var g = Path()
+                g.addArc(center: CGPoint(x: cx, y: cy), radius: r * 0.58, startAngle: .degrees(200), endAngle: .degrees(255), clockwise: false)
+                ctx.stroke(g, with: .color(color.opacity(0.6)), style: StrokeStyle(lineWidth: line * 0.8, lineCap: .round))
+                let k = r / 2.squareRoot() + line * 0.5
+                var l = Path(); l.move(to: CGPoint(x: cx + k, y: cy + k)); l.addLine(to: CGPoint(x: size.width * 0.86, y: size.height * 0.86))
+                ctx.stroke(l, with: .color(color), style: StrokeStyle(lineWidth: line * 1.3, lineCap: .round))
+                return
+            }
             let r = min(size.width, size.height) * 0.34, cx = size.width * 0.42, cy = size.height * 0.42
             ctx.stroke(Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2)), with: .color(color), lineWidth: line)
             var l = Path(); l.move(to: CGPoint(x: cx + r * 0.72, y: cy + r * 0.72)); l.addLine(to: CGPoint(x: size.width * 0.92, y: size.height * 0.92))
@@ -676,6 +697,56 @@ struct DateRoll: View {
                 if Task.isCancelled { break }
                 withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) { showWeather.toggle() }
             }
+        }
+    }
+}
+
+/// While riding (Krishna, 12-22): a row above the bike card, like the preview row, with the next turn (or the ride
+/// being recorded) and an End pill. Tapping it opens En route on the Ride tab.
+struct RidingRow: View {
+    let live: Live
+    let open: () -> Void
+    let end: () -> Void
+    @Environment(\.w) private var c
+
+    var body: some View {
+        let f = Fmt()
+        TimelineView(.periodic(from: .now, by: 1)) { tl in
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(c.inkA(c.dark ? 0.10 : 0.06))
+                    if let n = live.nav { TurnArrow(glyph: Maneuvers.of(n.maneuver).glyph, exit: n.exit, sw: 11).frame(width: 20, height: 24) }
+                    else { Ic("bike", size: 21, tint: c.ink) }
+                }
+                .frame(width: 42, height: 42)
+                let (title, sub): (String, String) = {
+                    if let n = live.nav {
+                        let (d, u) = distText(n.stepMeters, f)
+                        let p = ShortTurn.parts(n.say, maneuver: n.maneuver, exit: n.exit)
+                        return ("\(d) \(u) · \(p.lead)", p.name.isEmpty ? (live.navPaused ? "Paused" : "En route") : p.name)
+                    }
+                    if let r = live.rec { return ("Recording your ride", "\(f.num(r.km, 1)) km · \(clock(tl.date.timeIntervalSince1970 - Double(r.start) / 1000))") }
+                    return ("", "")
+                }()
+                VStack(alignment: .leading, spacing: 2) {
+                    Txt(title, T.rowTitle, c.ink, maxLines: 1)
+                    Txt(sub, T.rowSub, c.ink3, maxLines: 1).monospacedDigit()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 5) {
+                    Ic("stop", size: 15, tint: c.red)
+                    Txt("End", T.body.with(size: 14.5, weight: 650), c.red)
+                }
+                .padding(.horizontal, 14).frame(height: 36)
+                .background(c.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(c.line, lineWidth: 1))
+                .pressable(label: live.nav != nil ? "End route" : "End ride", scale: 0.92, action: end)
+            }
+            .padding(.leading, 10).padding(.trailing, 12).padding(.vertical, 10)
+            .background(c.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(c.line, lineWidth: 1))
+            .contentShape(Rectangle())
+            .pressable(label: live.nav != nil ? "Open the route" : "Open the ride", scale: 0.98, action: open)
         }
     }
 }

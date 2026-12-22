@@ -177,8 +177,14 @@ fun TodayScreen(s: AppState, live: Live, act: TodayActions, bottomPadding: Dp) {
         app.waylink.ui.route.AttentionChip(s, live) { act.open(it) }
         // .preview-bar sits 26 under the header and 14 above the bike card
         live.scenario?.let { Spacer(Modifier.height(26.dp)); app.waylink.ui.components.PreviewBar(it, act::exitPreview) }
+        // Riding: the next turn (or the ride being recorded) with End, above the bike card (Krishna, 12-22).
+        val riding = live.nav != null || live.rec != null
+        if (riding) {
+            Spacer(Modifier.height(if (live.scenario != null) 10.dp else 26.dp))
+            RidingRow(live, open = { act.open("tab:ride") }, end = { act.open(if (live.nav != null) "nav-end" else "rec-end") })
+        }
 
-        Spacer(Modifier.height(if (live.scenario != null) 14.dp else 20.dp))
+        Spacer(Modifier.height(if (live.scenario != null || riding) 14.dp else 20.dp))
         // The bike card: name, link and a sentence of lifetime numbers, with the shortcuts in a tray at its foot.
         BikeCard(s, live, f, fs, act)
 
@@ -700,4 +706,44 @@ private fun DateRoll(date: String, weather: String?) {
         },
         label = "dateRoll",
     ) { Txt(it, T.subtitle, c.ink3, maxLines = 1) }
+}
+
+/** While riding (Krishna, 12-22): the next turn (or the ride being recorded) and an End pill; tap opens En route. */
+@Composable
+private fun RidingRow(live: Live, open: () -> Unit, end: () -> Unit) {
+    val c = W.c
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = System.currentTimeMillis() } }
+    val f = remember { Fmt() }
+    val nav = live.nav; val rec = live.rec
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(c.card).border(1.dp, c.line, shape)
+            .pressable(label = if (nav != null) "Open the route" else "Open the ride", onClick = open)
+            .padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(if (c.dark) 0.10f else 0.06f)), contentAlignment = Alignment.Center) {
+            if (nav != null) app.waylink.ui.route.TurnArrow(app.waylink.core.Maneuvers.of(nav.maneuver).glyph, Modifier.size(20.dp, 24.dp), exit = nav.exit, sw = 11f)
+            else Ic("bike", size = 21.dp, tint = c.ink)
+        }
+        val (title, sub) = if (nav != null) {
+            val (d, u) = app.waylink.core.distText(nav.stepMeters, f)
+            val p = app.waylink.core.ShortTurn.parts(nav.say, nav.maneuver, nav.exit)
+            "$d $u · ${p.lead}" to p.name.ifEmpty { if (live.navPaused) "Paused" else "En route" }
+        } else if (rec != null) "Recording your ride" to "${f.num(rec.km, 1)} km · ${app.waylink.core.clock((now - rec.start) / 1000.0)}"
+        else "" to ""
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Txt(title, T.rowTitle, c.ink, maxLines = 1)
+            Txt(sub, T.rowSub.copy(fontFeatureSettings = "tnum"), c.ink3, maxLines = 1)
+        }
+        Row(
+            Modifier.height(36.dp).clip(CircleShape).background(c.card).border(1.dp, c.line, CircleShape)
+                .pressable(label = if (nav != null) "End route" else "End ride", onClick = end).padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Ic("stop", size = 15.dp, tint = c.red)
+            Txt("End", T.body.copy(fontSize = 14.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight(650)), c.red)
+        }
+    }
 }

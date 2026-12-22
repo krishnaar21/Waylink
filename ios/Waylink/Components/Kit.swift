@@ -40,7 +40,8 @@ extension View {
 private struct PullHold: View {
     @ObservedObject var st: PullState
     var body: some View {
-        Color.clear.frame(height: st.busy ? 66 : 0)
+        // Deeper, so the wheel has room above and below it (Krishna, 12-22).
+        Color.clear.frame(height: st.busy ? 104 : 0)
             .animation(st.busy ? .easeOut(duration: 0.15) : .easeInOut(duration: 0.3), value: st.busy)
     }
 }

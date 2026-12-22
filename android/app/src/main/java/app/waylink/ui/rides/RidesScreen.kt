@@ -105,6 +105,9 @@ interface RidesActions {
     fun open(id: String)
     fun chart(page: Int)
     fun sheet(key: String) {}
+    /** Ride with Waylink to a recent or saved place. */
+    fun rideTo(lat: Double, lng: Double, name: String) {}
+    fun rideToQuery(q: String) {}
 }
 
 private val RC_NAMES = listOf("Calendar", "Km per week", "Km by weekday")
@@ -234,7 +237,22 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
         SectionGap()
         SectionHead("Rides") { Txt("Newest first", T.eyebrow.copy(fontSize = 14.sp), c.ink3) }
         } else if (r != null) Spacer(Modifier.height(12.dp))
-        if (v.trips.isEmpty()) {
+        val recent = if (v.trips.isEmpty() && inRide) app.waylink.data.RideKeeper.recents(androidx.compose.ui.platform.LocalContext.current).take(3) else emptyList()
+        if (v.trips.isEmpty() && inRide && (recent.isNotEmpty() || s.places.isNotEmpty())) {
+            // Before the first ride, the places you go instead of an empty card (Krishna, 12-22).
+            val saved = s.places.filter { p -> recent.none { it.name == p.name } }.take(maxOf(0, 4 - recent.size))
+            app.waylink.ui.components.ListCard(title = "Ride again") {
+                recent.forEachIndexed { i, r ->
+                    if (i > 0) app.waylink.ui.components.Hairline(66.dp)
+                    app.waylink.ui.components.ListRow(r.name, "Recent · ride with Waylink", icon = "clock", onClick = { act.rideTo(r.lat, r.lng, r.name) })
+                }
+                saved.forEachIndexed { i, p ->
+                    if (i > 0 || recent.isNotEmpty()) app.waylink.ui.components.Hairline(66.dp)
+                    app.waylink.ui.components.ListRow(p.name, p.address.ifBlank { "Saved place" }, icon = "pin", onClick = { val la = p.lat; val ln = p.lng; if (la != null && ln != null) act.rideTo(la, ln, p.name) else act.rideToQuery(p.address.ifBlank { p.name }) })
+                }
+            }
+            Txt("Your rides show up here once you record one.", T.rowSub, W.c.ink3, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
+        } else if (v.trips.isEmpty()) {
             app.waylink.ui.components.EmptyCard("Your first ride shows up here, route and all.", title = "No rides yet")
         } else if (inRide) {
             // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.

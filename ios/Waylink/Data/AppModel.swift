@@ -144,11 +144,10 @@ final class AppModel: ObservableObject {
             }
         }
         syncComputers()
-        // A ride that was recording when the app was closed carries on (or is saved past 3 hours).
-        if Launch.shot == nil { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.resumeKeptRide() } }
+        // A ride or route cut short by closing the app: the Shell asks whether to carry on (sheet "ride-resume").
         // Swiped away mid-ride: keep it and leave a notification (iOS can't warn or stop the swipe).
         NotificationCenter.default.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { RideKeeper.closing(self?.live.rec) }
+            MainActor.assumeIsolated { RideKeeper.closing(self?.live.rec, route: self?.apple != nil) }
         }
     }
 
@@ -437,26 +436,40 @@ final class AppModel: ObservableObject {
         sound.play(.revUp)
         live.rec = Rec(start: nowMs(), auto: auto)
         if let r = live.rec { RideKeeper.save(r, now: true); RideKeeper.started(at: r.start) }
+        keepFuse()
         ensureGeo()
         crashCheck()
         if !auto { toast("Recording. Ride safe.") }
     }
 
-    /// A ride kept from before the app was closed: carry on with it, or save it if it passed the 3-hour limit.
+    /// What was cut short when the app was last closed: a recording ride and/or a Waylink route. Nil when nothing.
+    var keptRide: (rec: RideKeeper.Saved?, route: RideKeeper.Route?)? {
+        guard live.rec == nil, live.nav == nil else { return nil }
+        let r = RideKeeper.load(), n = RideKeeper.loadRoute()
+        return r == nil && n == nil ? nil : (r, n)
+    }
+
+    /// Carry on (Krishna, 12-22): the ride keeps recording from where it was, and the route is planned again from here.
+    /// A ride past the 3-hour limit is saved instead.
     func resumeKeptRide() {
-        guard live.rec == nil, let k = RideKeeper.load() else { return }
-        let age = Date().timeIntervalSince1970 - Double(k.start) / 1000
-        let r = Rec(start: k.start, km: k.km, top: k.top, pts: k.pts, auto: k.auto)
-        if age >= RideKeeper.limit {
+        guard let k = keptRide else { return }
+        if let s = k.rec {
+            let r = Rec(start: s.start, km: s.km, top: s.top, pts: s.pts, auto: s.auto)
             live.rec = r
-            stopRecording(keep: true)
-        } else {
-            live.rec = r
-            lastFix = nil
-            ensureGeo()
-            crashCheck()
-            toast("Your ride carries on from \(fmt().num(k.km, 1)) km.")
+            if Date().timeIntervalSince1970 - Double(s.start) / 1000 >= RideKeeper.limit { stopRecording(keep: true) }
+            else { lastFix = nil; ensureGeo(); crashCheck(); RideKeeper.started(at: s.start) }
         }
+        if let n = k.route { rideWithWaylink(lat: n.lat, lng: n.lng, name: n.name) }
+        keepFuse()
+        toast(k.route != nil ? "Carrying on to \(k.route!.name)." : "Your ride carries on.")
+    }
+
+    /// End what was cut short: the ride so far is saved, the route is dropped.
+    func endKeptRide() {
+        guard let k = keptRide else { return }
+        RideKeeper.clearRoute()
+        if let s = k.rec { live.rec = Rec(start: s.start, km: s.km, top: s.top, pts: s.pts, auto: s.auto); stopRecording(keep: true) }
+        else { RideKeeper.clear() }
     }
 
     // ---------- What happens when the bike links or goes quiet ----------
@@ -487,6 +500,7 @@ final class AppModel: ObservableObject {
         RideKeeper.stopped()
         autoStopTask?.cancel(); autoStopTask = nil
         live.rec = nil
+        keepFuse()
         sound.play(.engineOff)
         if keep && r.km >= 0.1 {
             veh { $0.addRide(start: r.start, end: nowMs(), km: r.km, top: Double(r.top), pts: r.pts) }
@@ -807,6 +821,18 @@ final class AppModel: ObservableObject {
     // ---------- Route ----------
     private var navTask: Task<Void, Never>?
 
+    /// Keeps the "Waylink stopped" fuse pushed back while a ride or route runs (see RideKeeper.armFuse).
+    private var fuseTimer: Timer?
+    func keepFuse() {
+        fuseTick()
+        guard fuseTimer == nil, live.rec != nil || apple != nil else { return }
+        fuseTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.fuseTick() } }
+    }
+    private func fuseTick() {
+        if live.rec == nil && apple == nil { RideKeeper.disarmFuse(); fuseTimer?.invalidate(); fuseTimer = nil }
+        else { RideKeeper.armFuse(recording: live.rec != nil) }
+    }
+
     private func etaFor(_ total: Double) -> Int {
         let sp = live.speed
         let v = sp > 5 ? Double(sp) / 3.6 : 11.1
@@ -872,11 +898,13 @@ final class AppModel: ObservableObject {
 
     func endNav() {
         DiagLog.shared.note("Navigation ended")
+        RideKeeper.clearRoute()
         stopDemo()
         slowSince = nil; live.navPaused = false
         navTask?.cancel(); navTask = nil; live.nav = nil
         planTask?.cancel(); planTask = nil
         if apple != nil { apple = nil; others = []; routeOptions = []; placesTask?.cancel(); stepPlaces = [:]; ensureGeo() }
+        keepFuse()
     }
 
     // ---------- Waylink navigation (Apple Maps routes) ----------
@@ -931,6 +959,10 @@ final class AppModel: ObservableObject {
                 self.planning = false
                 self.navTask?.cancel(); self.navTask = nil
                 self.use(n, others: Array(all.dropFirst()))
+                // Kept on the phone, so closing the app mid-route can carry on later (Krishna, 12-22).
+                RideKeeper.saveRoute(lat: c.latitude, lng: c.longitude, name: name)
+                RideKeeper.addRecent(lat: c.latitude, lng: c.longitude, name: name)
+                self.keepFuse()
                 self.lastReroute = nowMs(); self.lastFasterCheck = nowMs()
                 self.ensureGeo()
                 self.toast(self.live.link == .connected ? "Turns are going to your bike." : "Navigating on the phone. Link the bike to see turns on the cluster.")

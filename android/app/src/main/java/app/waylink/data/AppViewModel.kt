@@ -206,6 +206,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         refreshWeather(); sound.play(Sound.Fx.ENGINE_START)
         // Phone reminders: the daily look, and one now (after the saved state is on disk).
         viewModelScope.launch(Dispatchers.IO) { delay(3000); Reminders.schedule(getApplication()); Reminders.check(getApplication()) }
+        // A ride or route cut short when the app was ended: ask whether to carry on (Krishna, 12-22).
+        viewModelScope.launch { delay(2400); if (_state.value.onboarded && keptRide() != null) _live.update { it.copy(ask = "ride-resume") } }
         // A ride (recording or route) keeps the bike linked; otherwise a search lasts 10 s (BikeLink.SEARCH_MS).
         link.keepAlive = { _live.value.rec != null || _live.value.nav != null }
         // A bike paired before links again by itself when the app opens, as the web app's restore().
@@ -504,6 +506,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (rec != null) rec = rec.copy(top = maxOf(rec.top, speed))
         _live.update { it.copy(speed = speed, rec = rec, gpsErr = false) }
         if (rec != null) {
+            RideKeeper.save(getApplication(), rec)
             // A reminder after an hour, and the ride ends and is saved by itself after 3 hours (Krishna, 12-21).
             val age = System.currentTimeMillis() - rec.start
             if (age >= 3 * 3_600_000L) { stopRecording(true); toast("Ride saved after 3 hours.") }
@@ -528,6 +531,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         lastFix = null
         sound.play(Sound.Fx.REV_UP)
         _live.update { it.copy(rec = Rec(System.currentTimeMillis(), auto = auto)) }
+        _live.value.rec?.let { RideKeeper.save(getApplication(), it, now = true) }
         ensureGeo()
         if (!auto) toast("Recording. Ride safe.")
     }
@@ -556,6 +560,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun stopRecording(keep: Boolean) {
         val r = _live.value.rec ?: return
         autoStopJob?.cancel(); autoStopJob = null
+        RideKeeper.clear(getApplication())
         _live.update { it.copy(rec = null) }
         sound.play(Sound.Fx.ENGINE_OFF)
         if (keep && r.km >= 0.1) {
@@ -584,6 +589,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val sub = when { l.navPaused -> "Paused"; onBike -> "On your bike"; else -> "Phone only" }
         val head = if (p.name.isEmpty()) "$d $u" else "$d $u · ${p.lead}"
         return RideService.Card(head, p.name.ifEmpty { p.lead }, "Arrive $at · $ld $lu left · $sub", m.glyph, n.exit, l.navPaused)
+    }
+
+    /** What was cut short when the app was last ended: a recording ride and/or a Waylink route. Null when nothing. */
+    fun keptRide(): Pair<Rec?, RideKeeper.Route?>? {
+        if (_live.value.rec != null || _live.value.nav != null) return null
+        val r = RideKeeper.load(getApplication()); val n = RideKeeper.loadRoute(getApplication())
+        return if (r == null && n == null) null else r to n
+    }
+
+    /** Carry on: the ride keeps recording from where it was and the route is planned again from here. */
+    fun resumeKeptRide() {
+        val (r, n) = keptRide() ?: return
+        if (r != null) {
+            _live.update { it.copy(rec = r) }
+            if (System.currentTimeMillis() - r.start >= RideKeeper.LIMIT_MS) stopRecording(true) else { lastFix = null; ensureGeo() }
+        }
+        if (n != null) rideWithWaylink(n.lat, n.lng, n.name)
+        toast(if (n != null) "Carrying on to ${n.name}." else "Your ride carries on.")
+    }
+
+    /** End what was cut short: the ride so far is saved, the route is dropped. */
+    fun endKeptRide() {
+        val (r, _) = keptRide() ?: return
+        RideKeeper.clearRoute(getApplication())
+        if (r != null) { _live.update { it.copy(rec = r) }; stopRecording(true) } else RideKeeper.clear(getApplication())
     }
 
     companion object {
@@ -997,6 +1027,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (n?.mode == "maps") muted = NavFeed.turn.value?.first
         stopDemo()
         slowSince = null
+        RideKeeper.clearRoute(getApplication())
         navJob?.cancel(); navJob = null; _live.update { it.copy(nav = null, navPaused = false) }
         planJob?.cancel(); planJob = null
         if (way != null || _way.value.planning) {
@@ -1057,6 +1088,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             navJob?.cancel(); navJob = null
             stopDemo(); way = null // a new ride, not a reroute
             useWay(all.first(), all.drop(1))
+            RideKeeper.saveRoute(getApplication(), lat, lng, dest)
+            RideKeeper.addRecent(getApplication(), lat, lng, dest)
             _way.update { it.copy(planning = false) }
             lastReroute = System.currentTimeMillis(); lastFasterCheck = System.currentTimeMillis()
             startWayGps()

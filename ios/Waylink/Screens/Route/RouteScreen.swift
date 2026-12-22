@@ -181,7 +181,11 @@ private struct Planner: View {
             Gap(20)
             VStack(alignment: .leading, spacing: 0) {
                 CardTitle("Turns on the bike").padding(.horizontal, 16)
-                ListRow("Rehearse a route", icon: "route", compact: true) { withAnimation(Motion.spring(400)) { trying.toggle() } }
+                // The chevron turns down while the rehearsal is open (Krishna, 12-22).
+                ListRow("Rehearse a route", icon: "route", chevron: false, compact: true, onClick: { withAnimation(Motion.spring(400)) { trying.toggle() } }) {
+                    Ic("chev", size: 15, tint: c.ink3).rotationEffect(.degrees(trying ? 90 : 0)).padding(.leading, 6)
+                }
+                .accessibilityValue(trying ? "Open" : "Closed")
                 Hairline().padding(.horizontal, 16)
                 ListRow("Test one turn", icon: "turnRight", compact: true) { nav.openSheet("turn-test") }
                 Hairline().padding(.horizontal, 16)

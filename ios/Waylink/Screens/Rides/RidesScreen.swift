@@ -70,7 +70,24 @@ struct RidesScreen: View {
                 SectionGap()
                 SectionHead("Rides") { Txt("Newest first", T.eyebrow.with(size: 14), c.ink3) }
             } else if live.rec != nil { Gap(12) }
-            if v.trips.isEmpty {
+            if v.trips.isEmpty && embedded && !(RideKeeper.recents().isEmpty && m.s.places.isEmpty) {
+                // Before the first ride, the places you go instead of an empty card (Krishna, 12-22).
+                let recent = Array(RideKeeper.recents().prefix(3))
+                let saved = Array(m.s.places.filter { p in !recent.contains { $0.name == p.name } }.prefix(max(0, 4 - recent.count)))
+                ListCard(title: "Ride again") {
+                    ForEach(Array(recent.enumerated()), id: \.offset) { i, r in
+                        if i > 0 { Hairline(start: 66) }
+                        ListRow(r.name, desc: "Recent · ride with Waylink", icon: "clock", onClick: { m.rideWithWaylink(lat: r.lat, lng: r.lng, name: r.name) })
+                    }
+                    ForEach(Array(saved.enumerated()), id: \.offset) { i, p in
+                        if i > 0 || !recent.isEmpty { Hairline(start: 66) }
+                        ListRow(p.name, desc: p.address.ifBlank("Saved place"), icon: "pin", onClick: {
+                            if let la = p.lat, let ln = p.lng { m.rideWithWaylink(lat: la, lng: ln, name: p.name) } else { m.rideWithWaylink(query: p.address.ifBlank(p.name)) }
+                        })
+                    }
+                }
+                Txt("Your rides show up here once you record one.", T.rowSub, c.ink3).noteInset().padding(.top, 10)
+            } else if v.trips.isEmpty {
                 EmptyCard(title: "No rides yet", text: "Your first ride shows up here, route and all.")
             } else if embedded, let last = v.trips.first {
                 // Ride tab (Widgets option 2, Krishna 2026-12-13): the last ride leads with its map, then the rest.

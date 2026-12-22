@@ -449,6 +449,8 @@ private fun Main(s: AppState, live: Live, vm: AppViewModel) {
                         override fun open(id: String) = openSheet("trip-detail:$id")
                         override fun chart(page: Int) = vm.setRideChart(page)
                         override fun sheet(key: String) = openSheet(key)
+                        override fun rideTo(lat: Double, lng: Double, name: String) = vm.rideWithWaylink(lat, lng, name)
+                        override fun rideToQuery(q: String) = vm.rideWithWaylink(q)
                     }, inRide = true)
                 }
                 Tab.BIKE.key -> BikeScreen(s, live, tabBarHeight, page = { page = it }, sheet = openSheet)
@@ -625,6 +627,18 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
                 Btn("Clear", { if (wa) vm.clearWa() else vm.clearMissed(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
                 Spacer(Modifier.height(8.dp))
                 Btn("Keep them", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
+            }
+        }
+        // Waylink was ended mid-ride (Krishna, 12-22): ask whether to carry on.
+        "ride-resume" -> vm.keptRide()?.let { (r, n) ->
+            val what = listOfNotNull(r?.let { "recording a ride (${vm.fmt().num(it.km, 1)} km so far)" }, n?.let { "on your way to ${it.name}" }).joinToString(" and ")
+            SheetSpec("Carry on your ride?", "Waylink was closed") {
+                Spacer(Modifier.height(12.dp))
+                Txt("You were $what when Waylink was closed. Carry on from here, or end it${if (r != null) " and keep what you rode" else ""}.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(24.dp))
+                Btn("Carry on", { vm.resumeKeptRide(); host.open("tab:ride") }, Modifier.fillMaxWidth(), icon = "play")
+                Spacer(Modifier.height(8.dp))
+                Btn(if (r != null) "End and save" else "End route", { nav.close(); vm.endKeptRide() }, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
             }
         }
         // End asks first (Krishna, 12-13).
@@ -860,7 +874,7 @@ private fun BarCircle(current: Tab, tap: () -> Unit, hold: () -> Unit, plusLabel
     ) {
         androidx.compose.animation.Crossfade(plus, animationSpec = tween(180), label = "circicon") { p ->
             // On Today the round button is search (Krishna, 12-13); Quick actions sit behind More in the bike card.
-            if (p && plusLabel == null && current == Tab.TODAY) app.waylink.ui.today.Magnifier(tint, 25.dp, 2.2.dp)
+            if (p && plusLabel == null && current == Tab.TODAY) app.waylink.ui.today.Magnifier(tint, 26.dp, 2.2.dp, glint = true)
             else Ic(if (p) "plus" else "settings", size = if (p) 26.dp else 25.dp, tint = tint)
         }
     }

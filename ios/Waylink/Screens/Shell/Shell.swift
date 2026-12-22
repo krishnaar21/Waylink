@@ -178,6 +178,12 @@ struct RootView: View {
             if s.onboarded && !s.settings.adFree && Launch.shot == nil { AdMobHost.shared.consentAndStart() }
             if s.settings.adFree { AdMobHost.shared.clear() }
         }
+        // A ride or route cut short by closing the app: ask whether to carry on.
+        .task {
+            guard Launch.shot == nil else { return }
+            try? await Task.sleep(for: .seconds(2.4))
+            if m.s.onboarded && m.keptRide != nil { nav.openSheet("ride-resume") }
+        }
         // A tap on the live turn (lock screen or Dynamic Island) opens the ride (waylink://ride).
         .onOpenURL { u in if u.scheme == "waylink" && u.host == "ride" { nav.page = nil; nav.goTab(.ride) } }
         // CI screenshots: open the screen or sheet asked for at launch.
@@ -543,6 +549,23 @@ func buildSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
             Gap(8)
             Btn("Keep them", kind: .line, fill: true) { nav.close() }
         }
+    case "ride-resume":
+        // Waylink was closed mid-ride (Krishna, 12-22): ask whether to carry on, since iOS can't keep a closed app going.
+        guard let k = m.keptRide else { return nil }
+        let what: String = {
+            var parts: [String] = []
+            if let r = k.rec { parts.append("recording a ride (\(m.fmt().num(r.km, 1)) km so far)") }
+            if let n = k.route { parts.append("on your way to \(n.name)") }
+            return parts.joined(separator: " and ")
+        }()
+        return SheetSpec("Carry on your ride?", "Waylink was closed") {
+            Gap(12)
+            Lead("You were \(what) when Waylink was closed. Carry on from here, or end it\(k.rec != nil ? " and keep what you rode" : "").")
+            Gap(24)
+            Btn("Carry on", icon: "play", fill: true) { nav.close(); m.resumeKeptRide(); nav.goTab(.ride) }
+            Gap(8)
+            Btn(k.rec != nil ? "End and save" : "End route", kind: .soft, fill: true) { nav.close(); m.endKeptRide() }
+        }
     case "nav-end":
         return SheetSpec("End this route?", "Navigation") {
             Gap(12)
@@ -715,7 +738,7 @@ private struct BarCircle: View {
             if !filled { Circle().strokeBorder(c.line, lineWidth: 1) }
             // On Today the round button is search (Krishna, 12-13); Quick actions sit behind More in the bike card.
             Group {
-                if current == .today && plusLabel == nil { Magnifier(color: filled && !c.dark ? c.bg : c.ink, size: 25, line: 2.2) }
+                if current == .today && plusLabel == nil { Magnifier(color: filled && !c.dark ? c.bg : c.ink, size: 26, line: 2.2, glint: true) }
                 else { Ic(plus ? "plus" : "settings", size: plus ? 26 : 25, tint: filled && !c.dark ? c.bg : c.ink) }
             }
             .id(plus).transition(.opacity)
