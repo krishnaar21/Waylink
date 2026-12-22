@@ -41,7 +41,12 @@ public enum Vault {
         s = normalise(s)
         s.onboarded = true; s.glove = []
         s.profile.photo = ownPhoto(s.profile.photo)
-        s.vehicles = s.vehicles.map { var v = $0; v.photo = ownPhoto(v.photo); v.photoSrc = ownPhoto(v.photoSrc); v.parking?.photo = ownPhoto(v.parking?.photo); return v }
+        s.vehicles = s.vehicles.map { old in
+            var v = old
+            v.photo = ownPhoto(old.photo); v.photoSrc = ownPhoto(old.photoSrc)
+            v.parking?.photo = ownPhoto(old.parking?.photo)
+            return v
+        }
         return s
     }
 
