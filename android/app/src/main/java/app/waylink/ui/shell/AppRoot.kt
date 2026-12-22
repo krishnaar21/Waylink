@@ -629,6 +629,24 @@ internal fun buildSheet(key: String, s: AppState, live: Live, vm: AppViewModel, 
                 Btn("Keep them", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
             }
         }
+        // Ride again asks first (Krishna, 12-22): "lat|lng|name", or "||words" to search for.
+        "ride-to" -> arg.split("|", limit = 3).takeIf { it.size == 3 }?.let { parts ->
+            val lat = parts[0].toDoubleOrNull(); val lng = parts[1].toDoubleOrNull(); val name = parts[2]
+            val (head, rest) = app.waylink.ui.rides.placeParts(name)
+            SheetSpec("Ride to $head?", "Ride again") {
+                Spacer(Modifier.height(12.dp))
+                Txt((if (rest.isEmpty()) "" else "$rest. ") + "Waylink plans the way from where you are and sends each turn to your bike.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(24.dp))
+                Btn("Ride with Waylink", {
+                    nav.close()
+                    // Planning takes a few seconds: say so at once, then En route opens when the way is found.
+                    vm.toast("Finding your route to $head…")
+                    if (lat != null && lng != null) vm.rideWithWaylink(lat, lng, name) else vm.rideWithWaylink(name)
+                }, Modifier.fillMaxWidth(), icon = "nav")
+                Spacer(Modifier.height(8.dp))
+                Btn("Not now", nav::close, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+            }
+        }
         // Waylink was ended mid-ride (Krishna, 12-22): ask whether to carry on.
         "ride-resume" -> vm.keptRide()?.let { (r, n) ->
             val what = listOfNotNull(r?.let { "recording a ride (${vm.fmt().num(it.km, 1)} km so far)" }, n?.let { "on your way to ${it.name}" }).joinToString(" and ")

@@ -244,11 +244,15 @@ fun androidx.compose.foundation.layout.ColumnScope.RidesBody(s: AppState, live: 
             app.waylink.ui.components.ListCard(title = "Ride again") {
                 recent.forEachIndexed { i, r ->
                     if (i > 0) app.waylink.ui.components.Hairline(66.dp)
-                    app.waylink.ui.components.ListRow(r.name, "Recent · ride with Waylink", icon = "clock", onClick = { act.rideTo(r.lat, r.lng, r.name) })
+                    // Two lines at most (Krishna, 12-22): the place on top, where it is below. A tap asks first.
+                    val (head, rest) = placeParts(r.name)
+                    app.waylink.ui.components.ListRow(head, rest.ifBlank { "Recent" }, icon = "clock", onClick = { act.sheet("ride-to:${r.lat}|${r.lng}|${r.name}") })
                 }
                 saved.forEachIndexed { i, p ->
                     if (i > 0 || recent.isNotEmpty()) app.waylink.ui.components.Hairline(66.dp)
-                    app.waylink.ui.components.ListRow(p.name, p.address.ifBlank { "Saved place" }, icon = "pin", onClick = { val la = p.lat; val ln = p.lng; if (la != null && ln != null) act.rideTo(la, ln, p.name) else act.rideToQuery(p.address.ifBlank { p.name }) })
+                    app.waylink.ui.components.ListRow(placeParts(p.name).first, placeParts(p.address).first.ifBlank { "Saved place" }, icon = "pin", onClick = {
+                        act.sheet("ride-to:${p.lat ?: ""}|${p.lng ?: ""}|${if (p.lat == null) p.address.ifBlank { p.name } else p.name}")
+                    })
                 }
             }
             Txt("Your rides show up here once you record one.", T.rowSub, W.c.ink3, Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp))
@@ -643,4 +647,10 @@ internal fun StatGrid(cells: List<Triple<String, String, String>>) {
             }
         }
     }
+}
+
+/** "Manukondavaripalem, Chilakaluripet Mandal, Andhra Pradesh" → ("Manukondavaripalem", "Chilakaluripet Mandal, Andhra Pradesh"). */
+fun placeParts(s: String): Pair<String, String> {
+    val p = s.split(",", limit = 2).map { it.trim() }
+    return p.first() to (p.getOrNull(1) ?: "")
 }

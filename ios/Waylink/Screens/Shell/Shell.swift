@@ -549,6 +549,25 @@ func buildSheet(_ key: String, _ x: SheetCtx) -> SheetSpec? {
             Gap(8)
             Btn("Keep them", kind: .line, fill: true) { nav.close() }
         }
+    case "ride-to":
+        // Ride again asks first (Krishna, 12-22): "lat|lng|name", or "||words" to search for.
+        let parts = arg.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 3 else { return nil }
+        let lat = Double(parts[0]), lng = Double(parts[1]), name = parts[2]
+        let (head, rest) = placeParts(name)
+        return SheetSpec("Ride to \(head)?", "Ride again") {
+            Gap(12)
+            Lead(rest.isEmpty ? "Waylink plans the way from where you are and sends each turn to your bike." : "\(rest). Waylink plans the way from where you are and sends each turn to your bike.")
+            Gap(24)
+            Btn("Ride with Waylink", icon: "nav", fill: true) {
+                nav.close()
+                // Planning takes a few seconds: say so at once, then En route opens when the way is found.
+                m.toast("Finding your route to \(head)…")
+                if let lat, let lng { m.rideWithWaylink(lat: lat, lng: lng, name: name) } else { m.rideWithWaylink(query: name) }
+            }
+            Gap(8)
+            Btn("Not now", kind: .soft, fill: true) { nav.close() }
+        }
     case "ride-resume":
         // Waylink was closed mid-ride (Krishna, 12-22): ask whether to carry on, since iOS can't keep a closed app going.
         guard let k = m.keptRide else { return nil }

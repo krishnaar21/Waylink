@@ -77,12 +77,14 @@ struct RidesScreen: View {
                 ListCard(title: "Ride again") {
                     ForEach(Array(recent.enumerated()), id: \.offset) { i, r in
                         if i > 0 { Hairline(start: 66) }
-                        ListRow(r.name, desc: "Recent · ride with Waylink", icon: "clock", onClick: { m.rideWithWaylink(lat: r.lat, lng: r.lng, name: r.name) })
+                        // Two lines at most (Krishna, 12-22): the place on top, where it is below. A tap asks first.
+                        let (head, rest) = placeParts(r.name)
+                        ListRow(head, desc: rest.ifBlank("Recent"), icon: "clock", onClick: { nav.openSheet("ride-to:\(r.lat)|\(r.lng)|\(r.name)") })
                     }
                     ForEach(Array(saved.enumerated()), id: \.offset) { i, p in
                         if i > 0 || !recent.isEmpty { Hairline(start: 66) }
-                        ListRow(p.name, desc: p.address.ifBlank("Saved place"), icon: "pin", onClick: {
-                            if let la = p.lat, let ln = p.lng { m.rideWithWaylink(lat: la, lng: ln, name: p.name) } else { m.rideWithWaylink(query: p.address.ifBlank(p.name)) }
+                        ListRow(placeParts(p.name).0, desc: placeParts(p.address).0.ifBlank("Saved place"), icon: "pin", onClick: {
+                            nav.openSheet("ride-to:\(p.lat.map { "\($0)" } ?? "")|\(p.lng.map { "\($0)" } ?? "")|\(p.lat == nil ? p.address.ifBlank(p.name) : p.name)")
                         })
                     }
                 }
@@ -609,4 +611,10 @@ struct Sketch: View {
         }
         .accessibilityHidden(true)
     }
+}
+
+/// "Manukondavaripalem, Chilakaluripet Mandal, Andhra Pradesh" → ("Manukondavaripalem", "Chilakaluripet Mandal, Andhra Pradesh").
+func placeParts(_ s: String) -> (String, String) {
+    let p = s.split(separator: ",", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
+    return (p.first ?? s, p.count > 1 ? p[1] : "")
 }
