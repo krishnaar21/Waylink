@@ -247,6 +247,7 @@ def leather():
 
     # The W: a padded strap of lighter hide, edges burnished, sewn down both sides.
     R = 20.5
+    under = None
     for lo, hi in ((0, SPLIT), (SPLIT, LEN)):
         side, along = strand(lo, hi, 34)
         w = R * (.42 + .58 * smooth(-6, 74, along))        # keeps the logo's tapered start
@@ -271,7 +272,8 @@ def leather():
         for x, y, t in sts:
             thread(th, tc, x, y, t, 7.4, 3.3, '#C9A26A', '#FFF3D8')
         c = sew(c, th, tc)
-        col = cast(col, a, '#140601', .72)
+        col = cast(col, a, '#140601', .72, under)
+        under = a
         col = over(col, c, a)
     return col
 
@@ -301,8 +303,14 @@ def sew(col, th, tc):
     return over(col, tc * np.clip(lit, 0, 1.35)[..., None], blur(a, .3))
 
 
-def cast(col, a, color, k):
-    """Contact shadow plus a wider soft one."""
+SPOT = int(np.searchsorted(PS, SPLIT))
+JOIN = smooth(46, 22, np.hypot(U - PX[SPOT], V - PY[SPOT]))
+
+
+def cast(col, a, color, k, under=None):
+    """Contact shadow plus a wider soft one. No shadow falls on the first half (under) where the two halves join."""
+    if under is not None:
+        k = k * (1 - under * JOIN)
     col = shade(col, blur(shift(a, .8, 3), 2.4) * k * .75, color)
     return shade(col, blur(shift(a, 2, 10), 9) * k * .75, color)
 
@@ -376,6 +384,7 @@ def wool():
     R = 21.5
     tx, ty = np.gradient(PX), np.gradient(PY)
     tang = np.arctan2(ty, tx)
+    under = None
     for n, (lo, hi) in enumerate(((0, SPLIT), (SPLIT, LEN))):
         side, along = strand(lo, hi, 36)
         joint = (along <= SPLIT + .2) if n == 0 else (along >= SPLIT - .2)
@@ -388,7 +397,8 @@ def wool():
         lit, _ = light(h, amb=.46)
         k = ramp(.18 + .42 * ply + .42 * f, (0, '#BE9560'), (.5, '#F0D9B2'), (1, '#FFF3DC'))
         k = shade(k, (1 - smooth(0, .4, ply)) * .42, '#7A5228') * np.stack([np.clip(lit, 0, 1.2) ** g for g in (.8, .95, 1.12)], -1)
-        c = cast(c, a, '#1A0304', .74)
+        c = cast(c, a, '#1A0304', .74, under)
+        under = a
         c = over(c, k, a)
         idx = np.flatnonzero((PS >= lo) & (PS <= hi))
 
@@ -465,6 +475,7 @@ def chrome():
     soft = np.ones(61) / 61                                # smooth the tangent, so the reflection never jumps
     tx, ty = (np.convolve(np.pad(np.gradient(q), 30, 'edge'), soft, 'valid') for q in (PX, PY))
     k = np.hypot(tx, ty)
+    under = None
     for lo, hi in ((0, SPLIT), (SPLIT, LEN)):
         side, along = strand(lo, hi, 34)
         i = np.clip((along * 2).astype(int), 0, len(PS) - 1)
@@ -481,7 +492,8 @@ def chrome():
                  (.53, '#AEB6C0'), (.66, '#F4F7FA'), (.80, '#FFFFFF'), (.92, '#B9C2CD'), (1, '#7D8691'))
         m = shade(m, 1 - smooth(0, 2.2, q), '#0E1116')
         m = over(m, np.ones_like(m), np.exp(-((end - .6) / 1.3) ** 2) * .55 * (hi == LEN))
-        col = cast(col, a, '#07090C', .8)
+        col = cast(col, a, '#07090C', .8, under)
+        under = a
         col = over(col, m, a)
     return col
 
