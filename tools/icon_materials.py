@@ -1,4 +1,4 @@
-"""Leather, Wool and Chrome app icons, built as lit height maps so the grain, plies and stitches catch real light.
+"""Leather, Wool, Chrome, Road and Carbon app icons, built as lit height maps so the grain, plies and stitches catch real light.
 
 Called by tools/app_icons.mjs: python3 tools/icon_materials.py <out dir>
 Writes one PNG per material, each covering -190..702 of the 512 tile at 2 px per unit
@@ -498,6 +498,165 @@ def chrome():
     return col
 
 
+def halves(R, taper, reach):
+    """The two halves of the W, lower one first: side, along, half width, distance to the end, edge distance, mask."""
+    for n, (lo, hi) in enumerate(((0, SPLIT), (SPLIT, LEN))):
+        side, along = strand(lo, hi, reach)
+        w = R * (.42 + .58 * smooth(-6, 74, along)) if taper else np.full_like(along, R)
+        end = LEN - along if n else along
+        joint = (along >= SPLIT - .2) if n else (along <= SPLIT + .2)
+        q = np.minimum(w - np.abs(side), end + 2)
+        yield n, side, along, w, end, q, np.clip(q * S + .5, 0, 1) * joint, joint
+
+
+# ---------- road ----------
+def crossing():
+    """How far along the upper half the W crosses itself."""
+    a, b = np.flatnonzero(PS < SPLIT - 60), np.flatnonzero(PS > SPLIT + 60)
+    d = np.hypot(PX[b][:, None] - PX[a], PY[b][:, None] - PY[a])
+    return PS[b[np.unravel_index(d.argmin(), d.shape)[0]]]
+
+
+def trees(col):
+    """Round crowns seen from above, in loose groves away from the road, with shadows falling down and right."""
+    r = np.random.default_rng(21)
+    spots = []
+    for _ in range(9000):
+        x, y = r.uniform(-190, 702, 2)
+        size = 5.5 + 8 * r.random() ** 1.6
+        grove = float(fbm(np.array([x / 85 + 5]), np.array([y / 85 + 3]), 2)[0])
+        if grove < .575 and r.random() > .004 or np.hypot(PX - x, PY - y).min() < 40 + size:
+            continue
+        if any(np.hypot(x - a, y - b) < (size + c) * .74 for a, b, c in spots):
+            continue
+        spots.append((x, y, size))
+    spots.sort(key=lambda t: t[1])
+    H, T, M_ = np.zeros((N, N), np.float32), np.zeros((N, N), np.float32), np.zeros((N, N), np.float32)
+    lump = fbm(U / 2.6, V / 2.6, 3) - .5
+    leaf = noise(U / 1.3, V / 1.3)
+    for x, y, c in spots:
+        a0, a1 = (int(np.clip((q + OFF - c * 1.4) * S, 0, N)) for q in (y, y + 2.8 * c))
+        b0, b1 = (int(np.clip((q + OFF - c * 1.4) * S, 0, N)) for q in (x, x + 2.8 * c))
+        sl = np.s_[a0:a1, b0:b1]
+        d = np.hypot(U[sl] - x, V[sl] - y) / c + lump[sl] * .55
+        h = np.sqrt(np.clip(1 - d * d, 0, 1)) * c * .95
+        t = h > H[sl]
+        H[sl] = np.where(t, h, H[sl])
+        T[sl] = np.where(t, r.random(), T[sl])
+        M_[sl] = np.maximum(M_[sl], np.clip((1 - d) * c * S * .5, 0, 1))
+    shadow = np.zeros((N, N), np.float32)
+    for k in range(1, 9):
+        shadow = np.maximum(shadow, shift(M_, k * .9, k * 1.35) * (1 - k * .03))
+    col = shade(col, blur(shadow, .8) * .5 * (1 - M_), '#16260A')
+    lit, _ = light(H * .8 + lump * 2.6 + leaf * .7, amb=.42)
+    c = ramp(.25 + .4 * T + .35 * leaf, (0, '#27471F'), (.5, '#426B2D'), (1, '#7A9A45')) * np.clip(lit, 0, 1.5)[..., None]
+    return over(col, c, M_)
+
+
+def road():
+    hills, mid, fine = fbm(U / 150 + 3, V / 150 + 8, 2), fbm(U / 34, V / 34, 3), fbm(U / 2.4, V / 2.4, 2)
+    lit, _ = light(hills * 62 + mid * 5 + fine * .75, amb=.45)
+    col = ramp(.12 + .75 * mid + .22 * (fine - .5), (0, '#7C9650'), (.45, '#9DB163'), (.75, '#BFC47E'), (1, '#DCD29A')) * lit[..., None]
+    col = col * (1.1 - .16 * smooth(-60, 560, V) - .12 * smooth(200, 430, np.hypot(U - 220, V - 200)))[..., None]
+    col = trees(col)
+    R, X = 23.5, crossing()
+    grit, patch = fbm(U / 1.0, V / 1.0, 2), fbm(U / 46 + 9, V / 46, 3)
+    gravel = ramp(.35 + .55 * grit, (0, '#B5A070'), (1, '#EADDB2')) * np.clip(light(grit * 1.4)[0], 0, 1.3)[..., None]
+    under = None
+    for n, side, along, w, end, q, a, joint in halves(R, False, 46):
+        span = smooth(58, 46, np.abs(along - X)) if n else np.zeros_like(along)      # where the road becomes a flyover
+        verge = np.clip((q + 5.5 + 4 * (fbm(U / 6, V / 6, 2) - .5)) / 3, 0, 1) * joint * (np.abs(side) < 45)
+        keep = 1 if under is None else 1 - np.maximum(under, 0) * 1.0
+        col = over(col, gravel, verge * keep * (1 - span) * .95)
+        deck = np.clip((q + 4.4) * S + .5, 0, 1) * joint * (span > .5)
+        if n:
+            lift = np.maximum(deck, a * (span > .5))
+            for d, b, k in ((3, 1.6, .5), (8, 4, .55), (13, 8, .4)):
+                col = shade(col, blur(shift(lift, d * .62, d), b) * k * (1 - JOIN * under), '#0B0F08')
+        # Tarmac: fine stone, paler where tyres have polished it, a slight crown.
+        track = np.exp(-((np.abs(side) - 11) / 4) ** 2)
+        tar = ramp(.36 + .30 * (grit - .5) + .22 * (patch - .5) + .10 * track, (0, '#202328'), (.5, '#44484F'), (1, '#7C8087'))
+        crown = np.sqrt(np.clip(1 - (side / (w * 1.15)) ** 2, 0, 1)) * 5
+        tar = tar * light(grit * .7 + crown, amb=.55)[0][..., None]
+        worn = .86 + .14 * smooth(.25, .5, grit)
+        edge = np.clip((1.15 - np.abs(np.abs(side) - (w - 4))) * S + .5, 0, 1) * np.clip((end - 1) * S, 0, 1)
+        ph = (along - X) % 34 if n else (along + 2) % 34
+        dash = np.clip((2.1 - np.abs(side)) * S + .5, 0, 1) * np.clip((9.5 - np.abs(ph - 17)) * S + .5, 0, 1) * (end > 5)
+        tar = over(tar, np.broadcast_to(rgb('#FBFAF4'), tar.shape), edge * worn)
+        tar = over(tar, np.broadcast_to(rgb('#FFC629'), tar.shape), dash * worn)
+        if n:
+            # Concrete parapets, lit on the side facing the sun.
+            wall = np.clip((q + 4.4) / 4.4, 0, 1)
+            h = np.where(q < 0, np.minimum(wall, 1 - wall) * 5, 0)
+            con = ramp(.62 + .3 * (grit - .5), (0, '#8F8C82'), (1, '#F3F0E4')) * np.clip(light(h, amb=.5)[0], 0, 1.35)[..., None]
+            col = over(col, con, deck * (1 - a))
+        col = over(col, tar, a)
+        if n:
+            col = shade(col, a * (span > .5) * smooth(3.2, 0, q) * .45)
+        under = a
+    return col
+
+
+# ---------- carbon ----------
+def carbon():
+    # 2x2 twill: every tow runs over two and under two, one step along on each row.
+    p = 11.5
+    i, j = np.floor(U / p), np.floor(V / p)
+    fx, fy, k = U / p - i, V / p - j, (i + j) % 4
+    up = k < 2                                             # the upright tow is on top here
+    along = np.where(up, (k + fy) / 2, (k - 2 + fx) / 2)
+    across = np.where(up, fx, fy)
+    lane = np.where(up, i, j)
+    bow = np.sin(np.pi * np.clip(along, 0, 1)) ** .55
+    fib = .6 * noise(np.where(up, U, V) * 1.9, np.where(up, V, U) * .05 + lane * 9) + .4 * noise(np.where(up, U, V) * 4.3, np.where(up, V, U) * .08 + lane * 5)
+    # Fibres mirror light across themselves, so the two directions brighten in different places.
+    t = (U * .62 + V * .78) / 512
+    a1 = np.exp(-((t - .30 + (along - .5) * .20) / .30) ** 2)
+    a2 = np.exp(-((t - .92 + (along - .5) * .20) / .30) ** 2)
+    sheen = np.where(up, .20 + .74 * a1 + .16 * a2, .10 + .16 * a1 + .62 * a2)
+    gap = (.45 + .55 * smooth(0, .12, np.minimum(across, 1 - across))) * (.45 + .55 * bow)
+    b = sheen * gap * (.74 + .52 * (fib - .1))
+    col = ramp(b, (0, '#06070A'), (.25, '#1D2025'), (.55, '#4B5058'), (1, '#B9C0CA'))
+    # Lacquer: a soft window reflected across the top, and a darker rim.
+    arc = V + (U - 200) ** 2 / 1500 - 150
+    gloss = smooth(34, -34, arc) * (.10 + .10 * smooth(200, -120, V))
+    col = 1 - (1 - np.clip(col, 0, 1)) * (1 - gloss[..., None] * rgb('#DDE8FF'))
+    col = col * (1.06 - .42 * smooth(210, 470, np.hypot(U - 230, V - 220)))[..., None]
+
+    # The W: cut from a red anodised plate. Brushed top, bright chamfers, and a visible thickness.
+    soft = np.ones(61) / 61
+    tx, ty = (np.convolve(np.pad(np.gradient(q), 30, 'edge'), soft, 'valid') for q in (PX, PY))
+    m = np.hypot(tx, ty)
+    under = None
+    for n, side, along, w, end, q, a, joint in halves(21.5, True, 40):
+        ix = np.clip((along * 2).astype(int), 0, len(PS) - 1)
+        nx, ny = -(ty / m)[ix] * np.sign(side), (tx / m)[ix] * np.sign(side)
+        cut = end + 2 < w - np.abs(side)                   # the square ends have their own chamfer
+        dirn = 1 if n else -1
+        nx, ny = np.where(cut, (tx / m)[ix] * dirn, nx), np.where(cut, (ty / m)[ix] * dirn, ny)
+        face = nx * -.5 + ny * -.86
+        keep = 1 if under is None else 1 - under * JOIN
+        body = a.copy()
+        for d in range(1, 15):
+            body = np.maximum(body, shift(a, d * .10, d * .5))
+        col = cast(col, body, '#000000', .95, under)
+        depth = np.clip(body - a, 0, 1) * keep
+        col = over(col, ramp(.62 - .5 * blur(1 - a, 2), (0, '#2C0206'), (1, '#8E0C16')), depth)
+        # Brushed along its length: the top flares where the brushing turns square to the light.
+        ang = np.arctan2(ty, tx)[ix]
+        flare = np.abs(np.cos(ang - 2.45)) ** 5
+        brush = noise(side * 3.4 + 40, along * .035) * .6 + noise(side * 7 + 9, along * .06) * .4
+        top = ramp(.30 + .46 * flare + .20 * (brush - .5) - .10 * side / w, (0, '#7A0710'), (.35, '#C4101C'), (.65, '#F0353A'), (1, '#FFA79A'))
+        cham = ramp((face + 1) / 2, (0, '#4A0308'), (.35, '#8C0A14'), (.6, '#E8343A'), (.82, '#FFB9AC'), (1, '#FFF1EA'))
+        c = np.clip(np.minimum(w * .30, 5.2), 1.5, 9)
+        top = over(top, cham, np.clip((c - q) * S + .5, 0, 1))
+        top = shade(top, np.exp(-((q - c) / .55) ** 2) * .28, '#3A0206')
+        col = over(col, top, a)
+        under = a
+    return col
+
+
 if __name__ == '__main__':
-    for name in sys.argv[2:] or ['leather', 'wool', 'chrome']:
-        save({'leather': leather, 'wool': wool, 'chrome': chrome}[name](), f'{sys.argv[1]}/{name}.png')
+    made = {'leather': leather, 'wool': wool, 'chrome': chrome, 'road': road, 'carbon': carbon}
+    for name in sys.argv[2:] or made:
+        save(made[name](), f'{sys.argv[1]}/{name}.png')

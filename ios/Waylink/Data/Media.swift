@@ -98,7 +98,7 @@ enum StickerMaker {
 
 /// Switches the Home Screen icon, like the web app's icon choice (ICON_STYLES). "classic" follows the accent colour.
 enum AppIcon {
-    static let STYLES = [("classic", "Classic"), ("chrome", "Chrome"), ("leather", "Leather"), ("ascii", "ASCII"), ("wool", "Wool"), ("stitch", "Stitch")]
+    static let STYLES = [("classic", "Classic"), ("chrome", "Chrome"), ("leather", "Leather"), ("ascii", "ASCII"), ("wool", "Wool"), ("stitch", "Stitch"), ("road", "Road"), ("carbon", "Carbon")]
     private static let ACCENTS = ["rust", "wine", "blue", "slate", "amber", "mint"]
 
     /// The icon key for a style and accent: "chrome", or "classic_wine".
