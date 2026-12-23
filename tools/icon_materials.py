@@ -517,84 +517,148 @@ def crossing():
     return PS[b[np.unravel_index(d.argmin(), d.shape)[0]]]
 
 
-def trees(col):
-    """Round crowns seen from above, in loose groves away from the road, with shadows falling down and right."""
-    r = np.random.default_rng(21)
-    spots = []
-    for _ in range(9000):
-        x, y = r.uniform(-190, 702, 2)
-        size = 5.5 + 8 * r.random() ** 1.6
-        grove = float(fbm(np.array([x / 85 + 5]), np.array([y / 85 + 3]), 2)[0])
-        if grove < .575 and r.random() > .004 or np.hypot(PX - x, PY - y).min() < 40 + size:
+def sunlight(h, elev=.62, reach=46):
+    """Shadows cast by a height map, sun from the upper left. 1 = lit."""
+    lit = np.ones((N, N), np.float32)
+    d = 1.0
+    while d < reach:
+        lit = np.minimum(lit, np.clip(1 - (shift(h, d * .55, d * .83) - h - d * elev) / (.6 + d * .05), 0, 1))
+        d *= 1.09
+        d += .35
+    return lit
+
+
+def forest(road_d, h, col):
+    """A closed canopy photographed from above: thousands of crowns of mixed kinds, sizes and greens."""
+    r = np.random.default_rng(33)
+    clump = 1 - np.minimum(worley(U / 2.7 + 40, V / 2.7 + 11)[0], 1)        # leaf clusters
+    twig = 1 - np.minimum(worley(U / 1.15 + 3, V / 1.15 + 70)[0], 1)
+    warp = fbm(U / 5, V / 5, 3) - .5
+    kinds = [rgb(c) for c in ('#42542B', '#4B5A2E', '#3A4C2A', '#56602F', '#37492D', '#626334', '#46522D')]
+    # Candidate spots on a jittered grid, big crowns first.
+    g = 5.4
+    q = np.mgrid[-196:708:g, -196:708:g].reshape(2, -1).T + r.uniform(-g * .6, g * .6, (len(np.arange(-196, 708, g)) ** 2, 2))
+    size = 4.2 + 7.2 * r.random(len(q)) ** 2.2
+    stand = fbm(q[:, 0] / 70 + 4, q[:, 1] / 70 + 2, 2)      # stands of older and younger trees
+    size *= .72 + .75 * stand
+    order = np.argsort(-size)
+    kept = np.empty((0, 3))
+    for (x, y), c in zip(q[order], size[order]):
+        d, i = (lambda e: (e.min(), e.argmin()))(np.hypot(PX - x, PY - y))
+        gap = 18.5 + c * .50 + 3.5 * float(noise(np.array([x / 16]), np.array([y / 16]))[0])
+        if i < 2 or i > len(PX) - 3:
+            gap = c * .55                                  # let the road run in under the trees at both ends
+        if d < gap:
             continue
-        if any(np.hypot(x - a, y - b) < (size + c) * .74 for a, b, c in spots):
+        if len(kept) and (np.hypot(kept[:, 0] - x, kept[:, 1] - y) < (kept[:, 2] + c) * .56).any():
             continue
-        spots.append((x, y, size))
-    spots.sort(key=lambda t: t[1])
-    H, T, M_ = np.zeros((N, N), np.float32), np.zeros((N, N), np.float32), np.zeros((N, N), np.float32)
-    lump = fbm(U / 2.6, V / 2.6, 3) - .5
-    leaf = noise(U / 1.3, V / 1.3)
-    for x, y, c in spots:
-        a0, a1 = (int(np.clip((q + OFF - c * 1.4) * S, 0, N)) for q in (y, y + 2.8 * c))
-        b0, b1 = (int(np.clip((q + OFF - c * 1.4) * S, 0, N)) for q in (x, x + 2.8 * c))
+        kept = np.vstack([kept, (x, y, c)])
+    for x, y, c in kept[np.argsort(kept[:, 2])]:
+        m = c * 1.35
+        a0, a1, b0, b1 = (int(np.clip((v + OFF) * S, 0, N)) for v in (y - m, y + m, x - m, x + m))
+        if a1 <= a0 or b1 <= b0:
+            continue
         sl = np.s_[a0:a1, b0:b1]
-        d = np.hypot(U[sl] - x, V[sl] - y) / c + lump[sl] * .55
-        h = np.sqrt(np.clip(1 - d * d, 0, 1)) * c * .95
-        t = h > H[sl]
-        H[sl] = np.where(t, h, H[sl])
-        T[sl] = np.where(t, r.random(), T[sl])
-        M_[sl] = np.maximum(M_[sl], np.clip((1 - d) * c * S * .5, 0, 1))
-    shadow = np.zeros((N, N), np.float32)
-    for k in range(1, 9):
-        shadow = np.maximum(shadow, shift(M_, k * .9, k * 1.35) * (1 - k * .03))
-    col = shade(col, blur(shadow, .8) * .5 * (1 - M_), '#16260A')
-    lit, _ = light(H * .8 + lump * 2.6 + leaf * .7, amb=.42)
-    c = ramp(.25 + .4 * T + .35 * leaf, (0, '#27471F'), (.5, '#426B2D'), (1, '#7A9A45')) * np.clip(lit, 0, 1.5)[..., None]
-    return over(col, c, M_)
+        sq, an = r.uniform(.82, 1.18), r.uniform(0, 3.1)
+        dx, dy = U[sl] - x, V[sl] - y
+        ex, ey = (dx * np.cos(an) + dy * np.sin(an)) * sq, (dy * np.cos(an) - dx * np.sin(an)) / sq
+        d = np.hypot(ex, ey) / c + warp[sl] * .95
+        fir = r.random() < .22
+        top = c * (1.5 if fir else .95) + r.uniform(4, 9)
+        if fir:
+            ray = np.abs(np.cos(np.arctan2(ey, ex) * 4.5 + x)) * .22
+            z = top - np.clip(d + ray * d, 0, 2) * c * 1.35 + twig[sl] * 1.3
+        else:
+            z = top - np.clip(d, 0, 2) ** 2.3 * c * .95 + clump[sl] * 1.5 + twig[sl] * 1.0
+        t = (d < 1) & (z > h[sl])
+        h[sl] = np.where(t, z, h[sl])
+        k = kinds[r.integers(len(kinds))] * (.7 if fir else 1) * r.uniform(.82, 1.2)
+        k = k * (.72 + .36 * clump[sl] + .26 * twig[sl])[..., None]
+        col[sl] = np.where(t[..., None], k, col[sl])
+    return h, col
 
 
 def road():
-    hills, mid, fine = fbm(U / 150 + 3, V / 150 + 8, 2), fbm(U / 34, V / 34, 3), fbm(U / 2.4, V / 2.4, 2)
-    lit, _ = light(hills * 62 + mid * 5 + fine * .75, amb=.45)
-    col = ramp(.12 + .75 * mid + .22 * (fine - .5), (0, '#7C9650'), (.45, '#9DB163'), (.75, '#BFC47E'), (1, '#DCD29A')) * lit[..., None]
-    col = col * (1.1 - .16 * smooth(-60, 560, V) - .12 * smooth(200, 430, np.hypot(U - 220, V - 200)))[..., None]
-    col = trees(col)
-    R, X = 23.5, crossing()
-    grit, patch = fbm(U / 1.0, V / 1.0, 2), fbm(U / 46 + 9, V / 46, 3)
-    gravel = ramp(.35 + .55 * grit, (0, '#B5A070'), (1, '#EADDB2')) * np.clip(light(grit * 1.4)[0], 0, 1.3)[..., None]
-    under = None
-    for n, side, along, w, end, q, a, joint in halves(R, False, 46):
-        span = smooth(58, 46, np.abs(along - X)) if n else np.zeros_like(along)      # where the road becomes a flyover
-        verge = np.clip((q + 5.5 + 4 * (fbm(U / 6, V / 6, 2) - .5)) / 3, 0, 1) * joint * (np.abs(side) < 45)
-        keep = 1 if under is None else 1 - np.maximum(under, 0) * 1.0
-        col = over(col, gravel, verge * keep * (1 - span) * .95)
-        deck = np.clip((q + 4.4) * S + .5, 0, 1) * joint * (span > .5)
+    R, X = 17.5, crossing()
+    fine, mid, slow = fbm(U / 1.3, V / 1.3, 3), fbm(U / 9, V / 9, 3), fbm(U / 60, V / 60, 3)
+    # Forest floor and a ragged verge of dry grass and dust.
+    d = np.full((N, N), 1e3, np.float32)
+    parts = list(halves(R, False, 60))
+    for p in parts:
+        d = np.where(p[7] & (np.abs(p[1]) < d), np.abs(p[1]), d)
+    col = ramp(.25 + .5 * mid + .4 * (fine - .5), (0, '#1C2115'), (.5, '#333620'), (1, '#5A5233'))
+    verge = np.clip((R + 6.5 + 13 * (fbm(U / 13, V / 13, 3) - .5) - d) / 5 + (fine - .5) * 1.4, 0, 1)
+    col = over(col, ramp(.2 + .6 * mid + .5 * (fine - .5), (0, '#5F5B36'), (.5, '#8B7F52'), (1, '#B7A67A')), verge)
+    h = fine * 1.2 + mid * 1.5
+    h, col = forest(d, h, col)
+    gloss = np.zeros((N, N), np.float32)
+    ragged = (fbm(U / 3.2, V / 3.2, 3) - .5) * 2.6
+    for n, side, along, w, end, q, a, joint in parts:
+        span = smooth(40, 34, np.abs(along - X)) if n else np.zeros_like(along)
+        e = q + ragged * (1 - span) - .4
+        m = np.clip(e * S * .8 + .5, 0, 1) * joint
+        # Sun-bleached tarmac: dark wheel tracks, repairs, cracks and dust creeping in from the sides.
+        track = np.exp(-((np.abs(np.abs(side) - 8.2) - 3.1) / 1.5) ** 2)
+        streak = noise(side * 1.5 + 30, along * .035) - .5
+        patch = smooth(.60, .62, noise(along / 27 + 5, np.floor(side / 8.75) * 3.3 + 8)) * (np.abs(side) < 16)
+        crack = np.exp(-((worley(U / 15 + warpx(U, V), V / 15 + warpx(V, U))[1] - worley(U / 15 + warpx(U, V), V / 15 + warpx(V, U))[0]) / .022) ** 2) * smooth(.45, .6, slow)
+        t = .52 + .26 * (fine - .5) + .30 * (slow - .5) + .22 * streak - .13 * track - .13 * patch - .16 * crack
+        tar = ramp(t, (0, '#55575A'), (.5, '#8B8C8C'), (1, '#B4B2AC'))
+        dust = smooth(5.5, 0, e) * (.25 + .75 * mid) * (1 - span)
+        tar = over(tar, ramp(fine, (0, '#8F825C'), (1, '#BDAD84')), np.clip(dust, 0, 1) * .75)
+        worn = smooth(.30, .56, fine * .55 + mid * .5)
+        paint = np.clip((.75 - np.abs(np.abs(side) - (w - 2.7))) * S + .5, 0, 1) * .9
+        ph = (along - X + 11) % 22
+        dash = np.clip((.95 - np.abs(side)) * S + .5, 0, 1) * np.clip((6.2 - np.abs(ph - 11)) * S + .5, 0, 1)
+        tar = over(tar, np.broadcast_to(rgb('#EDEBE2'), tar.shape), np.maximum(paint, dash) * (.45 + .55 * worn) * .92)
+        z = 1.2 + 12 * smooth(100, 30, np.abs(along - X)) if n else np.full_like(h, 1.2)
+        low = m * (h < 9.5 if n == 0 else np.maximum(h < 9.5, smooth(100, 30, np.abs(along - X)) > .25))   # crowns that lean over the road stay on top
         if n:
-            lift = np.maximum(deck, a * (span > .5))
-            for d, b, k in ((3, 1.6, .5), (8, 4, .55), (13, 8, .4)):
-                col = shade(col, blur(shift(lift, d * .62, d), b) * k * (1 - JOIN * under), '#0B0F08')
-        # Tarmac: fine stone, paler where tyres have polished it, a slight crown.
-        track = np.exp(-((np.abs(side) - 11) / 4) ** 2)
-        tar = ramp(.36 + .30 * (grit - .5) + .22 * (patch - .5) + .10 * track, (0, '#202328'), (.5, '#44484F'), (1, '#7C8087'))
-        crown = np.sqrt(np.clip(1 - (side / (w * 1.15)) ** 2, 0, 1)) * 5
-        tar = tar * light(grit * .7 + crown, amb=.55)[0][..., None]
-        worn = .86 + .14 * smooth(.25, .5, grit)
-        edge = np.clip((1.15 - np.abs(np.abs(side) - (w - 4))) * S + .5, 0, 1) * np.clip((end - 1) * S, 0, 1)
-        ph = (along - X) % 34 if n else (along + 2) % 34
-        dash = np.clip((2.1 - np.abs(side)) * S + .5, 0, 1) * np.clip((9.5 - np.abs(ph - 17)) * S + .5, 0, 1) * (end > 5)
-        tar = over(tar, np.broadcast_to(rgb('#FBFAF4'), tar.shape), edge * worn)
-        tar = over(tar, np.broadcast_to(rgb('#FFC629'), tar.shape), dash * worn)
-        if n:
-            # Concrete parapets, lit on the side facing the sun.
-            wall = np.clip((q + 4.4) / 4.4, 0, 1)
-            h = np.where(q < 0, np.minimum(wall, 1 - wall) * 5, 0)
-            con = ramp(.62 + .3 * (grit - .5), (0, '#8F8C82'), (1, '#F3F0E4')) * np.clip(light(h, amb=.5)[0], 0, 1.35)[..., None]
-            col = over(col, con, deck * (1 - a))
-        col = over(col, tar, a)
-        if n:
-            col = shade(col, a * (span > .5) * smooth(3.2, 0, q) * .45)
-        under = a
-    return col
+            rail = np.clip(blur(np.clip((q + 1.7) * S + .5, 0, 1) * joint, .5) * 1.6 - .3, 0, 1) * smooth(.3, .6, span) * (1 - m)
+            col = over(col, ramp(.5 + fine - .5, (0, '#A19E94'), (1, '#D8D4C8')), rail)
+            h = h * (1 - rail) + 13.9 * rail
+        col = over(col, tar, low)
+        h = np.where(low > .5, z + fine * .25, h)
+    for s0, lane, body, ln, wd in ((118, 5.2, '#E9E9E6', 9.4, 4.3), (438, -5.0, '#A8281F', 8.8, 4.2), (612, 5.0, '#2B3138', 9.4, 4.3), (690, -5.2, '#D9DADA', 13.5, 5.0)):
+        col, h, gloss = car(col, h, gloss, s0, lane, body, ln, wd, 13.2 if abs(s0 - X) < 34 else 1.2)
+    sun = blur(sunlight(blur(h, .3)), .3)
+    lam, _ = light(blur(h, .28), amb=0, L=(-.44, -.66, .62))
+    ao = np.exp(-np.clip(blur(h, 3) - h, 0, None) / 5) * .55 + np.exp(-np.clip(blur(h, 10) - h, 0, None) / 9) * .45
+    # Warm sun, cool sky fill in the shade, worked out in linear light like a camera sees it.
+    c = np.clip(col, 0, 1) ** 2.2
+    flat = .62 / np.sqrt(.44 ** 2 + .66 ** 2 + .62 ** 2)
+    c = c * (np.clip(lam / flat, 0, 1.8) * sun)[..., None] * np.array([1.16, 1.06, .90]) + c * (ao * .30)[..., None] * np.array([.80, .97, 1.2])
+    c += (gloss * sun)[..., None] * .5
+    # What a lens and some air do to it.
+    haze = .012 + .02 * smooth(560, -80, V)
+    c = over(c, np.broadcast_to(rgb('#C3CFD2'), c.shape), haze)
+    c = np.clip(c, 0, None)
+    c = np.clip(c * (1 + c / 1.5) / (1 + c), 0, 1) ** (1 / 2.2)     # soft highlight roll-off
+    c = np.stack([blur(c[..., k], .28) for k in range(3)], -1)
+    c *= (1.05 - .22 * smooth(230, 470, np.hypot(U - 240, V - 236)))[..., None]
+    return c + (rng.normal(size=(N, N, 1)) * .012).astype(np.float32)
+
+
+def warpx(x, y):
+    return (fbm(x / 9 + 60, y / 9, 3) - .5) * 1.1
+
+
+def car(col, h, gloss, s0, lane, body, ln, wd, z):
+    i = min(int(np.searchsorted(PS, s0)), len(PS) - 4)
+    tx, ty = PX[i + 3] - PX[i - 3], PY[i + 3] - PY[i - 3]
+    k = np.hypot(tx, ty)
+    tx, ty = tx / k, ty / k
+    cx, cy = PX[i] - ty * lane, PY[i] + tx * lane
+    a, b = (U - cx) * tx + (V - cy) * ty, -(U - cx) * ty + (V - cy) * tx
+    box = lambda x0, hl, hw, r: np.hypot(np.maximum(np.abs(a - x0) - hl + r, 0), np.maximum(np.abs(b) - hw + r, 0)) - r
+    shell, cabin, roof = box(0, ln / 2, wd / 2, 1.2), box(-.4, ln * .31, wd * .42, .9), box(-.6, ln * .18, wd * .36, .7)
+    m = lambda q: np.clip(-q * S + .5, 0, 1)
+    col = over(col, np.broadcast_to(rgb(body) * .95, col.shape), m(shell))
+    col = over(col, np.broadcast_to(rgb('#15191D'), col.shape), m(cabin))
+    col = over(col, np.broadcast_to(rgb(body), col.shape), m(roof))
+    h = np.where(shell < 0, z + 1.9, h)
+    h = np.where(cabin < 0, z + 1.9 + np.clip(-cabin * 1.4, 0, 1.4), h)
+    return col, h, np.maximum(gloss, m(roof) * .18)
 
 
 # ---------- carbon ----------
