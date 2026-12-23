@@ -80,8 +80,9 @@ ${blur('ss', 1.1)}<filter id="slub" filterUnits="userSpaceOnUse" ${FULL}><feTurb
 ${round({ hi: '#C9D2E4', hiA: 0.36, sh: '#3A3324', shA: 0.55, t: T2.replace('256', '261') }, stitches('#1F2126', 3.7))}
 <g transform="translate(-.5 -.7)" opacity=".6">${stitches('#9AA1B0', 0.9)}</g>`,
 };
-// Chrome, Leather and Wool are lit height maps (tools/icon_materials.py) covering -190..702.
-for (const k of ['chrome', 'leather', 'wool']) ART[k] = () => `<image x="-190" y="-190" width="892" height="892" href="data:image/png;base64,${fs.readFileSync(path.join(tmp, k + '.png')).toString('base64')}"/>`;
+const MATERIALS = ['chrome', 'leather', 'wool', 'road', 'carbon'];
+// These are lit height maps (tools/icon_materials.py) covering -190..702.
+for (const k of MATERIALS) ART[k] = () => `<image x="-190" y="-190" width="892" height="892" href="data:image/png;base64,${fs.readFileSync(path.join(tmp, k + '.png')).toString('base64')}"/>`;
 for (const [k, c] of Object.entries(CLASSIC)) ART['classic_' + k] = () => classic(c);
 
 const only = process.argv.slice(2);
@@ -98,7 +99,7 @@ const json = (f, o) => fs.writeFileSync(f, JSON.stringify({ ...o, info: { author
 const A = 512 * 108 / 62, ANDROID = `${256 - A / 2} ${256 - A / 2} ${A} ${A}`;
 const webp = [];
 
-await Promise.all(['chrome', 'leather', 'wool'].filter((k) => KEYS.includes(k)).map((k) => new Promise((ok, no) =>
+await Promise.all(MATERIALS.filter((k) => KEYS.includes(k)).map((k) => new Promise((ok, no) =>
   spawn('python3', [path.join(ROOT, 'tools/icon_materials.py'), tmp, k], { stdio: 'inherit' }).on('error', no).on('exit', (c) => (c ? no(new Error(k + ' failed')) : ok())))));
 const b = await chromium.launch();
 const p = await b.newPage();

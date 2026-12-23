@@ -183,6 +183,30 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
+            android:name=".Icon_road"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_app_road"
+            android:roundIcon="@mipmap/ic_app_road"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_carbon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_app_carbon"
+            android:roundIcon="@mipmap/ic_app_carbon"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".Icon_classic_rust"
             android:enabled="false"
             android:exported="true"

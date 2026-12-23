@@ -130,6 +130,8 @@ fun appIconRes(key: String): Int = when (key) {
     "ascii" -> R.drawable.appicon_ascii
     "wool" -> R.drawable.appicon_wool
     "stitch" -> R.drawable.appicon_stitch
+    "road" -> R.drawable.appicon_road
+    "carbon" -> R.drawable.appicon_carbon
     "classic_rust" -> R.drawable.appicon_classic_rust
     "classic_blue" -> R.drawable.appicon_classic_blue
     "classic_slate" -> R.drawable.appicon_classic_slate

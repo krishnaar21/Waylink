@@ -9,7 +9,7 @@ import android.content.pm.PackageManager
  * Each style is an activity-alias in the manifest; exactly one is enabled. "classic" follows the accent colour.
  */
 object AppIcon {
-    val STYLES = listOf("classic" to "Classic", "chrome" to "Chrome", "leather" to "Leather", "ascii" to "ASCII", "wool" to "Wool", "stitch" to "Stitch")
+    val STYLES = listOf("classic" to "Classic", "chrome" to "Chrome", "leather" to "Leather", "ascii" to "ASCII", "wool" to "Wool", "stitch" to "Stitch", "road" to "Road", "carbon" to "Carbon")
     private val ACCENTS = listOf("rust", "wine", "blue", "slate", "amber", "mint")
 
     /** Styles taken out of the picker. Their aliases stay in the manifest, showing Classic, so nobody who had one loses the app from their launcher. */
