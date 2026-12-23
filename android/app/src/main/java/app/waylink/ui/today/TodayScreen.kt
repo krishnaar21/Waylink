@@ -271,7 +271,7 @@ internal fun CardTitle(title: String, band: Boolean = true, right: @Composable (
     }
     // A header band across the card's top (Krishna, 12-13): a faint fill edge to edge with a line under it. It bleeds out
     // of the card's 16 padding (the card's clip rounds its top corners); 14 below it.
-    val line = c.inkA(0.06f)
+    val line = c.inkA(0.03f)
     Row(
         Modifier
             .layout { m, k ->
