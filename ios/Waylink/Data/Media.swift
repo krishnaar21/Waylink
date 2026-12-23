@@ -98,13 +98,20 @@ enum StickerMaker {
 
 /// Switches the Home Screen icon, like the web app's icon choice (ICON_STYLES). "classic" follows the accent colour.
 enum AppIcon {
-    static let STYLES = [("classic", "Classic"), ("chrome", "Chrome"), ("retro", "Retro"), ("leather", "Leather"), ("ascii", "ASCII"), ("wool", "Wool"), ("oil", "Oil slick"), ("stitch", "Stitch")]
+    static let STYLES = [("classic", "Classic"), ("chrome", "Chrome"), ("leather", "Leather"), ("ascii", "ASCII"), ("wool", "Wool"), ("stitch", "Stitch")]
     private static let ACCENTS = ["rust", "wine", "blue", "slate", "amber", "mint"]
 
     /// The icon key for a style and accent: "chrome", or "classic_wine".
     static func key(_ style: String, _ accent: String) -> String {
         if style == "classic" || !STYLES.contains(where: { $0.0 == style }) { return "classic_" + (ACCENTS.contains(accent) ? accent : "wine") }
         return style
+    }
+
+    /// Retro and Oil slick left the picker: a phone still showing one goes back to Classic.
+    @MainActor
+    static func dropRetired(accent: String) {
+        guard let now = UIApplication.shared.alternateIconName, ["AppIcon-retro", "AppIcon-oil"].contains(now) else { return }
+        apply("classic", accent: accent)
     }
 
     @MainActor

@@ -109,12 +109,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- Retro and Oil slick left the picker; their entries stay (as Classic) for phones that still have one on. -->
         <activity-alias
             android:name=".Icon_retro"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_app_retro"
-            android:roundIcon="@mipmap/ic_app_retro"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -161,8 +162,8 @@
             android:name=".Icon_oil"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_app_oil"
-            android:roundIcon="@mipmap/ic_app_oil"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
