@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The default icon: Classic in wine. Drawn by tools/app_icons.mjs. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/launcher_bg" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@color/app_icon_bg_classic_wine" />
+    <foreground android:drawable="@drawable/ic_app_classic_wine" />
     <monochrome android:drawable="@drawable/ic_launcher_mono" />
 </adaptive-icon>
