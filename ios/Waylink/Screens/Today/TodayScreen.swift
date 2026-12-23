@@ -98,8 +98,8 @@ struct CardTitle<Right: View>: View {
         }
         if band {
             row.padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 46)
-                .background(Rectangle().fill(c.inkA(c.dark ? 0.03 : 0.018))) // a shape, so its corners stay square (like the tray)
-                .overlay(alignment: .bottom) { Rectangle().fill(c.inkA(0.06)).frame(height: 1) }
+                .background(Rectangle().fill(c.inkA(c.dark ? 0.014 : 0.008))) // a shape, so its corners stay square (like the tray)
+                .overlay(alignment: .bottom) { Rectangle().fill(c.inkA(0.03)).frame(height: 1) }
                 .padding(.horizontal, -16).padding(.top, -16)
                 .padding(.bottom, 14)
         } else {
