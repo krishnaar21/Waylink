@@ -138,7 +138,20 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         "place" -> {
             val p = s.places.firstOrNull { it.id == arg }
             if (arg != "new" && p == null) return null
-            SheetSpec(if (p == null) "New place" else p.name, "Saved places") { PlaceBody(s, p, vm, nav, host) }
+            SheetSpec(if (p == null) "New place" else p.name, "Saved places", SheetSpec.LIST) { PlaceBody(s, p, vm, nav, host) }
+        }
+        // Every saved place in one list: tap one to change or delete it (Krishna, 12-19: no way to fix a wrong Home).
+        "places" -> SheetSpec("Saved places", app.waylink.core.plural(s.places.size, "place", "places")) { PlacesListBody(s, nav) }
+        "place-delete" -> {
+            val p = s.places.firstOrNull { it.id == arg } ?: return null
+            SheetSpec("Delete ${p.name}?", "Saved places") {
+                Spacer(Modifier.height(12.dp))
+                Txt("It goes from your saved places. Rides you took there stay.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(24.dp))
+                Btn("Delete place", { vm.deletePlace(p.id); nav.backTo("places") }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+                Spacer(Modifier.height(8.dp))
+                Btn("Keep it", nav::back, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+            }
         }
         "place-open" -> {
             val p = s.places.firstOrNull { it.id == arg } ?: return null
@@ -155,10 +168,10 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         "wa-pick" -> SheetSpec("Open which WhatsApp?", "Alerts") { WaPickBody(s, vm, nav, thenOpen = arg != "set") }
         "route-howto" -> SheetSpec("How this works", "Route") {
             val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
             HowToSteps(src.name)
             Spacer(Modifier.height(20.dp))
-            Txt("On your bike", T.eyebrow, W.c.ink3, Modifier.padding(start = 4.dp, bottom = 8.dp))
+            Txt("On your bike", T.eyebrow, W.c.ink3, Modifier.padding(start = 16.dp, bottom = 8.dp))
             ClusterSample("turn", street = s.settings.streetNames)
             Hint("A sample. The exact look differs by model.")
         }
@@ -168,7 +181,7 @@ fun navSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         }
         "nearby" -> {
             val k = app.waylink.data.Nearby.Kind.of(arg) ?: return null
-            SheetSpec("${k.title} nearby", "Nearest first") { NearbyBody(k, s, live, vm, host) }
+            SheetSpec("${k.title} nearby", "Nearest first", SheetSpec.LIST) { NearbyBody(k, s, live, vm, host) }
         }
         else -> null
     }
@@ -355,6 +368,12 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
                 }, on = kind == k)
             }
         }
+        val old = if (kind == "pin") null else s.places.firstOrNull { it.kind == kind && it.id != p?.id }
+        if (old != null) {
+            val where = if (old.address.isBlank() || app.waylink.core.GeoLink.isLink(old.address)) "" else ": " + old.address.take(40)
+            Txt("Replaces your saved ${if (kind == "home") "Home" else "Work"}$where.", T.row.copy(fontSize = 13.5.sp, lineHeight = 20.sp), c.ink3,
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp), maxLines = 2)
+        }
         androidx.compose.animation.AnimatedVisibility(kind == "pin", enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
             Column {
                 Spacer(Modifier.height(10.dp))
@@ -412,11 +431,11 @@ private fun PlaceBody(s: AppState, p: Place?, vm: AppViewModel, nav: SheetNav, h
     Spacer(Modifier.height(24.dp))
     Btn("Save", {
         val err = vm.savePlace(p?.id, name, kind, address, lat, lng, label)
-        if (err != null) vm.toast(err) else nav.close()
+        if (err != null) vm.toast(err) else nav.backTo("places")
     }, Modifier.fillMaxWidth())
     if (p != null) {
         Spacer(Modifier.height(8.dp))
-        Btn("Delete place", { vm.deletePlace(p.id); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+        Btn("Delete place", { nav.open("place-delete:${p.id}") }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER) // asks first
     }
 }
 
@@ -562,7 +581,7 @@ fun LiveTurnsCard(s: AppState, openSheet: (String) -> Unit) {
     }
     Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 18.dp, vertical = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconTile("nav", size = 40.dp)
+            IconTile("nav", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Txt("Live turns", T.rowTitle, c.ink, maxLines = 1)
@@ -586,7 +605,7 @@ fun LiveTurnsCard(s: AppState, openSheet: (String) -> Unit) {
 
 /** Saved places on the Route tab: tap one to navigate there or edit it. */
 @Composable
-fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit) {
+fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit, extra: @Composable () -> Unit = {}) {
     val c = W.c
     val ctx = LocalContext.current
     val src = NavSource.of(s.settings.navSource).let { if (it.readsNotifications) it else NavSource.of("gmaps") }
@@ -605,7 +624,24 @@ fun PlacesCard(s: AppState, toast: (String) -> Unit, openSheet: (String) -> Unit
             })
         }
         if (places.isNotEmpty()) Hairline(66.dp)
-        ListRow(if (places.isEmpty()) "Add a place" else "Add another", if (places.isEmpty()) "Home, work, the chai stop, or a pasted Maps link" else null, icon = "plus", onClick = { openSheet("place:new") })
+        ListRow(if (places.isEmpty()) "Add a place" else "Add another", if (places.isEmpty()) "Home, work, or a pasted Maps link" else null, icon = "plus", onClick = { openSheet("place:new") })
+        extra()
+    }
+}
+
+/** The "places" sheet: every saved place, tap to edit or delete, then Add a place. */
+@Composable
+private fun PlacesListBody(s: AppState, nav: SheetNav) {
+    val order = mapOf("home" to 0, "work" to 1)
+    val places = s.places.sortedWith(compareBy<Place> { order[it.kind] ?: 2 }.thenByDescending { it.added })
+    Spacer(Modifier.height(8.dp))
+    ListCard(flat = true, rows = true) {
+        places.forEachIndexed { i, p ->
+            if (i > 0) Hairline()
+            ListRow(p.name, placeLine(p), icon = placeIcon(p), end = "Edit", onClick = { nav.open("place:${p.id}") })
+        }
+        if (places.isNotEmpty()) Hairline()
+        ListRow("Add a place", if (places.isEmpty()) "Home, work, or a pasted Maps link" else null, icon = "plus", onClick = { nav.open("place:new") })
     }
 }
 
@@ -625,7 +661,7 @@ private fun PlaceOpenBody(s: AppState, p: Place, vm: AppViewModel, nav: SheetNav
     val exact = p.lat != null && p.lng != null
     Spacer(Modifier.height(8.dp))
     Row(Modifier.fillMaxWidth().card(16.dp).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(placeIcon(p), size = 38.dp)
+        IconTile(placeIcon(p), size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Txt(placeLine(p), T.rowTitle.copy(fontSize = 14.sp), c.ink, maxLines = 2)
@@ -657,19 +693,39 @@ private fun NearbyBody(kind: app.waylink.data.Nearby.Kind, s: AppState, live: Li
     var spots by remember { mutableStateOf<List<app.waylink.data.Nearby.Spot>?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    // Asked once here and still no location: the next tap goes to Android's app settings.
+    var asked by remember { mutableStateOf(false) }
+    var tick by remember { mutableStateOf(0) }
+    // Asks for location right here (Krishna, 12-19: it went to Maps instead), then searches.
     val load = {
-        if (!busy) { busy = true; err = null; host.withLocation { vm.findNearby(kind) { list, why -> spots = list; err = why; busy = false } } }
+        if (!busy) { err = null; asked = true; host.withLocation { busy = true; vm.findNearby(kind) { list, why -> spots = list; err = why; busy = false } } }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { load() }
-    androidx.compose.runtime.LaunchedEffect(busy) { if (busy) { kotlinx.coroutines.delay(45_000); busy = false } }
+    // Back from settings with location on: search straight away.
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        tick++
+        if (spots == null && !busy && (live.simulated || vm.hasLocation()) && asked) load()
+        onPauseOrDispose {}
+    }
+    // A stuck search ends in a message and Try again, never in a blank wait.
+    androidx.compose.runtime.LaunchedEffect(busy) { if (busy) { kotlinx.coroutines.delay(40_000); if (busy) { busy = false; err = "This is taking too long. Try again, or use ${src.name}." } } }
     val list = spots
-    val failed = err != null || (list != null && list.isEmpty())
+    val blocked = tick >= 0 && !busy && list == null && err == null && !live.simulated && !vm.hasLocation()
+    val failed = err != null || (list != null && list.isEmpty()) || blocked
     Spacer(Modifier.height(8.dp))
     when {
-        list == null && err == null -> Row(verticalAlignment = Alignment.CenterVertically) {
+        blocked -> {
+            Txt("Location is off for Waylink, so it can’t see what’s near you.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
+            Spacer(Modifier.height(16.dp))
+            Btn("Allow location", {
+                if (!asked) load()
+                else runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }, Modifier.fillMaxWidth(), icon = "pin")
+        }
+        list == null && err == null -> Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).clip(CircleShape).background(c.amber))
             Spacer(Modifier.width(10.dp))
-            Txt(if (!busy) "Allow location to see what’s near you." else if (live.locating) "Finding where you are…" else "Looking for ${kind.one}s near you…", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
+            Txt(if (live.locating) "Finding where you are…" else "Looking for ${kind.one}s near you…", T.sheetLead, c.ink2)
         }
         err != null -> {
             Txt(err ?: "", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))

@@ -38,8 +38,13 @@ object LinkCrypto {
     private val ID = Regex("^[A-Za-z0-9_-]+$")
     private val HOST = Regex("^[A-Za-z0-9.-]{1,253}(:[0-9]{1,5})?$")
 
-    /** Reads waylink://link?v=1&p=…&s=…&k=…&r=…, or null if it isn't one. */
-    fun parseQr(text: String): Qr? {
+    /** Waylink's own relay. A code naming any other server is refused, so a planted code can't send the garage elsewhere. */
+    const val RELAY = "waylink-relay.krishnaar-work.workers.dev"
+
+    /** Reads waylink://link?v=1&p=…&s=…&k=…&r=…, or null if it isn't one or names another relay ([relay] differs only in tests). */
+    fun parseQr(text: String, relay: String = RELAY): Qr? = runCatching { readQr(text) }.getOrNull()?.takeIf { it.relay == relay }
+
+    private fun readQr(text: String): Qr? {
         if (!text.startsWith("waylink://link?")) return null
         val q = text.substringAfter('?').split('&').mapNotNull { kv ->
             val i = kv.indexOf('='); if (i <= 0) null else kv.substring(0, i) to java.net.URLDecoder.decode(kv.substring(i + 1), "UTF-8")

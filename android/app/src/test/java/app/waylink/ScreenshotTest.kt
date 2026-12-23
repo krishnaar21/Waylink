@@ -62,15 +62,60 @@ class ScreenshotTest {
             }
         }
 
+    /** The two tab bar styles on a phone-sized screen, with content running under the bar. */
+    private fun navShot(name: String, theme: String, tab: Tab, classic: Boolean, content: @Composable () -> Unit) =
+        captureRoboImage("build/shots/navbar-${if (classic) "classic" else "pill"}-$name.png") {
+            WaylinkTheme(theme, sample.settings.accent) {
+                Box(Modifier.fillMaxWidth().height(844.dp).background(W.c.bg).grain()) {
+                    content()
+                    TabBar(tab, sample, live, Modifier.align(Alignment.BottomCenter), classic = classic) {}
+                }
+            }
+        }
+
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillToday() = navShot("today", "auto", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicToday() = navShot("today", "auto", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, false) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navClassicTodayDark() = navShot("today-dark", "sketchdark", Tab.TODAY, true) { TodayScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillRides() = navShot("rides", "auto", Tab.RIDE, false) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navPillSettingsDark() = navShot("settings-dark", "sketchdark", Tab.SETTINGS, false) { SettingsScreen(sample, live, noop(), 80.dp) }
+
+
+    /** The floating tab bar (icons only, the current tab in ink) over Today, light and dark, phone height. */
+    private fun floatShot(name: String, theme: String, min: Boolean = false) = captureRoboImage("build/shots/navbar-float-$name.png") {
+        WaylinkTheme(theme, sample.settings.accent) {
+            Box(Modifier.fillMaxWidth().height(844.dp).background(W.c.bg).grain()) {
+                TodayScreen(sample, live, noop(), 80.dp)
+                TabBar(Tab.TODAY, sample, live, Modifier.align(Alignment.BottomCenter), floating = true, minimized = min) {}
+            }
+        }
+    }
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatToday() = floatShot("today", "auto")
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatTodayDark() = floatShot("today-dark", "sketchdark")
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatMin() = floatShot("min", "auto", min = true)
+    @Config(qualifiers = "w390dp-h844dp-mdpi") @Test fun navFloatMinDark() = floatShot("min-dark", "sketchdark", min = true)
+
+    /** The Quick actions sheet body on the sheet colour. */
+    @Test fun quickSheet() = shot("quick-sheet") {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth().background(W.c.sheet).padding(horizontal = 20.dp, vertical = 16.dp)) {
+            app.waylink.ui.shell.QuickBody(sample, live, noop(), noop())
+        }
+    }
+
     @Test fun today() = shot("today", tab = Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun todayDark() = shot("today-dark", "sketchdark", Tab.TODAY) { TodayScreen(sample, live, noop(), 80.dp) }
     @Test fun logbook() = shot("logbook", tab = Tab.TODAY) { LogbookScreen(sample, noop(), 80.dp) }
     @Test fun fuel() = shot("fuel", tab = Tab.TODAY) { FuelScreen(sample, noop(), 80.dp) }
-    @Test fun trips() = shot("trips", tab = Tab.RIDES) { RidesScreen(sample, live, noop(), 80.dp) }
-    @Test fun route() = shot("route", tab = Tab.ROUTE) { RouteScreen(sample, live, noop(), {}, 80.dp) }
+    @Test fun trips() = shot("trips", tab = Tab.RIDE) { RidesScreen(sample, live, noop(), 80.dp) }
+    @Test fun route() = shot("route", tab = Tab.RIDE) { RouteScreen(sample, live, noop(), {}, 80.dp) }
+    @Test fun bike() = shot("bike", tab = Tab.BIKE) { app.waylink.ui.shell.BikeScreen(sample, live, 80.dp, {}, {}) }
     @Test fun alerts() = shot("alerts", tab = Tab.ALERTS) { AlertsScreen(sample, live, noop(), 80.dp) }
     @Test fun alertsRecent() = shot("alerts-recent", tab = Tab.ALERTS) { AlertsScreen(sample, live, noop(), 80.dp, startTab = "recent") }
     @Test fun settings() = shot("settings", tab = Tab.SETTINGS) { SettingsScreen(sample, live, noop(), 80.dp) }
+    /** The Settings groups, each on its own page. */
+    @Test fun settingsPages() = listOf("riding", "phone", "look", "data", "help").forEach { k ->
+        shot("settings-$k", tab = Tab.SETTINGS) { app.waylink.ui.shell.SettingsPage("set:$k", sample, live, noop(), 80.dp, back = {}) }
+    }
     @Test fun settingsDark() = shot("settings-dark", "sketchdark", Tab.SETTINGS) { SettingsScreen(sample, live, noop(), 80.dp) }
     // A phone-sized box: the shared 1900 dp canvas would push the slide text and buttons off the bottom.
     @Test fun onboarding() = shot("onboarding") { Box(Modifier.height(844.dp)) { app.waylink.ui.onboarding.Onboarding(freshState(), noop()) } }
@@ -96,7 +141,7 @@ class ScreenshotTest {
     @Test fun routeFrames() {
         val alt = sample.copy(settings = sample.settings.copy(devFrames = true))
         val frame = app.waylink.core.Protocol.tbtFrame(2, 350.0, 12_400.0, 4, 35, false, 0, "MG Road")
-        shot("route-frames", tab = Tab.ROUTE) { RouteScreen(alt, live.copy(lastFrame = "Turn" to frame, frameCount = 42), noop(), {}, 80.dp) }
+        shot("route-frames", tab = Tab.RIDE) { RouteScreen(alt, live.copy(lastFrame = "Turn" to frame, frameCount = 42), noop(), {}, 80.dp) }
     }
     /** Every theme on the busiest screens, to check contrast and consistency side by side. */
     // Placeholder ad slots, to judge the placements (the theme matrix that sat here did its job and is gone).
@@ -128,8 +173,8 @@ class ScreenshotTest {
             }
         }
         one("today", Tab.TODAY) { TodayScreen(st, lv, noop(), 80.dp) }
-        one("route", Tab.ROUTE) { RouteScreen(st, lv, noop(), {}, 80.dp) }
-        one("rides", Tab.RIDES) { RidesScreen(st, lv, noop(), 80.dp) }
+        one("route", Tab.RIDE) { RouteScreen(st, lv, noop(), {}, 80.dp) }
+        one("rides", Tab.RIDE) { RidesScreen(st, lv, noop(), 80.dp) }
         one("alerts", Tab.ALERTS) { AlertsScreen(st, lv, noop(), 80.dp) }
         one("settings", Tab.SETTINGS) { SettingsScreen(st, lv, noop(), 80.dp) }
         one("fuel", Tab.TODAY) { FuelScreen(st, noop(), 80.dp) }
@@ -151,9 +196,9 @@ class ScreenshotTest {
         app.waylink.core.WayStep("DESTINATION_REACHED", 0, "Arrive at Charminar", "", 6200.0),
     ), options = listOf(app.waylink.data.RouteOption(0, "Inner Ring Road", 7.1, 18)),
         places = mapOf(0 to ("Hyderabad" to "LB Nagar"), 1 to ("Hyderabad" to "Kothapet"), 2 to ("Hyderabad" to "Mehdipatnam"), 3 to ("Hyderabad" to "Mehdipatnam"), 4 to ("Hyderabad" to "Charminar")))
-    @Test fun routeWay() = shot("route-way", tab = Tab.ROUTE) { RouteScreen(sample, wayLive, noop(), {}, 80.dp, wayUi) }
+    @Test fun routeWay() = shot("route-way", tab = Tab.RIDE) { RouteScreen(sample, wayLive, noop(), {}, 80.dp, wayUi) }
     @Test fun rideModeWay() = shot("ride-mode-way") { Box(Modifier.height(844.dp)) { app.waylink.ui.shell.RideMode(sample, wayLive, way = wayUi) {} } }
-    @Test fun routeArrived() = shot("route-arrived", tab = Tab.ROUTE) {
+    @Test fun routeArrived() = shot("route-arrived", tab = Tab.RIDE) {
         RouteScreen(sample, live, noop(), {}, 80.dp, app.waylink.data.WayUi(arrival = app.waylink.data.Arrival("Charminar", 6240.0, 1260.0, System.currentTimeMillis(), false)))
     }
 }

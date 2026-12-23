@@ -272,10 +272,10 @@ class ScenarioTest {
         assertNull(vm.savePlace(null, "Home", "home", "12 Lavelle Rd", null, null))
         assertNull(vm.savePlace(null, "New flat", "home", "", 12.97, 77.59))
         val ps = vm.state.value.places
-        assertEquals(2, ps.size)
-        assertEquals("only one Home", 1, ps.count { it.kind == "home" })
+        // A second Home takes the first one's place.
+        assertEquals("only one Home", listOf("New flat"), ps.map { it.name })
         vm.deletePlace(ps.first().id)
-        assertEquals(1, vm.state.value.places.size)
+        assertTrue(vm.state.value.places.isEmpty())
         // Other takes the rider's own kind; Home and Work drop it.
         assertNull(vm.savePlace(null, "Raju's", "pin", "MG Road", null, null, "  Cafe  "))
         assertEquals("Cafe", vm.state.value.places.first { it.name == "Raju's" }.label)
@@ -415,7 +415,19 @@ class ScenarioTest {
         assertTrue(vm.state.value.vehicle.trips.size >= 400)
         vm.setScenario(null)
         assertEquals("leaving a preview brings the real data back", "obsidian", vm.state.value.settings.theme)
+        // Erasing takes everything with it: pictures, parking photos, recent places and searches, the ride being kept safe.
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val left = listOf("bike-1.jpg", "sticker-2.webp", "profile-3.jpg", "parking/p-4.jpg").map { java.io.File(ctx.filesDir, it).apply { parentFile!!.mkdirs(); writeText("x") } }
+        app.waylink.data.RideKeeper.addRecent(ctx, 12.9, 77.6, "Home")
+        app.waylink.data.RideKeeper.saveRoute(ctx, 12.9, 77.6, "Home")
+        ctx.getSharedPreferences("search", 0).edit().putString("recent", "clinic").commit()
         vm.eraseAll()
+        assertTrue("pictures are gone", left.none { it.exists() })
+        assertTrue(app.waylink.data.RideKeeper.recents(ctx).isEmpty() && app.waylink.data.RideKeeper.loadRoute(ctx) == null)
+        assertEquals(null, ctx.getSharedPreferences("search", 0).getString("recent", null))
+        // A planted QR code naming another server is refused before anything is asked or sent.
+        val code = "waylink://link?v=1&p=${"A".repeat(22)}&s=${"B".repeat(22)}&k=${"C".repeat(87)}&r="
+        assertTrue(!vm.scanLink(code + "evil.example.com") && vm.scanLink(code + app.waylink.core.LinkCrypto.RELAY))
         assertEquals("erase keeps settings", "obsidian", vm.state.value.settings.theme)
         assertTrue(!vm.state.value.onboarded)
         vm.resetAll()
@@ -428,15 +440,18 @@ class ScenarioTest {
         vm.onboardSample(); vm.finishOnboarding(simulated = true); vm.hideSplash()
         compose.setContent { AppRoot(vm) }
         compose.waitForIdle()
-        for (tab in listOf("Rides", "Route", "Alerts", "Settings", "Today", "Rides", "Today")) {
+        for (tab in listOf("Ride", "Bike", "Settings", "Today", "Ride", "Today")) {
+            // The test clock starts near zero, and the bar ignores taps within 400 ms of a swipe: tap at a person's pace.
+            org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(1))
             compose.onAllNodesWithContentDescription(tab).onFirst().performClick()
             compose.mainClock.advanceTimeBy(600)
             compose.waitForIdle()
         }
-        assertTrue(compose.onAllNodesWithText("Today", substring = true).fetchSemanticsNodes().isNotEmpty())
+        // Back on Today: only there is the round button Search.
+        assertTrue(compose.onAllNodesWithContentDescription("Search").fetchSemanticsNodes().isNotEmpty())
     }
 
-    /** Repeats are gone: no Shortcuts row on Today, no Records section in Settings. */
+    /** Repeats are gone: no Shortcuts or Quick Actions row on Today, no Records section in Settings. */
     @Test fun noRepeatsOnTodayOrSettings() {
         val vm = vm()
         vm.onboardSample(); vm.finishOnboarding(simulated = true); vm.hideSplash()
@@ -449,9 +464,9 @@ class ScenarioTest {
         }
         compose.waitForIdle()
         fun has(t: String) = compose.onAllNodesWithText(t, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        assertTrue(has("Quick Actions")); assertTrue(!has("Shortcuts"))
+        assertTrue(has("More")); assertTrue(!has("Quick Actions")); assertTrue(!has("Shortcuts"))
         which = "settings"; compose.waitForIdle()
-        assertTrue(has("On the bike")); assertTrue(!has("Records & safety"))
+        assertTrue(has("Riding")); assertTrue(has("Look")); assertTrue(!has("Records & safety"))
     }
 
     /** Every sheet opens without a crash, on the sample data and on the edge-case data. */
@@ -475,7 +490,7 @@ class ScenarioTest {
             val s = vm.state.value; val v = s.vehicle
             keys.clear()
             keys += listOf("odo", "trip:A", "trip:B", "svc-edit:new", "rec:new", "fuel:new", "fuelprice", "vehicle:new", "vehicle:${v.id}",
-                "specs", "country", "pick-ridechart", "backup", "ride-auto", "look-more", "wipe", "erase", "reset", "faq", "report", "about", "models", "support", "avatar",
+                "specs", "country", "pick-ridechart", "backup", "link-computer", "ride-auto", "look-more", "wipe", "erase", "reset", "faq", "report", "about", "models", "support", "avatar",
                 "prof:about", "prof:licence", "prof:medical", "weather", "pick-brand", "pick-font", "pick-progress", "log", "protocol",
                 "pair-intro", "auto-ask", "pair", "parking", "glovebox", "doc:rc", "quick", "turn-test", "garage", "sos", "clear:clear-wa",
                 "nav-source", "place:new", "speed", "perms", "nearby:fuel", "nearby:hospital", "help:brim", "route-howto", "cluster:all", "cluster:turn", "cluster:call")

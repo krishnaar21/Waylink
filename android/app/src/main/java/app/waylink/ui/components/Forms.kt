@@ -48,7 +48,8 @@ import app.waylink.ui.theme.W
 @Composable
 fun Field(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier) {
-        Txt(label, T.eyebrow, W.c.ink3)
+        // The label starts where the field's text starts, 16 in (Krishna, 12-19).
+        Txt(label, T.eyebrow, W.c.ink3, Modifier.padding(horizontal = 16.dp))
         Spacer(Modifier.height(8.dp))
         content()
     }
@@ -115,7 +116,7 @@ fun Select(text: String, onOpen: () -> Unit, modifier: Modifier = Modifier, labe
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Txt(text, T.input, c.ink, Modifier.weight(1f), maxLines = 1)
-        if (icon != null) Ic(icon, size = 17.dp, tint = c.ink2) else Ic("chev", Modifier.rotate(90f), size = 14.dp, tint = c.ink3)
+        if (icon != null) Ic(icon, size = 21.dp, tint = c.ink2) else Ic("chev", Modifier.rotate(90f), size = 14.dp, tint = c.ink3)
     }
 }
 
@@ -123,7 +124,7 @@ fun Select(text: String, onOpen: () -> Unit, modifier: Modifier = Modifier, labe
 @Composable
 fun PickerList(options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit) {
     val c = W.c
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(20.dp))
     Column(Modifier.fillMaxWidth().card(20.dp, c.raised)) {
         options.forEachIndexed { i, (key, text) ->
             if (i > 0) Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(c.line))

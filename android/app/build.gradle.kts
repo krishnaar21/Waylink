@@ -55,6 +55,7 @@ kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.haze)
     implementation(libs.play.billing)
     implementation(libs.play.ads)
     implementation(libs.play.code.scanner)
@@ -74,6 +75,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    // Progressive blur behind the floating tab bar (Chris Banes, Apache 2.0); falls back to a fade before Android 12.
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.androidx.test.junit)

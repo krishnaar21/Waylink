@@ -6,7 +6,7 @@
   <group android:translateX="1" android:translateY="1">
     <path android:pathData="M21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0zM12 6.8l4 10l-4-2.3l-4 2.3z"
         android:strokeColor="#FF000000"
-        android:strokeWidth="1.6"
+        android:strokeWidth="1.9"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"/>
   </group>

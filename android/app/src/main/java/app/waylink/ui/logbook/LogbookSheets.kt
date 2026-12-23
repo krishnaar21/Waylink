@@ -56,13 +56,25 @@ import app.waylink.ui.theme.T
 import app.waylink.ui.theme.W
 
 /** A sheet's title, the small line under it, and its body. */
-class SheetSpec(val title: String, val sub: String?, val content: @Composable ColumnScope.() -> Unit)
+class SheetSpec(
+    val title: String, val sub: String?,
+    /** A floor for the content's height, for sheets whose lists load in (Krishna, 12-19: they jumped as results came). */
+    val minHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
+    val content: @Composable ColumnScope.() -> Unit,
+) {
+    companion object {
+        /** The floor for a sheet with a list that loads or filters: about half the screen. */
+        val LIST = androidx.compose.ui.unit.Dp(340f)
+    }
+}
 
 /** Navigation a sheet can ask for: open another sheet (pushed), go back, or close. */
 interface SheetNav {
     fun open(key: String)
     fun back()
     fun close()
+    /** Back to [key] if it's in the stack (a list under an editor), else closes every sheet. */
+    fun backTo(key: String) = close()
 }
 
 private fun clip(t: String, n: Int = 18) = if (t.length > n) t.take(n - 1).trimEnd() + "…" else t
@@ -152,7 +164,7 @@ private fun SvcBody(s: AppState, id: String, vm: AppViewModel, nav: SheetNav) {
         Spacer(Modifier.height(12.dp))
         Btn("Save", {
             vm.serviceDone(id, pickDate, parseNum(pickKm) ?: v.odo)
-            vm.toast("${it.name} · logged ${dFull(pickDate)}")
+            vm.toast("${it.name} · logged ${dFull(pickDate)}", log = "Service marked done")
             nav.close()
         }, Modifier.fillMaxWidth())
     }

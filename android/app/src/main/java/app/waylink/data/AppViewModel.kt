@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -135,7 +136,8 @@ data class TurnTest(val maneuver: String = "TURN_RIGHT", val m: Int = 250, val e
 /** A ride in progress: [pts] are [lat, lng, epoch ms]. */
 data class Rec(val start: Long, val km: Double = 0.0, val top: Int = 0, val pts: List<List<Double>> = emptyList(), val auto: Boolean = false)
 
-data class Toast(val text: String, val id: Long = System.nanoTime())
+/** A message at the foot of the screen, with an optional button such as Open for a saved log (Krishna, 12-21). */
+data class Toast(val text: String, val id: Long = System.nanoTime(), val actionLabel: String? = null, val action: (() -> Unit)? = null)
 
 /**
  * Holds the app's state and saves it to a JSON file on this phone (same shape as the web app's
@@ -183,6 +185,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     }
 
     init {
+        clearShared(app)
         runCatching { billing.start() }
         // Live turns from Google Maps & co. (Android notification access).
         viewModelScope.launch { NavFeed.turns.collect(::onLiveTurn) }
@@ -192,11 +195,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             kotlinx.coroutines.flow.combine(_state.map { it.settings.crashDetect }, _live.map { it.rec != null || it.link == LinkState.CONNECTED }) { on, riding -> on && riding }
                 .distinctUntilChanged().collect { if (it) crashWatch().start() else cw?.stop() }
         }
+        // A ride (route or recording) keeps the app awake with the phone locked, and shows the live turn on the lock screen.
+        viewModelScope.launch {
+            _live.map { rideCard(it) }.distinctUntilChanged().conflate().collect { c ->
+                RideService.show(getApplication(), c)
+                delay(800)
+            }
+        }
         // A call starting, being answered or ending reaches the bike at once, not at the next 5 s heartbeat.
         viewModelScope.launch { _live.map { it.call?.ringing }.distinctUntilChanged().collect { beat = 0L } }
         refreshWeather(); sound.play(Sound.Fx.ENGINE_START)
         // Phone reminders: the daily look, and one now (after the saved state is on disk).
         viewModelScope.launch(Dispatchers.IO) { delay(3000); Reminders.schedule(getApplication()); Reminders.check(getApplication()) }
+        // A ride or route cut short when the app was ended: ask whether to carry on (Krishna, 12-22).
+        viewModelScope.launch { delay(2400); if (_state.value.onboarded && keptRide() != null) _live.update { it.copy(ask = "ride-resume") } }
+        // A ride (recording or route) keeps the bike linked; otherwise a search lasts 10 s (BikeLink.SEARCH_MS).
+        link.keepAlive = { _live.value.rec != null || _live.value.nav != null }
         // A bike paired before links again by itself when the app opens, as the web app's restore().
         _state.value.vehicle.bike.id?.let { id ->
             if (BikeLink.hasPermissions(app) && link.enabled) viewModelScope.launch { delay(1200); if (_live.value.link == LinkState.IDLE) link.connect(id, _state.value.vehicle.bike.name) }
@@ -226,7 +240,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         }
     }
 
-    override fun toast(text: String) = _live.update { it.copy(toast = Toast(text)) }
+    override fun toast(text: String) { _live.update { it.copy(toast = Toast(text)) }; DiagLog.note("Shown: $text") }
+    /** A message with a name, a place or the rider's own words in it: the troubleshooting log gets [log] instead. */
+    fun toast(text: String, log: String) { _live.update { it.copy(toast = Toast(text)) }; DiagLog.note("Shown: $log") }
+    fun toast(text: String, actionLabel: String, action: () -> Unit) { _live.update { it.copy(toast = Toast(text, actionLabel = actionLabel, action = action)) } }
+
+    /** Starts a troubleshooting log; after 20 minutes it stops by itself, saves the file and says where it is. */
+    fun startDiagLog() {
+        val ctx: Application = getApplication()
+        DiagLog.start(ctx, app.waylink.ui.shell.APP_VERSION) { uri ->
+            toast(if (android.os.Build.VERSION.SDK_INT >= 29) "Log saved after 20 minutes in Downloads › Waylink." else "Log saved after 20 minutes.", "Open") { DiagLog.open(ctx, uri) }
+        }
+    }
 
     /** The web app's buzz(): a short vibration (or a pattern, off/on in ms) on toggles and events. Silent if unavailable. */
     private fun buzz(vararg ms: Long) {
@@ -250,13 +275,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun hideLoading() = _live.update { it.copy(loading = null) }
     fun showOnboarding(on: Boolean) { sound.click(on); _live.update { it.copy(onbTest = on) } }
     fun setScenario(k: String?) {
-        val kind = k?.takeIf { x -> x == "empty" || x == "edge" }
+        val kind = k?.takeIf { x -> x == "empty" || x == "edge" || x == "demo" }
         sound.click(true)
         if (kind == null) { realState?.let { _state.value = it }; realState = null }
         else { val real = realState ?: _state.value; realState = real; _state.value = app.waylink.core.scenarioState(kind, real) }
         _live.update { it.copy(scenario = kind) }
     }
-    fun logLink(text: String) = _live.update { it.copy(linkLog = (it.linkLog + (System.currentTimeMillis() to text)).takeLast(200)) }
+    fun logLink(text: String) { _live.update { it.copy(linkLog = (it.linkLog + (System.currentTimeMillis() to text)).takeLast(200)) }; DiagLog.note("Link: $text") }
 
     // ---------- Onboarding ----------
     fun onboardSample() {
@@ -301,7 +326,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val s = _state.value
         if (s.active == id || s.vehicles.none { it.id == id }) return
         commit { it.copy(active = id) }
-        toast("Now riding ${app.waylink.core.vehicleTitle(_state.value)}.")
+        toast("Now riding ${app.waylink.core.vehicleTitle(_state.value)}.", log = "Now riding another bike")
     }
 
     // ---------- Logbook ----------
@@ -320,7 +345,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 }
             })
         }
-        if (at == null) toast("${it0.name} · done at ${fmt().num(_state.value.vehicle.odo)} km")
+        if (at == null) toast("${it0.name} · done at ${fmt().num(_state.value.vehicle.odo)} km", log = "Service marked done")
     }
 
     /** "Yesterday" and "Last week": back-dates the job and guesses the odometer from recent riding. */
@@ -328,7 +353,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val v = _state.value.vehicle
         val at = System.currentTimeMillis() - days * DAY_MS
         serviceDone(id, at, Math.round(v.odo - kmPerDay(v) * days).toDouble().coerceAtLeast(0.0))
-        item(id)?.let { toast("${it.name} · logged ${if (days == 1) "yesterday" else "last week"}") }
+        item(id)?.let { toast("${it.name} · logged ${if (days == 1) "yesterday" else "last week"}", log = "Service marked done") }
     }
 
     /** Adds a reminder (null id) or saves an edited one. Returns an error to show, or null. */
@@ -483,11 +508,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val speed = maxOf(0, Math.round(kmh ?: 0.0).toInt())
         if (rec != null) rec = rec.copy(top = maxOf(rec.top, speed))
         _live.update { it.copy(speed = speed, rec = rec, gpsErr = false) }
+        if (rec != null) {
+            RideKeeper.save(getApplication(), rec)
+            // A reminder after an hour, and the ride ends and is saved by itself after 3 hours (Krishna, 12-21).
+            val age = System.currentTimeMillis() - rec.start
+            if (age >= 3 * 3_600_000L) { stopRecording(true); toast("Ride saved after 3 hours.") }
+            else if (age >= 3_600_000L && hourToldFor != rec.start) {
+                hourToldFor = rec.start
+                RideService.remind(getApplication(), "Still riding?", "Waylink has been recording your ride for an hour. Stop it in the app when you’re done.")
+            }
+        }
         checkSpeed(speed)
         cw?.speed(kmh ?: 0.0)
     }
 
     private fun r6(x: Double) = Math.round(x * 1e6) / 1e6
+
+    /** The ride whose hour reminder went out, so it goes once. */
+    private var hourToldFor = 0L
 
     fun startRecording(auto: Boolean = false) {
         if (_live.value.rec != null) return
@@ -496,6 +534,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         lastFix = null
         sound.play(Sound.Fx.REV_UP)
         _live.update { it.copy(rec = Rec(System.currentTimeMillis(), auto = auto)) }
+        _live.value.rec?.let { RideKeeper.save(getApplication(), it, now = true) }
         ensureGeo()
         if (!auto) toast("Recording. Ride safe.")
     }
@@ -524,6 +563,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun stopRecording(keep: Boolean) {
         val r = _live.value.rec ?: return
         autoStopJob?.cancel(); autoStopJob = null
+        RideKeeper.clear(getApplication())
         _live.update { it.copy(rec = null) }
         sound.play(Sound.Fx.ENGINE_OFF)
         if (keep && r.km >= 0.1) {
@@ -536,7 +576,56 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun renameTrip(id: String, title: String) = veh { v -> v.copy(trips = v.trips.map { if (it.id == id) it.copy(title = title.trim().take(60).ifEmpty { it.title }) else it }) }
     fun deleteTrip(id: String) { veh { v -> v.copy(trips = v.trips.filter { it.id != id }) }; toast("Ride deleted. The odometer is unchanged.") }
 
-    override fun onCleared() { billing.end(); stopGps(); stopWayGps(); sound.release(); runCatching { link.stopScan() }; super.onCleared() }
+    /** The ongoing notification for a ride: the next turn, or the ride being recorded; null when nothing runs. */
+    private fun rideCard(l: Live): RideService.Card? {
+        val n = l.nav
+        if (n == null) {
+            val r = l.rec ?: return null
+            return RideService.Card("Recording your ride", "${fmt().num(r.km, 1)} km so far", "Waylink", null)
+        }
+        val m = app.waylink.core.Maneuvers.of(n.maneuver)
+        val (d, u) = app.waylink.core.distText(n.stepMeters, fmt())
+        val p = app.waylink.core.ShortTurn.parts(n.say, n.maneuver, n.exit)
+        val (ld, lu) = app.waylink.core.distText(n.totalMeters, fmt())
+        val at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(n.eta))
+        val onBike = l.link == LinkState.CONNECTED && !l.simulated
+        val sub = when { l.navPaused -> "Paused"; onBike -> "On your bike"; else -> "Phone only" }
+        val head = if (p.name.isEmpty()) "$d $u" else "$d $u · ${p.lead}"
+        return RideService.Card(head, p.name.ifEmpty { p.lead }, "Arrive $at · $ld $lu left · $sub", m.glyph, n.exit, l.navPaused)
+    }
+
+    /** What was cut short when the app was last ended: a recording ride and/or a Waylink route. Null when nothing. */
+    fun keptRide(): Pair<Rec?, RideKeeper.Route?>? {
+        if (_live.value.rec != null || _live.value.nav != null) return null
+        val r = RideKeeper.load(getApplication()); val n = RideKeeper.loadRoute(getApplication())
+        return if (r == null && n == null) null else r to n
+    }
+
+    /** Carry on: the ride keeps recording from where it was and the route is planned again from here. */
+    fun resumeKeptRide() {
+        val (r, n) = keptRide() ?: return
+        if (r != null) {
+            _live.update { it.copy(rec = r) }
+            if (System.currentTimeMillis() - r.start >= RideKeeper.LIMIT_MS) stopRecording(true) else { lastFix = null; ensureGeo() }
+        }
+        if (n != null) rideWithWaylink(n.lat, n.lng, n.name)
+        toast(if (n != null) "Carrying on to ${n.name}." else "Your ride carries on.", log = "Carrying on")
+    }
+
+    /** End what was cut short: the ride so far is saved, the route is dropped. */
+    fun endKeptRide() {
+        val (r, _) = keptRide() ?: return
+        RideKeeper.clearRoute(getApplication())
+        if (r != null) { _live.update { it.copy(rec = r) }; stopRecording(true) } else RideKeeper.clear(getApplication())
+    }
+
+    companion object {
+        @Volatile private var one: AppViewModel? = null
+        /** The app's one model, kept for as long as the app's process runs. */
+        fun shared(app: Application): AppViewModel = one ?: synchronized(this) { one ?: AppViewModel(app).also { one = it } }
+    }
+
+    override fun onCleared() { RideService.show(getApplication(), null); billing.end(); stopGps(); stopWayGps(); sound.release(); runCatching { link.stopScan() }; super.onCleared() }
 
     // ---------- Alerts ----------
     private fun logAlert(a: Alerts, kind: String, name: String, count: Boolean = true): Alerts {
@@ -552,9 +641,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val name = nameIn.trim().take(32).ifEmpty { "Rohan" }
         if (_live.value.link != LinkState.CONNECTED) { toast("Link your bike first, then try again."); return }
         when (kind) {
-            "ring" -> { ring(name, test = true); buzz(30, 60, 30); toast("Test call from $name. It stops on its own in 25 s.") }
+            "ring" -> { ring(name, test = true); buzz(30, 60, 30); toast("Test call from $name. It stops on its own in 25 s.", log = "Test call") }
             "missed" -> { pushFrame("Missed call (test)", app.waylink.core.Protocol.missedCall(name)); toast("Test missed call sent.") }
-            "wa" -> { pushFrame("WhatsApp (test)", app.waylink.core.Protocol.whatsAppAlert(name)); toast("$name on the display for 6 s.") }
+            "wa" -> { pushFrame("WhatsApp (test)", app.waylink.core.Protocol.whatsAppAlert(name)); toast("$name on the display for 6 s.", log = "Test chat") }
         }
     }
 
@@ -709,7 +798,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun declineCall() { ringJob?.cancel(); if (!realAct(answer = false)) return; _live.update { it.copy(call = null) } }
     fun endCall() { ringJob?.cancel(); if (!realAct(answer = false)) return; _live.update { it.copy(call = null) }; toast("Call ended.") }
 
-    fun openRideMode(open: Boolean) { if (open) buzz(12); _live.update { it.copy(rideMode = open) } }
+    fun openRideMode(open: Boolean) {
+        if (open) buzz(12)
+        // The phone's battery, with or without a bike linked (it read "—" until the first link).
+        val bat = if (open) PhoneStatus.read(getApplication()).battery else null
+        _live.update { it.copy(rideMode = open, battery = bat ?: it.battery) }
+    }
 
     /**
      * For a real call, presses Answer or Decline on the phone's own call card. False (and a hint) when the card
@@ -825,13 +919,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             label.startsWith("Turn") -> "tbt"; label.startsWith("Missed call") -> "missedCall"
             label.startsWith("WhatsApp") || label.startsWith("SMS") -> "alerts"; else -> "general"
         }
-        if (!_live.value.simulated) link.write(ch, bytes)
+        // Only the newest turn and status matter to the bike; alerts are all sent.
+        val slot = when { ch == "tbt" -> "tbt"; label == "Status" -> "status"; label.startsWith("Status") -> "legacy"; else -> null }
+        if (!_live.value.simulated) link.write(ch, bytes, slot)
         _live.update { it.copy(frames = (it.frames + "$label · ${app.waylink.core.Protocol.hex(bytes)}").takeLast(6), lastFrame = label to bytes, frameCount = it.frameCount + 1) }
     }
+    private var batteryTold = -1
     private fun startStream() {
         streamJob?.cancel()
+        batteryTold = -1
         streamJob = viewModelScope.launch {
             beat = 0L
+            var guiding = false
             while (_live.value.link == LinkState.CONNECTED) {
                 val l = _live.value
                 val now = System.currentTimeMillis()
@@ -848,7 +947,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                     if (call != null) pushFrame("Status (legacy)", app.waylink.core.Protocol.generalLegacy(bat, cs, call.name, _state.value.alerts.missed.size,
                         ph.volume, link.acceptAck, link.rejectAck))
                     _live.update { it.copy(battery = ph.battery ?: it.battery) }
+                    if (bat / 10 != batteryTold) { batteryTold = bat / 10; logLink("Phone battery ${ph.battery?.let { b -> "$b %" } ?: "unknown"} sent to the bike") }
                 }
+                // Ended or arrived: clear the bike's turn screen, or it keeps showing the last turn and distance.
+                if (l.nav == null && guiding) pushFrame("Turn off", app.waylink.core.Protocol.tbtStopFrame())
+                guiding = l.nav != null
                 l.nav?.let { n ->
                     val eta = java.time.Instant.ofEpochMilli(n.eta).atZone(java.time.ZoneId.systemDefault())
                     pushFrame("Turn", app.waylink.core.Protocol.tbtFrame(app.waylink.core.Maneuvers.of(n.maneuver).op, n.stepMeters, n.totalMeters,
@@ -941,6 +1044,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (n?.mode == "maps") muted = NavFeed.turn.value?.first
         stopDemo()
         slowSince = null
+        RideKeeper.clearRoute(getApplication())
         navJob?.cancel(); navJob = null; _live.update { it.copy(nav = null, navPaused = false) }
         planJob?.cancel(); planJob = null
         if (way != null || _way.value.planning) {
@@ -959,13 +1063,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     private var lastReroute = 0L
     private var lastFasterCheck = 0L
     private var slowSince: Long? = null
+    /** At least this long between new routes: short after riding the current one, longer when a new one didn't help. */
+    private var rerouteGap = 8_000L
+    private var replanning = false
+    /** The last raw fix, for a speed when the phone doesn't give one. */
+    private var rawFix: Triple<Double, Double, Long>? = null
+    private var navNoted = 0L
+    private var gpsWatch: Job? = null
     private val _way = MutableStateFlow(WayUi())
     /** The route Waylink is following, its other ways and place names, for En route and ride mode. */
     val wayUi: StateFlow<WayUi> = _way.asStateFlow()
 
 
     private val wayListener = android.location.LocationListener { l ->
-        wayFix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, if (l.hasAccuracy()) l.accuracy.toDouble() else 999.0)
+        wayFix(l.latitude, l.longitude, if (l.hasSpeed()) l.speed * 3.6 else null, if (l.hasAccuracy()) l.accuracy.toDouble() else 999.0,
+            course = if (l.hasBearing()) l.bearing.toDouble() else null)
     }
     private var wayWatching = false
 
@@ -977,11 +1089,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 else android.location.LocationManager.NETWORK_PROVIDER
             locations.requestLocationUpdates(provider, 1000L, 0f, wayListener, android.os.Looper.getMainLooper())
             wayWatching = true
+            // No fix for 10 s on a ride: say so on screen and in the log, as the turns can't move without one.
+            rawFix = null
+            gpsWatch?.cancel()
+            gpsWatch = viewModelScope.launch {
+                while (true) {
+                    delay(5_000)
+                    val last = rawFix ?: continue
+                    val age = (System.currentTimeMillis() - last.third) / 1000
+                    if (age >= 10 && !_live.value.gpsErr && !_way.value.demo) { _live.update { it.copy(gpsErr = true) }; logLink("No GPS for $age s") }
+                }
+            }
         } catch (e: Exception) { _live.update { it.copy(gpsErr = true) } }
     }
 
     private fun stopWayGps() {
         if (wayWatching) { runCatching { locations.removeUpdates(wayListener) }; wayWatching = false }
+        gpsWatch?.cancel(); gpsWatch = null
         if (_live.value.rec == null) _live.update { it.copy(speed = 0) }
     }
 
@@ -1001,8 +1125,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             navJob?.cancel(); navJob = null
             stopDemo(); way = null // a new ride, not a reroute
             useWay(all.first(), all.drop(1))
+            RideKeeper.saveRoute(getApplication(), lat, lng, dest)
+            RideKeeper.addRecent(getApplication(), lat, lng, dest)
             _way.update { it.copy(planning = false) }
-            lastReroute = System.currentTimeMillis(); lastFasterCheck = System.currentTimeMillis()
+            lastReroute = System.currentTimeMillis(); lastFasterCheck = System.currentTimeMillis(); rerouteGap = 8_000L
             startWayGps()
             toast(if (_live.value.link == LinkState.CONNECTED) "Turns are going to your bike." else "Navigating on the phone. Link the bike to see turns on the cluster.")
         }
@@ -1017,7 +1143,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             val near = lastAny()
             val r = PlaceSearch.search(getApplication(), q, near?.latitude, near?.longitude)
             val h = r.hits.firstOrNull()
-            if (h == null) { _way.update { it.copy(planning = false) }; toast("Couldn’t find “$q”. Try a fuller name."); return@launch }
+            if (h == null) { _way.update { it.copy(planning = false) }; toast("Couldn’t find “$q”. Try a fuller name.", log = "Couldn’t find that place"); return@launch }
             rideWithWaylink(h.lat, h.lng, h.title)
         }
     }
@@ -1039,10 +1165,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         } ?: lastAny()?.let { it.latitude to it.longitude }
     }
 
-    /** OSRM's routes from here to there, quickest first; empty on any failure. */
-    private suspend fun planRoutes(fLat: Double, fLng: Double, tLat: Double, tLng: Double, name: String): List<app.waylink.core.WayRoute> = withContext(Dispatchers.IO) {
+    /**
+     * OSRM's routes from here to there, quickest first; empty on any failure. With [heading], one that starts the way
+     * the rider is going, or any route when no road there runs that way.
+     */
+    private suspend fun planRoutes(fLat: Double, fLng: Double, tLat: Double, tLng: Double, name: String, heading: Double? = null): List<app.waylink.core.WayRoute> {
+        if (heading != null) askRoutes(fLat, fLng, tLat, tLng, name, heading).let { if (it.isNotEmpty()) return it }
+        return askRoutes(fLat, fLng, tLat, tLng, name, null)
+    }
+
+    private suspend fun askRoutes(fLat: Double, fLng: Double, tLat: Double, tLng: Double, name: String, heading: Double?): List<app.waylink.core.WayRoute> = withContext(Dispatchers.IO) {
         runCatching {
-            val c = java.net.URL(app.waylink.core.WayRoute.url(fLat, fLng, tLat, tLng)).openConnection() as java.net.HttpURLConnection
+            val c = java.net.URL(app.waylink.core.WayRoute.url(fLat, fLng, tLat, tLng, heading)).openConnection() as java.net.HttpURLConnection
             try {
                 c.connectTimeout = 10_000; c.readTimeout = 15_000
                 c.setRequestProperty("User-Agent", "Waylink/1.0 (Android; github.com/krishnaar21/Waylink)"); c.setRequestProperty("Accept", "application/json")
@@ -1099,7 +1233,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         val cur = way ?: return
         val pick = wayOthers.getOrNull(id) ?: return
         useWay(pick, (wayOthers - pick + cur).sortedBy { it.seconds })
-        toast(if (pick.via.isEmpty()) "Switched route." else "Switched to the route via ${pick.via}.")
+        toast(if (pick.via.isEmpty()) "Switched route." else "Switched to the route via ${pick.via}.", log = "Switched route")
     }
 
     private fun showWay(i: Int, stepMeters: Double, total: Double) {
@@ -1111,49 +1245,62 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         _live.update { it.copy(nav = Nav("way", i, st.maneuver, stepMeters, total, st.street, st.say, st.exit, eta)) }
     }
 
-    private fun wayFix(lat: Double, lng: Double, kmhIn: Double?, acc: Double, fromDemo: Boolean = false) {
+    private fun wayFix(lat: Double, lng: Double, kmhIn: Double?, acc: Double, fromDemo: Boolean = false, course: Double? = null) {
         // While the fake ride runs, the real GPS stays out of it.
         if (_way.value.demo && !fromDemo) return
         val n = way ?: return
         if (_live.value.nav?.mode != "way" || acc < 0 || acc >= 200) return
-        val kmh = kmhIn ?: _live.value.speed.toDouble()
-        if (!fromDemo && _live.value.rec == null) _live.update { it.copy(speed = maxOf(0, Math.round(kmh).toInt()), gpsErr = false) }
-        // Stopped for 4 s: pause. The turn stays on screen and on the bike; arrival, distance and reroutes freeze
-        // (GPS drifts at a standstill and would otherwise fake an off-route). Moving again resumes at once.
         val now = System.currentTimeMillis()
-        if (kmh < 4) {
+        // Some fixes carry no speed. Taking that as 0 paused the turns for good, so work it out from the move instead.
+        val kmh = kmhIn ?: rawFix?.let { (a, b, t) -> if (now > t) haversine(listOf(a, b), listOf(lat, lng)) / ((now - t) / 1000.0) * 3.6 else null } ?: _live.value.speed.toDouble()
+        rawFix = Triple(lat, lng, now)
+        if (!fromDemo && _live.value.rec == null) _live.update { it.copy(speed = maxOf(0, Math.round(kmh).toInt()), gpsErr = false) }
+        // Stopped for 4 s: "Paused", and the ride's own distance waits. The turn still follows the phone, so crawling up
+        // to a turn in traffic keeps counting down; only a new route waits, as GPS drifts at a standstill.
+        val still = kmh < 4
+        if (still) {
             if (slowSince == null) slowSince = now
             if (!_live.value.navPaused && now - (slowSince ?: now) >= 4000) _live.update { it.copy(navPaused = true) }
-            if (_live.value.navPaused) return
         } else {
             slowSince = null
-            if (_live.value.navPaused) { _live.update { it.copy(navPaused = false) }; lastReroute = now }
+            if (_live.value.navPaused) _live.update { it.copy(navPaused = false) }
         }
-        lastNavFix?.let { (pl, pg, pt) ->
-            val d = haversine(listOf(pl, pg), listOf(lat, lng))
-            if (d < 2000) navMeters += d
-            navSeconds += (now - pt) / 1000.0 * (if (fromDemo) _way.value.demoRate else 1)
+        if (!_live.value.navPaused) {
+            lastNavFix?.let { (pl, pg, pt) ->
+                val d = haversine(listOf(pl, pg), listOf(lat, lng))
+                if (d < 2000) navMeters += d
+                navSeconds += (now - pt) / 1000.0 * (if (fromDemo) _way.value.demoRate else 1)
+            }
+            lastNavFix = Triple(lat, lng, now)
         }
-        lastNavFix = Triple(lat, lng, now)
-        when (val p = n.update(lat, lng, acc)) {
-            is app.waylink.core.WayRoute.Progress.On -> showWay(p.step, p.stepMeters, p.totalMeters)
+        // The phone's heading is only worth trusting while moving.
+        val at = n.update(lat, lng, acc, course.takeIf { fromDemo || kmh >= 7 }, still)
+        var lost = false
+        when (val p = at) {
+            is app.waylink.core.WayRoute.Progress.On -> {
+                showWay(p.step, p.stepMeters, p.totalMeters)
+                lost = p.reroute
+                if (!lost) rerouteGap = 8_000L
+                if (now - navNoted >= 10_000 || (lost && now - navNoted >= 3_000)) {
+                    navNoted = now
+                    DiagLog.note("Turn ${p.step + 1} of ${n.steps.size} in ${p.stepMeters.toInt()} m, ${kmh.toInt()} km/h, GPS ±${acc.toInt()} m" + (if (lost) ", off the route" else "") + (if (still) ", stopped" else ""))
+                }
+                // Off the route: a new one from here.
+                if (lost && !_way.value.demo && !replanning && now - lastReroute > rerouteGap && planJob?.isActive != true) { lastReroute = now; replan(n, lat, lng, "New route from here.") }
+            }
             app.waylink.core.WayRoute.Progress.Arrived -> {
                 buzz(20)
                 val done = Arrival(n.name, navMeters, navSeconds, now, _way.value.demo)
                 endNav()
                 _way.update { it.copy(arrival = done) }
                 openRideMode(false)
-                toast("You’ve arrived at ${n.name}.")
+                toast("You’ve arrived at ${n.name}.", log = "Arrived")
                 return
-            }
-            app.waylink.core.WayRoute.Progress.Off -> {
-                // Off the route: a new one from here, at most every 20 s.
-                if (now - lastReroute > 20_000 && planJob?.isActive != true) { lastReroute = now; replan(n, lat, lng, "New route from here.") }
             }
         }
         // Every 5 minutes, ask again; switch if another way now saves 3+ minutes.
         val cur = _live.value.nav
-        if (!_way.value.demo && now - lastFasterCheck > 300_000 && planJob?.isActive != true && cur != null && cur.mode == "way") {
+        if (!lost && !_way.value.demo && now - lastFasterCheck > 300_000 && planJob?.isActive != true && cur != null && cur.mode == "way") {
             lastFasterCheck = now
             replan(n, lat, lng, null, ifFasterThan = (cur.eta - now) / 1000.0)
         }
@@ -1162,9 +1309,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     /** Asks for routes from (lat, lng). With [ifFasterThan], only switches when the quickest saves 3+ minutes and 5 %. */
     private fun replan(n: app.waylink.core.WayRoute, lat: Double, lng: Double, why: String?, ifFasterThan: Double? = null) {
         planJob = viewModelScope.launch {
-            val all = planRoutes(lat, lng, n.destLat, n.destLng, n.name)
-            val best = all.firstOrNull() ?: return@launch
-            if (way == null) return@launch
+            replanning = true
+            val all = try { planRoutes(lat, lng, n.destLat, n.destLng, n.name, n.heading) } finally { replanning = false }
+            val best = all.firstOrNull() ?: run { DiagLog.note("New route: no answer, trying again"); return@launch }
+            if (way !== n) return@launch
             if (ifFasterThan != null) {
                 val saves = ifFasterThan - best.seconds
                 if (saves < 180 || saves < ifFasterThan * 0.05) return@launch
@@ -1172,6 +1320,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 toast("Faster route found. Saves ${Math.round(saves / 60)} min.")
             } else {
                 useWay(best, all.drop(1))
+                rerouteGap = 20_000L // if this one doesn't fit either, ask less often
                 if (why != null) toast(why)
             }
         }
@@ -1182,7 +1331,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun pullRefresh(tab: String) {
         when (tab) {
             "today" -> { refreshWeather(); refreshNav(quiet = true) }
-            "route" -> refreshNav(quiet = false)
+            "route", "ride" -> refreshNav(quiet = false)
         }
     }
 
@@ -1194,7 +1343,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             val p = currentFix(fresh = true)
             if (p == null) { if (!quiet) toast("Couldn’t get your location. Try again in a moment."); return@launch }
             slowSince = null; _live.update { it.copy(navPaused = false) }
-            wayFix(p.first, p.second, 10.0, 10.0)
+            wayFix(p.first, p.second, 5.0, 10.0)
             if (_way.value.places.isEmpty()) namePlaces(n)
             if (!quiet) toast("Updated from where you are.")
         }
@@ -1228,7 +1377,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 at = minOf(cur.total, at + kmh / 3.6 * 0.5 * _way.value.demoRate)
                 val p = cur.point(at) ?: break
                 _live.update { it.copy(speed = Math.round(kmh).toInt()) }
-                wayFix(p.first, p.second, kmh, 5.0, fromDemo = true)
+                val ahead = cur.point(at + 3)
+                val dir = if (ahead != null && at + 3 < cur.total) app.waylink.core.RouteFollower.bearing(p, ahead) else null
+                wayFix(p.first, p.second, kmh, 5.0, fromDemo = true, course = dir)
             }
         }
     }
@@ -1318,25 +1469,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (n.isEmpty()) return "Give it a name."
         if (address.isBlank() && (lat == null || lng == null)) return "Add an address, or pin where you are."
         val k = if (kind in listOf("home", "work", "pin")) kind else "pin"
+        // Only one Home and one Work. A new Home takes the old one's place instead of adding a second (Krishna, 12-19:
+        // saving Home again stacked up three "Home" chips).
+        val old = if (k == "pin") null else state.value.places.firstOrNull { it.kind == k && it.id != id }
+        val target = id ?: old?.id ?: app.waylink.core.uid()
         commit { s ->
-            // Only one Home and one Work: saving a new one moves the label.
-            val others = s.places.map { if (k != "pin" && it.kind == k && it.id != id) it.copy(kind = "pin", label = "") else it }
-            val p = app.waylink.core.Place(id = id ?: app.waylink.core.uid(), name = n, kind = k, label = if (k == "pin") label.trim().take(20) else "", lat = lat?.let(::r6), lng = lng?.let(::r6), address = address.trim().take(600), added = others.firstOrNull { it.id == id }?.added ?: System.currentTimeMillis())
-            s.copy(places = if (others.any { it.id == p.id }) others.map { if (it.id == p.id) p else it } else others + p)
+            val list = if (old != null && id != null) s.places.filter { it.id != old.id } else s.places // an edited place became Home: the old Home goes
+            val p = app.waylink.core.Place(id = target, name = n, kind = k, label = if (k == "pin") label.trim().take(20) else "", lat = lat?.let(::r6), lng = lng?.let(::r6), address = address.trim().take(600), added = list.firstOrNull { it.id == target }?.added ?: System.currentTimeMillis())
+            s.copy(places = if (list.any { it.id == p.id }) list.map { if (it.id == p.id) p else it } else list + p)
         }
-        toast(if (id == null) "Place saved." else "Saved.")
+        toast(if (old != null) "${if (k == "home") "Home" else "Work"} updated." else if (id == null) "Place saved." else "Saved.")
         return null
     }
 
     fun deletePlace(id: String) { commit { s -> s.copy(places = s.places.filter { it.id != id }) }; toast("Place removed.") }
 
     /** Petrol pumps or hospitals near the phone: within 5 km, else 15 km. [done] gets the list, or null and why. */
-    fun findNearby(kind: Nearby.Kind, done: (List<Nearby.Spot>?, String?) -> Unit) = locateOnce({ lat, lon, _, _ ->
-        viewModelScope.launch {
-            val r = runCatching { Nearby.find(kind, lat, lon).ifEmpty { Nearby.find(kind, lat, lon, 15_000) } }
-            done(r.getOrNull(), if (r.isFailure) "Couldn’t reach the map service. Check your connection and try again." else null)
+    fun findNearby(kind: Nearby.Kind, done: (List<Nearby.Spot>?, String?) -> Unit) {
+        val go = { lat: Double, lon: Double ->
+            viewModelScope.launch {
+                val r = runCatching { Nearby.find(kind, lat, lon).ifEmpty { Nearby.find(kind, lat, lon, 15_000) } }
+                done(r.getOrNull(), if (r.isFailure) "Couldn’t reach the map service. Check your connection and try again." else null)
+            }
         }
-    }, { done(null, it) })
+        if (_live.value.simulated) { go(sim[0], sim[1]); return }
+        // Straight to a fix and the search: no town lookup first, which made the list take its time (Krishna, 12-19).
+        locateOnce({ lat, lon, _, _ -> go(lat, lon) }, { done(null, it) }, lookup = false)
+    }
 
     /**
      * Low fuel: finds the nearest petrol pump and starts voice navigation to it in the rider's maps app (two-wheeler
@@ -1382,7 +1541,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
 
     private fun setParking(lat: Double, lng: Double, address: String? = null, photo: String? = null) {
         val old = state.value.vehicle.parking?.photo
-        if (old != null && old != photo) runCatching { File(old).delete() }
+        if (old != photo) dropPhoto(old)
         veh { it.copy(parking = app.waylink.core.Parking(r6(lat), r6(lng), System.currentTimeMillis(), address?.take(120), photo)) }
         toast("Parking saved.")
     }
@@ -1391,16 +1550,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun confirmParking(lat: Double, lng: Double, address: String?, photo: String?) = setParking(lat, lng, address, photo)
 
     fun clearParking() {
-        state.value.vehicle.parking?.photo?.let { runCatching { File(it).delete() } }
+        dropPhoto(state.value.vehicle.parking?.photo)
         veh { it.copy(parking = null) }; toast("Parking cleared.")
     }
 
     /** Where the camera writes a parking photo; kept in the app's own files, out of the gallery and out of backups. */
     fun newParkingPhoto(): File = File(File(getApplication<Application>().filesDir, "parking").apply { mkdirs() }, "p-${System.currentTimeMillis()}.jpg")
 
+    /** Deletes one of Waylink's own pictures; any other path is left alone. */
+    private fun dropPhoto(path: String?) {
+        val p = Vault.ownPhoto(path) ?: return
+        runCatching { File(p).canonicalFile.takeIf { it.startsWith(getApplication<Application>().filesDir.canonicalFile) }?.delete() }
+    }
+
     /** Drops a photo that was taken but not kept (retake, cancel). */
     fun discardParkingPhoto(path: String?) {
-        if (path != null && path != state.value.vehicle.parking?.photo) runCatching { File(path).delete() }
+        if (path != state.value.vehicle.parking?.photo) dropPhoto(path)
     }
 
     /** The street for a spot, from the phone's geocoder ("12th Main, Indiranagar"), or null offline. */
@@ -1475,6 +1640,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (key in app.waylink.ui.theme.PREMIUM_THEMES && !_state.value.settings.supporter) { toast(PAPER_LOCKED); return }
         commit { it.copy(settings = it.settings.copy(theme = key)) }
     }
+    /** Tab bar style: "pill" (default), "float" or "classic". */
+    fun setTabBar(k: String) { sound.click(true); commit { it.copy(settings = it.settings.copy(classicTabBar = k == "classic", floatTabBar = k == "float")) } }
     fun setRideChart(i: Int) { sound.click(true); commit { it.copy(settings = it.settings.copy(rideChart = i.coerceIn(0, 2))) } }
     fun setProgress(k: String) { sound.click(true); commit { it.copy(settings = it.settings.copy(progress = if (k in listOf("gauge", "road", "tread", "dipstick")) k else "gauge")) } }
     fun setIconLook(k: String) { sound.click(true); commit { it.copy(settings = it.settings.copy(icons = if (k == "duo" || k == "fill") k else "line")) } }
@@ -1503,6 +1670,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             "autoRecord" -> st.copy(autoRecord = !st.autoRecord)
             "wakeLock" -> st.copy(wakeLock = !st.wakeLock)
             "streetNames" -> st.copy(streetNames = !st.streetNames)
+            "classicTabBar" -> st.copy(classicTabBar = !st.classicTabBar)
             "handlebarMedia" -> st.copy(handlebarMedia = !st.handlebarMedia)
             "autoReply" -> st.copy(autoReply = !st.autoReply)
             "fuelNudge" -> st.copy(fuelNudge = !st.fuelNudge)
@@ -1523,7 +1691,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     }
         val st = _state.value.settings
         sound.enabled = st.sounds
-        sound.click(when (key) { "autoRide" -> st.autoRide; "autoRecord" -> st.autoRecord; "wakeLock" -> st.wakeLock; "streetNames" -> st.streetNames; "sounds" -> st.sounds; "devFrames" -> st.devFrames; else -> true })
+        sound.click(when (key) { "autoRide" -> st.autoRide; "autoRecord" -> st.autoRecord; "wakeLock" -> st.wakeLock; "streetNames" -> st.streetNames; "classicTabBar" -> st.classicTabBar; "sounds" -> st.sounds; "devFrames" -> st.devFrames; else -> true })
     }
 
     fun setCountry(code: String) {
@@ -1559,7 +1727,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
                 if (out == null) { toast("Couldn’t open that picture"); return@withContext }
                 val old = _state.value.profile.photo
                 commit { it.copy(profile = it.profile.copy(photo = out)) }
-                if (old != null && old != out && old.startsWith(ctx.filesDir.absolutePath)) runCatching { File(old).delete() }
+                if (old != out) dropPhoto(old)
             }
         }
     }
@@ -1646,13 +1814,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     // ---------- "Use my location" (web wx-locate, fuel-locate) ----------
     /** One location fix, then the place it's in (town and state), or null with a reason. Location must be allowed. */
     @android.annotation.SuppressLint("MissingPermission")
-    private fun locateOnce(done: (lat: Double, lon: Double, place: String, state: String) -> Unit, fail: (String) -> Unit) {
+    private fun locateOnce(done: (lat: Double, lon: Double, place: String, state: String) -> Unit, fail: (String) -> Unit, lookup: Boolean = true) {
         if (!hasLocation()) { fail("Location is off. Allow it, or add your city in Profile."); return }
         _live.update { it.copy(locating = true) }
         val finish: (android.location.Location?) -> Unit = { loc ->
             if (loc == null) { _live.update { it.copy(locating = false) }; fail("Couldn’t get a fix. Try again outdoors, or add your city in Profile.") }
             else viewModelScope.launch {
-                val (place, state) = withContext(Dispatchers.IO) { placeOf(loc.latitude, loc.longitude) }
+                val (place, state) = if (lookup) withContext(Dispatchers.IO) { placeOf(loc.latitude, loc.longitude) } else "" to ""
                 _live.update { it.copy(locating = false) }
                 done(loc.latitude, loc.longitude, place, state)
             }
@@ -1709,8 +1877,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         if (hit == null) { toast("Couldn’t match your area to a state rate. Enter your pump price."); return@locateOnce }
         commit { s -> s.copy(profile = s.profile.copy(fuelArea = app.waylink.core.FuelArea(hit.state, place.ifBlank { hit.state }, System.currentTimeMillis()))) }
         val p = hit.price
-        if (p != null) { commit { s -> s.copy(vehicles = s.vehicles.map { it.copy(fuelPrice = p) }) }; toast("Petrol in ${hit.state}: ${_state.value.country.cur}${fmt().num(p, 2)} a litre.") }
-        else toast("No rate for ${hit.state} yet. Enter your pump price.")
+        if (p != null) { commit { s -> s.copy(vehicles = s.vehicles.map { it.copy(fuelPrice = p) }) }; toast("Petrol in ${hit.state}: ${_state.value.country.cur}${fmt().num(p, 2)} a litre.", log = "Petrol price found") }
+        else toast("No rate for ${hit.state} yet. Enter your pump price.", log = "No petrol price here")
     }, ::toast)
 
     fun saveLicence(no: String, expiry: Long?) =
@@ -1725,6 +1893,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
 
     // ---------- Vehicles ----------
     /** Adds a vehicle ([id] null) or edits one. Returns an error to show, or null. */
+    /** The current bike's Bluetooth display on or off, from Settings › Riding. */
+    fun setDisplay(on: Boolean) {
+        val id = _state.value.vehicle.id
+        commit { s -> s.updateVehicle(id) { it.copy(display = on) } }
+    }
+
     fun saveVehicle(id: String?, model: String, nickname: String, plate: String, odo: Double?, colour: String, photo: String? = id?.let { x -> _state.value.vehicles.firstOrNull { it.id == x }?.photo }, display: Boolean = true,
                     photoSrc: String? = id?.let { x -> _state.value.vehicles.firstOrNull { it.id == x } }?.takeIf { it.photo == photo }?.photoSrc): String? {
         if (odo == null || odo < 0 || odo >= 10_000_000) return "Add the odometer reading." // web: any reading ≥ 0; the cap only stops typos
@@ -1742,8 +1916,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
             val src = photoSrc?.takeIf { photo != null && it != photo }
             commit { s -> s.updateVehicle(id) { it.copy(model = m, nickname = nick, plate = pl, odo = Math.round(odo * 10) / 10.0, colour = col, photo = photo, photoSrc = src, display = display) } }
             // The photo, sticker or original this bike no longer uses goes.
-            val dir = getApplication<Application>().filesDir.absolutePath
-            listOfNotNull(was?.photo, was?.photoSrc).filter { it != photo && it != src && it.startsWith(dir) }.forEach { runCatching { File(it).delete() } }
+            listOfNotNull(was?.photo, was?.photoSrc).filter { it != photo && it != src }.forEach(::dropPhoto)
             toast("Saved.")
         }
         return null
@@ -1752,7 +1925,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
     fun deleteVehicle(id: String) {
         val s = _state.value
         if (s.vehicles.size < 2 || s.vehicles.none { it.id == id }) return
-        commit { st -> val rest = st.vehicles.filter { it.id != id }; st.copy(vehicles = rest, active = if (st.active == id) rest.first().id else st.active) }
+        commit { st -> val rest = st.vehicles.filter { it.id != id }; st.copy(vehicles = rest, active = if (st.active == id) rest.first().id else st.active, glove = st.glove.filter { !it.slot.startsWith("$id:") }) }
+        // Its pictures and papers go with it.
+        s.vehicles.first { it.id == id }.let { v -> listOf(v.photo, v.photoSrc, v.parking?.photo).forEach(::dropPhoto) }
+        s.glove.filter { it.slot.startsWith("$id:") }.forEach { docFile(it.slot).delete() }
         toast("Removed from your garage.")
     }
 
@@ -1784,11 +1960,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
         computerStore.save(_computers.value)
     }
 
-    /** Answers a QR code from the computer's screen. */
-    fun linkComputer(text: String) {
-        val qr = LinkCrypto.parseQr(text.trim())
-        if (qr == null) { toast("That isn’t a Waylink code. Open Waylink on your computer to show one."); return }
+    private var scanned: LinkCrypto.Qr? = null
+
+    /** Reads a QR code. True when it is Waylink's; nothing is sent until the rider says yes ([linkComputer]). */
+    fun scanLink(text: String): Boolean {
+        scanned = LinkCrypto.parseQr(text.trim())
+        if (scanned == null) toast("That isn’t a Waylink code. Open Waylink on your computer to show one.")
+        return scanned != null
+    }
+
+    /** Answers the scanned code from the computer's screen, once the rider has agreed. */
+    fun linkComputer() {
         if (_linking.value) return
+        val qr = scanned ?: return
+        scanned = null
         _linking.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -1883,19 +2068,38 @@ class AppViewModel(app: Application) : AndroidViewModel(app), app.waylink.ui.rou
 
     /** Wipes everything on this phone and returns to onboarding. */
     fun eraseAll() {
-        simOff()
+        wipeTraces()
         commit { s -> freshState().copy(settings = s.settings) }
-        wipeGlove()
         toast("Erased. Waylink starts fresh.")
     }
 
     /** Like a fresh install: data and every setting go. */
     fun resetAll() {
-        simOff()
-        _computers.value.map { it.linkId }.forEach(::unlinkComputer)
+        wipeTraces()
         commit { freshState() }
-        wipeGlove()
     }
+
+    /** What the rider's data left outside the saved state: a ride under way, linked computers, pictures, papers, recent places and searches, logs. */
+    private fun wipeTraces() {
+        if (realState != null) setScenario(null) // a developer preview must not shield the real data
+        simOff()
+        stopRecording(false); endNav()
+        _computers.value.map { it.linkId }.forEach(::unlinkComputer)
+        wipeGlove()
+        val ctx = getApplication<Application>()
+        runCatching { ctx.filesDir.listFiles()?.filter { Vault.ownPhoto(it.name) != null }?.forEach { it.delete() } }
+        runCatching { File(ctx.filesDir, "parking").deleteRecursively() }
+        clearShared(ctx)
+        for (p in listOf(RideKeeper.PREFS, "search", Reminders.PREFS)) ctx.getSharedPreferences(p, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        runCatching { androidx.core.app.NotificationManagerCompat.from(ctx).cancelAll() }
+        NavFeed.log.value = emptyList()
+        DiagLog.discard()
+        _way.value = WayUi()
+        _live.update { it.copy(linkLog = emptyList(), frames = emptyList(), toast = null) }
+    }
+
+    /** Ride cards and logs made for sharing are copies: they go the next time the app starts. */
+    private fun clearShared(ctx: Application) { runCatching { File(ctx.cacheDir, "share").deleteRecursively() } }
 
 
     // ---------- Weather ----------

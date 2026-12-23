@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -52,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -85,7 +87,7 @@ fun Page(bottom: Dp, content: @Composable ColumnScope.() -> Unit) {
             Column(
                 Modifier.fillMaxSize().imePadding().rise().verticalScroll(scroll, enabled = scroll.maxValue > app.waylink.ui.components.nearFitPx())
                     .windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = bottom + 90.dp), // .view: 150 below, less the tab bar
+                    .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = bottom + 40.dp), // room for the tab bar and a little air; more read as empty space (Krishna, 2026-12-12)
                 content = content,
             )
         }
@@ -102,6 +104,9 @@ class StickyHead {
 }
 
 val LocalSticky = staticCompositionLocalOf<StickyHead?> { null }
+
+/** The floating bar shows a back circle on inner pages, so page headers drop their own back button (Krishna, 2026-12-12). */
+val LocalBarBack = androidx.compose.runtime.compositionLocalOf { false }
 
 /** Lets a page with its own header fill the stuck header (Today, Alerts). */
 @Composable
@@ -134,7 +139,7 @@ fun BoxScope.StickyBar(scroll: ScrollState, head: StickyHead) {
             .windowInsetsPadding(WindowInsets.statusBars)
             .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 10.dp),
     ) {
-        val back = head.onBack
+        val back = head.onBack.takeIf { !LocalBarBack.current }
         val title = head.title
         if (back != null) {
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -142,10 +147,11 @@ fun BoxScope.StickyBar(scroll: ScrollState, head: StickyHead) {
                 Spacer(Modifier.weight(1f))
                 head.end?.invoke(this)
             }
-            if (title != null) { Spacer(Modifier.height(6.dp)); Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, maxLines = 1) }
+            if (title != null) { Spacer(Modifier.height(6.dp)); Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, Modifier.padding(start = 12.dp), maxLines = 1) }
         } else if (title != null) {
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, Modifier.weight(1f), maxLines = 1)
+                // The stuck title keeps the big title's line: 16 inside the card edge, 32 from the screen (Krishna, 12-19).
+                Txt(title, T.title.copy(fontSize = 22.sp, lineHeight = 26.sp), c.ink, Modifier.weight(1f).padding(start = 12.dp), maxLines = 1)
                 head.end?.invoke(this)
             }
         }
@@ -168,18 +174,22 @@ fun Modifier.rise(): Modifier {
 @Composable
 fun PageHead(title: String, sub: String?, onBack: (() -> Unit)? = null, action: (@Composable RowScope.() -> Unit)? = null) {
     val c = W.c
+    @Suppress("NAME_SHADOWING") val onBack = onBack.takeIf { !LocalBarBack.current }
     StickyInfo(title, onBack, action)
-    if (onBack != null || action != null) {
-        // .topbar: 44 tall from the page top (24), 14 below it
-        Row(Modifier.fillMaxWidth().padding(top = 1.dp, bottom = 14.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) CircleBtn("back", "Back", onBack)
-            Spacer(Modifier.weight(1f))
-            action?.invoke(this)
+    // Widgets header (r35, Krishna 2026-12-13): a small grey line over the title, the page's one action on the right.
+    if (onBack != null) {
+        CircleBtn("back", "Back", onBack)
+        Spacer(Modifier.height(14.dp))
+    }
+    // Title starts where card content starts, 16 inside the card edge; no grey line over it (Krishna, 12-13).
+    // The row is as tall as the title, so a round action never pushes the cards down: every page has the same title-to-card gap (Krishna, 12-13).
+    Row(Modifier.fillMaxWidth().height(31.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f)) {
+            Txt(title, T.title.copy(fontSize = 26.sp, lineHeight = 31.sp), c.ink, Modifier.semantics { heading() })
         }
-    } else Spacer(Modifier.height(7.dp)) // .title margin 6; Geist's tall line box takes the other 3
-    Txt(title, T.title, c.ink, Modifier.semantics { heading() })
-    if (sub != null) Txt(sub, T.subtitle, c.ink3, maxLines = 1)
-    Spacer(Modifier.height(if (sub != null) 31.dp else 28.dp)) // padding 14 + margin 18, less what the taller title lines already add
+        if (action != null) Row(Modifier.wrapContentHeight(unbounded = true), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) { action() }
+    }
+    Spacer(Modifier.height(20.dp))
 }
 
 /** Space between page sections (.section margin-top: 30px). */
@@ -188,13 +198,31 @@ fun SectionGap() = Spacer(Modifier.height(30.dp))
 
 /** A hairline divider, inset from the left like .row + .row::before. */
 @Composable
-fun Hairline(start: Dp = 0.dp) = Box(Modifier.fillMaxWidth().padding(start = start).height(1.dp).background(W.c.line))
+fun Hairline(start: Dp = 0.dp) {
+    // Dashed and lighter inside cards (Krishna, 2026-12-13).
+    val line = W.c.line.copy(alpha = W.c.line.alpha * 0.75f)
+    val wRows = LocalWRows.current
+    androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(start = if (wRows) 0.dp else start).height(1.dp)) {
+        drawLine(line, androidx.compose.ui.geometry.Offset(0f, size.height / 2), androidx.compose.ui.geometry.Offset(size.width, size.height / 2),
+            strokeWidth = 1.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
+    }
+}
 
 /** .list / .rows: a card whose children are separated by inset hairlines. */
 @Composable
-fun ListCard(modifier: Modifier = Modifier, flat: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    val c = W.c
-    Column(modifier.fillMaxWidth().then(if (flat) Modifier.clip(RoundedCornerShape(20.dp)).background(c.raised) else Modifier.card(20.dp)), content = content)
+fun ListCard(modifier: Modifier = Modifier, flat: Boolean = false, rows: Boolean = false, title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    if (rows || title != null) {
+        // r35 widget card (.w + .w-rows): 16 inside, an optional grey title, rows flush with full-width dashed lines.
+        Column(modifier.fillMaxWidth().card(if (flat) 16.dp else 20.dp).padding(start = 16.dp, end = 16.dp, top = if (title != null) 16.dp else 5.dp, bottom = 5.dp)) {
+            // The title's 10 below plus a row's 11 on top would be 21; the mock has 10.
+            if (title != null) Box(Modifier.layout { m, k -> val pl = m.measure(k); layout(pl.width, (pl.height - 11.dp.roundToPx()).coerceAtLeast(0)) { pl.place(0, 0) } }) {
+                app.waylink.ui.today.CardTitle(title)
+            }
+            androidx.compose.runtime.CompositionLocalProvider(LocalWRows provides true) { content() }
+        }
+    } else {
+        Column(modifier.fillMaxWidth().card(if (flat) 16.dp else 20.dp), content = content)
+    }
 }
 
 /** .li: icon tile, title and description, and an end value with a chevron. */
@@ -210,18 +238,44 @@ fun ListRow(
     trailing: (@Composable () -> Unit)? = null,
     /** One type step down, for long option lists in a sheet. */
     compact: Boolean = false,
+    /** A colour for the icon tile (tinted fill, coloured icon), like iPhone Settings. */
+    tone: Color? = null,
 ) {
     val c = W.c
+    if (LocalWRows.current) {
+        // Widget rows: the same tile, type and spacing as the classic rows, so every list card reads alike (Krishna,
+        // 12-13: the Recent card looked odd beside the card above it); only the card's own side padding differs.
+        Row(
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.rowPress(label = title, onClick = onClick) else Modifier)
+                .padding(vertical = 12.dp).heightIn(min = 36.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                IconTile(icon, size = TILE, radius = TILE_R, iconSize = TILE_ICON, bg = if (danger) c.tintRed else c.inkA(0.06f), tint = if (danger) c.red else c.ink2)
+                Spacer(Modifier.width(14.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Txt(title, T.body.copy(lineHeight = 22.4.sp), if (danger) c.red else c.ink, maxLines = 2)
+                if (desc != null) Txt(desc, T.row.copy(lineHeight = 20.3.sp), c.ink3, Modifier.padding(top = 3.dp), maxLines = 2)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (end != null) Txt(end, T.row.copy(fontSize = 15.sp), c.ink3, Modifier.padding(start = 8.dp), maxLines = 1)
+                trailing?.invoke()
+                if (onClick != null && chevron) Ic("chev", size = 15.dp, tint = c.ink3)
+            }
+        }
+        return
+    }
     Row(
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.rowPress(label = title, onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 13.dp).heightIn(min = 36.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            val big = LocalBigRowIcons.current
+            // With a second line, the tile is as tall as the two lines of text, so the row looks balanced (Krishna, 2026-12-12).
             IconTile(
-                icon, size = if (big) 44.dp else 36.dp, radius = if (big) 13.dp else 10.dp, iconSize = if (big) 24.dp else 19.dp,
-                bg = if (danger) c.tintRed else c.bg, tint = if (danger) c.red else c.ink2,
+                icon, size = TILE, radius = TILE_R, iconSize = TILE_ICON,
+                bg = if (danger) c.tintRed else c.inkA(0.06f), tint = if (danger) c.red else c.ink2, // grey icons on cards (Krishna, 2026-12-13)
             )
             Spacer(Modifier.width(14.dp))
         }
@@ -237,6 +291,11 @@ fun ListRow(
         }
     }
 }
+
+/** One icon tile size across the app (Krishna, 12-13): every row's grey tile is 44 with a 21 icon. */
+val TILE = 44.dp
+val TILE_R = 13.dp
+val TILE_ICON = 21.dp
 
 /** .chip: a 38 tall pill. [on] fills it with ink. */
 @Composable

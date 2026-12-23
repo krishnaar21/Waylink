@@ -49,10 +49,13 @@ class LinkTest {
     }
 
     @Test fun readsOnlyRealCodes() {
-        val qr = "waylink://link?v=1&p=AAAAAAAAAAAAAAAAAAAAAA&s=BBBBBBBBBBBBBBBBBBBBBB&k=$webPub&r=waylink-relay.example.workers.dev"
+        val qr = "waylink://link?v=1&p=AAAAAAAAAAAAAAAAAAAAAA&s=BBBBBBBBBBBBBBBBBBBBBB&k=$webPub&r=${LinkCrypto.RELAY}"
         val q = assertNotNull(LinkCrypto.parseQr(qr))
-        assertEquals("waylink-relay.example.workers.dev", q.relay)
-        assertEquals("localhost:8787", LinkCrypto.parseQr(qr.replace("waylink-relay.example.workers.dev", "localhost%3A8787"))?.relay)
+        assertEquals(LinkCrypto.RELAY, q.relay)
+        assertEquals("localhost:8787", LinkCrypto.parseQr(qr.replace(LinkCrypto.RELAY, "localhost%3A8787"), "localhost:8787")?.relay)
+        // Any other server is refused, however close its name.
+        for (bad in listOf("evil.example.com", "localhost%3A8787", "waylink-relay.evil.workers.dev", "${LinkCrypto.RELAY}.evil.com", "${LinkCrypto.RELAY}%3A444", "x@${LinkCrypto.RELAY}", "%zz"))
+            assertNull(LinkCrypto.parseQr(qr.replace(LinkCrypto.RELAY, bad)), bad)
         assertNull(LinkCrypto.parseQr("https://example.com"))
         assertNull(LinkCrypto.parseQr(qr.replace("v=1", "v=2")))
         assertNull(LinkCrypto.parseQr(qr.replace("r=waylink", "r=evil/path?x=waylink")))
@@ -75,6 +78,44 @@ class LinkTest {
         assertEquals(out.vehicle.colour, LinkSync.apply(out, """{"op":"patch","vid":"${v.id}","patch":{"colour":"red; x"}}""").vehicle.colour)
         val c = LinkSync.apply(out, """{"op":"upsert","vid":"${v.id}","coll":"checklist","item":{"id":"c1","text":"Horn","done":false}}""")
         assertTrue(c.vehicle.checklist.any { it.id == "c1" && it.text == "Horn" })
+    }
+
+    @Test fun neverTalksToAnotherRelay() {
+        val c = Computer(linkId, token, key, "evil.example.com", 1L)
+        assertFailsWith<IllegalArgumentException> { LinkClient().push(c, "{}") }
+        assertFailsWith<IllegalArgumentException> { LinkClient().pull(c) }
+    }
+
+    /** Pins every field a linked computer gets. If this fails because the model grew, decide if the new field is private. */
+    @Test fun vaultSendsOnlyTheListedFields() {
+        val s = Sample.seed(AppState()).let {
+            it.copy(profile = it.profile.copy(photo = "/x/profile-1.jpg", licenceNo = "KA05", licenceExpiry = 7L, email = "a@b.c", phone = "98",
+                fuelArea = FuelArea("Karnataka", "Secretpur", 5), weatherAt = WeatherAt(12.97, 77.6412, "Secretpur")),
+                settings = it.settings.copy(autoReplyText = "At the clinic", waApp = "business"),
+                vehicles = it.vehicles.map { v -> v.copy(photo = "/x/bike-1.jpg", photoSrc = "/x/bike-2.jpg", parking = Parking(1.0, 2.0, 3)) })
+        }
+        val text = LinkSync.vault(s, 0, "Pixel 8", 1L)
+        for (x in listOf("Secretpur", "77.6412", "clinic", "business", "KA05", "bike-1", "bike-2", "profile-1", "a@b.c", "licenceExpiry")) assertTrue(!text.contains(x), x)
+        val st = Vault.json.parseToJsonElement(text).jsonObject["state"]!!.jsonObject
+        assertEquals(setOf("v", "onboarded", "sample", "active", "profile", "settings", "vehicles"), st.keys)
+        assertEquals(setOf("name", "city", "country", "avatar", "since", "fuelArea"), st["profile"]!!.jsonObject.keys)
+        assertEquals("{\"state\":\"Karnataka\"}", st["profile"]!!.jsonObject["fuelArea"].toString())
+        assertEquals(setOf("theme", "accent", "sounds", "font", "bodyFont", "iconStyle", "icons", "progress", "rideChart"), st["settings"]!!.jsonObject.keys)
+        val allowed = setOf("id", "model", "nickname", "plate", "colour", "addedAt", "odo", "tripA", "tripB", "fuel", "fuelPrice", "service", "records", "checklist", "trips", "rideNo", "display")
+        assertTrue(allowed.containsAll(st["vehicles"]!!.jsonArray[0].jsonObject.keys))
+    }
+
+    /** A backup can come from anyone: its picture paths may only name Waylink's own pictures. */
+    @Test fun backupCannotPointAtOtherFiles() {
+        fun back(p: String) = Vault.import(Vault.export(Sample.seed(AppState()).let { s ->
+            s.copy(profile = s.profile.copy(photo = p), vehicles = s.vehicles.map { it.copy(photo = p, photoSrc = p, parking = Parking(1.0, 2.0, 3, photo = p)) }) }))
+        for (bad in listOf("/data/data/app.waylink/files/waylink-state.json", "/data/user/0/app.waylink/files/../shared_prefs/bike-1.jpg", "../glove/x", "bike-1.jpg/../../x", "bike-1.jpg/..", "sticker-1.png.exe", "")) {
+            val s = back(bad)
+            assertNull(s.profile.photo, bad); assertNull(s.vehicle.photo, bad); assertNull(s.vehicle.photoSrc, bad); assertNull(s.vehicle.parking?.photo, bad)
+        }
+        val ok = "/data/user/0/app.waylink/files/sticker-1700000000000.webp"
+        assertEquals(ok, back(ok).vehicle.photo)
+        assertEquals("bike-1.jpg", back("bike-1.jpg").profile.photo)
     }
 
     @Test fun vaultLeavesPrivateThingsOnThePhone() {

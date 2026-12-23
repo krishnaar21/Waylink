@@ -2,7 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Weather only: the city name goes to Open-Meteo. Nothing else leaves the phone. -->
+    <!-- Weather, place search, routes, maps and petrol pumps (each gets only the place it needs, no name or account),
+         ads, Google Play, and the encrypted copy for a computer the rider links. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -21,6 +22,10 @@
     <!-- Recording rides and saving where you parked, only when you ask. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Keeps a guided or recorded ride going with the phone locked, with the next turn in a notification. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- Starting navigation in Google Maps, Waze, OsmAnd or Organic Maps, and showing whether each is installed. -->
     <queries>
         <package android:name="com.google.android.apps.maps" />
@@ -35,6 +40,7 @@
 
     <application
         android:allowBackup="true"
+        android:usesCleartextTraffic="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -63,6 +69,11 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- A ride in progress: GPS and the bike link stay awake with the screen off; the next turn shows on the lock screen. -->
+        <service
+            android:name=".data.RideService"
+            android:exported="false"
+            android:foregroundServiceType="location|connectedDevice" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -98,12 +109,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- Retro and Oil slick left the picker; their entries stay (as Classic) for phones that still have one on. -->
         <activity-alias
             android:name=".Icon_retro"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_app_retro"
-            android:roundIcon="@mipmap/ic_app_retro"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -150,8 +162,8 @@
             android:name=".Icon_oil"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_app_oil"
-            android:roundIcon="@mipmap/ic_app_oil"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -164,6 +176,30 @@
             android:exported="true"
             android:icon="@mipmap/ic_app_stitch"
             android:roundIcon="@mipmap/ic_app_stitch"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_road"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_app_road"
+            android:roundIcon="@mipmap/ic_app_road"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".Icon_carbon"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_app_carbon"
+            android:roundIcon="@mipmap/ic_app_carbon"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

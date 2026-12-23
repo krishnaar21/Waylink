@@ -1,0 +1,135 @@
+# Builds the iPhone app on a Mac, runs the shared-core tests, and takes simulator screenshots of each screen.
+# Installing on a phone is done from Xcode with free signing (see ios/README.md); nothing here is signed.
+name: iOS
+on:
+  push:
+    paths: ['ios/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 55
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: latest-stable
+      - name: Test the shared core
+        working-directory: ios/Core
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tail -n 80
+      - name: Build for the simulator
+        if: success() || failure()
+        run: |
+          set -o pipefail
+          xcodebuild -project Waylink.xcodeproj -scheme Waylink -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES build > build.log 2>&1 || true
+          grep -E "^/.*error:" build.log | sort -u | sed 's|.*/ios/||' | head -n 150 || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Screenshots
+        timeout-minutes: 22
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
+          echo "device $DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          APP=$(find build/Build/Products -name "Waylink.app" -maxdepth 3 | head -n 1)
+          xcrun simctl install "$DEV" "$APP"
+          mkdir -p shots
+          shoot() { # name, theme, dark, shot, [extra launch args]
+            xcrun simctl terminate "$DEV" app.waylink.ios >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEV" app.waylink.ios -shot "$4" -theme "$2" -dark "$3" -sample 1 $5 >/dev/null
+            sleep 5
+            xcrun simctl io "$DEV" screenshot "shots/$1.png" >/dev/null
+            echo "shot $1"
+          }
+          shoot onboarding-light sketch 0 onb "-fresh 1"
+          for t in sheet:wipe sheet:svc sheet:rec:new sheet:odo sheet:places sheet:trip-delete sheet:pick sheet:prof:medical; do
+            shoot "$(echo "$t" | tr ':' '-')-light" sketch 0 "$t"
+          done
+          for t in today route trips bike sheet:trip sheet:glovebox sheet:rec-start alerts settings page:set:riding page:set:phone page:set:look page:set:data page:set:help page:logbook page:fuel page:profile sheet:garage sheet:sos sheet:quick; do
+            n=$(echo "$t" | tr ':' '-')
+            shoot "$n-light" sketch 0 "$t"
+            shoot "$n-dark" sketchdark 1 "$t"
+          done
+          shoot liveturn-light sketch 0 liveturn
+          shoot search-light sketch 0 search
+          shoot sheet-parking-new-light sketch 0 sheet:parking:new
+          shoot sheet-pair-light sketch 0 sheet:pair
+          shoot sheet-bike-forget-light sketch 0 sheet:bike-forget
+          shoot today-cool paper 0 today
+          shoot today-night obsidian 1 today
+          # Text review: sheets with the most words, dark like the phone.
+          mkdir -p textshots
+          for t in crash perms ios-focus ios-answer ios-callers handlebar speed backup faq ride-auto help:mileage help:reminders; do
+            xcrun simctl terminate "$DEV" app.waylink.ios >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEV" app.waylink.ios -shot "sheet:$t" -theme sketchdark -dark 1 -sample 1 >/dev/null
+            sleep 5
+            xcrun simctl io "$DEV" screenshot "textshots/$(echo "$t" | tr ':' '-').png" >/dev/null
+          done
+          ls shots textshots
+      - name: Tap test
+        if: success() || failure()
+        timeout-minutes: 20
+        run: |
+          # Taps the tab bar, the + button and Ride mode on the simulator, so a layout change can't leave them dead.
+          NAME=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone') and x['name'].endswith('Pro Max')))")
+          set -o pipefail
+          xcodebuild test -project Waylink.xcodeproj -scheme Waylink -destination "platform=iOS Simulator,name=$NAME" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO > test.log 2>&1 || { sed -n '/UITREE-BEGIN/,/UITREE-END/p' test.log | head -n 150; grep -E "error:|failed|XCTAssert|Test Case" test.log | tail -n 40; exit 1; }
+          grep -E "Test Case|Executed" test.log | tail -n 20
+          grep -oE "IMG [a-z-]+\.png [A-Za-z0-9+/=]+" test.log || true
+      - name: Contact sheet in the log
+        if: success()
+        run: |
+          # One small JPEG of every screen, as base64 on the last log line, for reviewers without artifact access.
+          python3 -m pip install --quiet --break-system-packages pillow >/dev/null 2>&1 || python3 -m pip install --quiet pillow >/dev/null
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          files = sorted(glob.glob("shots/*.png"))
+          w, cols = 180, 6
+          ims = [Image.open(f).convert("RGB") for f in files]
+          h = int(ims[0].height * w / ims[0].width)
+          rows = (len(ims) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * w, rows * h), "white")
+          for i, im in enumerate(ims):
+              sheet.paste(im.resize((w, h)), ((i % cols) * w, (i // cols) * h))
+          b = io.BytesIO(); sheet.save(b, "JPEG", quality=45)
+          print("ORDER " + " ".join(f.split("/")[-1] for f in files))
+          print("SHEET " + base64.b64encode(b.getvalue()).decode())
+          # Tab bar close-ups: the bottom of a few screens, wide enough to judge.
+          for n in ["today-light", "today-dark", "trips-light", "settings-dark", "today-cool"]:
+              im = Image.open(f"shots/{n}.png").convert("RGB"); W, H = im.size
+              im = im.crop((0, int(H * 0.78), W, H)).resize((600, int(H * 0.22 * 600 / W)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=75)
+              print("IMG bar-" + n + ".png " + base64.b64encode(b.getvalue()).decode())
+          # Every light screen at a readable size, so changes can be reviewed from the log (Krishna reviews on the phone).
+          for f in sorted(glob.glob("shots/*-light.png")):
+              im = Image.open(f).convert("RGB"); im = im.resize((480, int(im.height * 480 / im.width)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=70)
+              print("IMG " + f.split("/")[-1] + " " + base64.b64encode(b.getvalue()).decode())
+          for f in sorted(glob.glob("textshots/*.png")):
+              im = Image.open(f).convert("RGB"); im = im.resize((480, int(im.height * 480 / im.width)))
+              b = io.BytesIO(); im.save(b, "JPEG", quality=70)
+              print("IMG " + f.split("/")[-1] + " " + base64.b64encode(b.getvalue()).decode())
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: ios-screenshots
+          path: |
+            ios/shots
+            ios/textshots
+            ios/build.log
+          if-no-files-found: ignore

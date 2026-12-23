@@ -48,10 +48,21 @@ async function authorised(req, linkId) {
 }
 
 async function readBody(req, max) {
-  const len = +req.headers.get('content-length');
-  if (len > max) return null;
-  const buf = new Uint8Array(await req.arrayBuffer());
-  return buf.length > max ? null : buf;
+  if (+req.headers.get('content-length') > max) return null;
+  if (!req.body) return new Uint8Array(0);
+  // Count while reading: a request without a content-length must not fill the memory first.
+  const parts = []; let size = 0;
+  const reader = req.body.getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+  const buf = new Uint8Array(size); let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.length; }
+  return buf;
 }
 
 // ---------- Pairing: the browser shows a QR code, the phone answers it once ----------
@@ -166,5 +177,7 @@ export function cors(req, res, origins) {
     h.set('vary', 'origin');
   }
   h.set('x-content-type-options', 'nosniff');
+  h.set('strict-transport-security', 'max-age=31536000');
+  h.set('referrer-policy', 'no-referrer');
   return new Response(res.body, { status: res.status, headers: h });
 }

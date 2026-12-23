@@ -9,6 +9,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -59,6 +61,9 @@ import app.waylink.ui.components.FormField
 import app.waylink.ui.components.Hairline
 import app.waylink.ui.components.Hint
 import app.waylink.ui.components.Ic
+import app.waylink.ui.components.IconTile
+import app.waylink.ui.components.rowPress
+import androidx.compose.foundation.layout.offset
 import app.waylink.ui.components.ListCard
 import app.waylink.ui.components.ListRow
 import app.waylink.ui.components.Txt
@@ -78,9 +83,13 @@ interface ExtraHost {
     /** Runs [then] once location is allowed (asks the first time). */
     fun withLocation(then: () -> Unit)
     fun startRec()
+    /** Records the ride and opens the riding screen (Krishna, 12-13). */
+    fun startRide()
     fun rideMode()
     /** Opens an inner page ("profile"). */
     fun page(key: String) {}
+    /** Any Today target: "tab:<key>", "page:<key>", "weather", or a sheet key (closes this sheet first). */
+    fun open(key: String) {}
 }
 
 private val DOC_NAMES = mapOf("rc" to "Registration (RC)", "insurance" to "Insurance", "puc" to "Pollution (PUC)", "licence" to "Driving licence", "other" to "Other")
@@ -92,64 +101,151 @@ fun extraSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
     return when (key.substringBefore(':')) {
         // The saved spot, or (no spot yet, or "parking:new") a fresh fix to look over before it's saved.
         "parking" -> if (v.parking == null || arg == "new") SheetSpec("Save parking", null) { ParkingNew(s, vm, nav, host) }
-        else SheetSpec("Parking", null) {
+        else SheetSpec("Parking", clip(vehicleTitle(s))) {
             val c = W.c
             val ctx = LocalContext.current
-            val f = Fmt(s.country.locale)
             val p = v.parking ?: return@SheetSpec
-            Spacer(Modifier.height(8.dp))
-            app.waylink.ui.components.MapPeek(p.lat, p.lng, Modifier.fillMaxWidth().height(170.dp))
-            Spacer(Modifier.height(14.dp))
-            Txt(p.address ?: "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng), T.rowTitle, c.ink, maxLines = 2)
-            Txt("Saved ${f.ago(p.ts)}, at ${tShort(p.ts)}", T.rowSub, c.ink3, Modifier.padding(top = 2.dp))
-            p.photo?.let { ParkingPhoto(it, Modifier.padding(top = 14.dp)) }
-            Spacer(Modifier.height(20.dp))
-            Btn("Walk back with Google Maps", {
-                val url = "https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking"
-                try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { vm.toast("No app can open maps.") }
-            }, Modifier.fillMaxWidth(), icon = "map")
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Park again", { nav.open("parking:new") }, Modifier.weight(1f), kind = BtnKind.LINE, icon = "pin")
-                Btn("Clear", { vm.clearParking(); nav.close() }, Modifier.weight(1f), kind = BtnKind.LINE)
-            }
-        }
-        "rec-start" -> SheetSpec("Start recording?", null) {
-            val c = W.c
-            Spacer(Modifier.height(8.dp))
-            Txt("Logs your route by GPS. Keep the phone on you.", T.sheetLead.copy(fontSize = 15.sp, lineHeight = 22.sp), c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(22.dp))
-            Btn("Start recording", { nav.close(); host.startRec() }, Modifier.fillMaxWidth(), icon = "play")
-            Spacer(Modifier.height(8.dp))
-            Btn("Not now", { nav.back() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
-        }
-        "glovebox" -> SheetSpec("Papers", clip(vehicleTitle(s))) {
-            val c = W.c
-            val title = vehicleTitle(s)
-            Spacer(Modifier.height(8.dp))
-            Txt("Offline copies. Only on this phone.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-            Spacer(Modifier.height(16.dp))
-            ListCard(flat = true) {
-                listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title).forEachIndexed { i, (slot, who) ->
-                    if (i > 0) Hairline(66.dp)
-                    val d = s.glove.firstOrNull { it.slot == slot }
-                    val exp = d?.expiry
-                    val now = System.currentTimeMillis()
-                    val desc = when {
-                        d == null -> "Not added · $who"
-                        exp != null -> (if (exp < now) "Expired " else "Valid till ") + dFull(exp)
-                        else -> "Added ${dShort(d.added)}"
+            var showPhoto by remember { mutableStateOf(false) }
+            // .w-plan (r35): map inset 8 at the top of the card, then when and where, the photo, and Walk back.
+            Column(Modifier.fillMaxWidth().card(20.dp)) {
+                Box(Modifier.padding(start = 8.dp, end = 8.dp, top = 8.dp)) { ParkMap(p.lat, p.lng, 200.dp) }
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
+                    Txt("Parked ${tShort(p.ts)}", T.body.copy(fontSize = 17.sp, fontWeight = FontWeight(650)), c.ink)
+                    Txt(p.address ?: "%.5f, %.5f".format(java.util.Locale.ROOT, p.lat, p.lng), T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, Modifier.padding(top = 2.dp), maxLines = 2)
+                    p.photo?.let { ph ->
+                        if (showPhoto) ParkingPhoto(ph, Modifier.padding(top = 12.dp))
+                        val dash = c.inkA(0.18f)
+                        Row(
+                            Modifier.padding(top = 12.dp).fillMaxWidth().height(48.dp).drawBehind {
+                                drawRoundRect(dash, cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
+                            }.pressable(label = if (showPhoto) "Hide the photo" else "Show the photo of the spot", scale = 0.98f) { showPhoto = !showPhoto }.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Ic("camera", size = 17.dp, tint = c.ink3)
+                            Txt(if (showPhoto) "Hide the photo" else "Photo of the spot", T.row.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold), c.ink3, maxLines = 1)
+                        }
                     }
-                    ListRow(DOC_NAMES[slot.substringAfter(':')] ?: "Document", desc, icon = "doc", onClick = { nav.open("doc:$slot") }, trailing = {
-                        if (d != null) Box(Modifier.size(8.dp).clip(CircleShape).background(if (exp != null && exp - now < 30L * 86_400_000) c.red else c.sage))
-                    })
+                    Btn("Walk back with Google Maps", {
+                        val url = "https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=walking"
+                        try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { vm.toast("No app can open maps.") }
+                    }, Modifier.padding(top = 12.dp).fillMaxWidth(), icon = "map")
                 }
             }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("Park again", { nav.open("parking:new") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "pin")
+                Btn("Clear", { vm.clearParking(); nav.close() }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "x")
+            }
         }
+        "rec-start" -> SheetSpec("Start ride", clip(vehicleTitle(s))) {
+            val c = W.c
+            // .recw (r35): a soft square with the record dot, the question, one line on what it does.
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(14.dp).clip(CircleShape).background(c.red))
+                }
+                Txt("Start a ride?", T.body.copy(fontSize = 18.sp, fontWeight = FontWeight(650)), c.ink, Modifier.padding(top = 10.dp))
+                Txt("Records your route by GPS and opens the riding screen. It keeps going with the phone locked or Waylink closed, until you stop it. It ends by itself after 3 hours.", T.row.copy(fontSize = 13.5.sp, lineHeight = 19.sp), c.ink3)
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("Not now", { nav.back() }, Modifier.weight(1f), kind = BtnKind.SOFT)
+                Btn("Start ride", { nav.close(); host.startRide() }, Modifier.weight(1f), icon = "play")
+            }
+        }
+        "glovebox" -> SheetSpec("Papers", clip(vehicleTitle(s))) { GloveBody(s, vm, nav) }
         "doc" -> SheetSpec(DOC_NAMES[arg.substringAfter(':')] ?: "Document", "Papers") { DocBody(s, arg, vm, nav) }
-        "quick" -> SheetSpec("What now?", "${clip(vehicleTitle(s))} · ${Fmt(s.country.locale).short(v.odo)} km") { QuickBody(s, live, vm, nav, host) }
+        "quick" -> SheetSpec("Quick actions", "${clip(vehicleTitle(s))} · ${Fmt(s.country.locale).short(v.odo)} km") { QuickBody(s, live, nav, host) }
         else -> null
     }
+}
+
+/** Opens a saved paper in the phone's own viewer. */
+private fun openDoc(ctx: android.content.Context, vm: AppViewModel, slot: String, type: String) {
+    try {
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", vm.docFile(slot))
+        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    } catch (e: Exception) { vm.toast("No app can open this file.") }
+}
+
+/** Papers (Krishna's pick, 2026-12-13): a paper ending within 30 days, or expired, leads with its own card; the rest follow. */
+@Composable
+private fun GloveBody(s: AppState, vm: AppViewModel, nav: SheetNav) {
+    val c = W.c
+    val ctx = LocalContext.current
+    val v = s.vehicle
+    val title = vehicleTitle(s)
+    val now = System.currentTimeMillis()
+    val day = 86_400_000L
+    val slots = listOf("${v.id}:rc" to title, "${v.id}:insurance" to title, "${v.id}:puc" to title, "rider:licence" to "You", "${v.id}:other" to title)
+    val hot = slots.firstOrNull { (slot, _) -> s.glove.firstOrNull { it.slot == slot }?.expiry?.let { it - now < 30 * day } ?: false }
+    val rest = slots.filter { sw -> sw.first != hot?.first && s.glove.any { it.slot == sw.first } }
+    val missing = slots.firstOrNull { sw -> s.glove.none { it.slot == sw.first } }
+    Spacer(Modifier.height(16.dp))
+    val hd = hot?.let { h -> s.glove.firstOrNull { it.slot == h.first } }
+    val e = hd?.expiry
+    if (hot != null && e != null) {
+        val days = kotlin.math.ceil((e - now).toDouble() / day).toInt()
+        val gone = e < now
+        val tone = if (gone) c.red else c.amber
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ic("alert", size = 15.dp, tint = tone)
+                Spacer(Modifier.width(6.dp))
+                Txt(if (gone) "Expired" else "Needs you", T.rowSub.copy(fontWeight = FontWeight.SemiBold), tone)
+            }
+            Txt(DOC_NAMES[hot.first.substringAfter(':')] ?: "Document", T.title.copy(fontSize = 24.sp, lineHeight = 30.sp), c.ink, Modifier.padding(top = 8.dp), maxLines = 1)
+            Txt(if (gone) "Ended ${dFull(e)}" else "Ends ${dFull(e)} · ${if (days == 1) "1 day" else "$days days"} left", T.rowSub, c.ink3, maxLines = 1)
+            val frac = (1 - days.coerceAtLeast(0) / 365f).coerceIn(0.04f, 1f)
+            Box(Modifier.padding(top = 12.dp).fillMaxWidth().height(6.dp).clip(CircleShape).background(c.inkA(0.08f))) {
+                Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(CircleShape).background(tone))
+            }
+            Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("Renew", { nav.open("doc:${hot.first}") }, Modifier.weight(1f))
+                Btn("View copy", { openDoc(ctx, vm, hot.first, hd?.type ?: "application/pdf") }, Modifier.weight(1f), kind = BtnKind.SOFT)
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+    if (rest.isNotEmpty()) Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+        app.waylink.ui.today.CardTitle(if (hot == null) "Your papers" else "All good")
+        rest.forEachIndexed { i, (slot, who) ->
+            if (i > 0) Hairline()
+            val d = s.glove.firstOrNull { it.slot == slot }
+            val exp = d?.expiry
+            val desc = when {
+                d == null -> "Not added · $who"
+                exp != null -> (if (exp < now) "Expired " else "Valid till ") + dFull(exp)
+                else -> "Added ${dShort(d.added)}"
+            }
+            val name = DOC_NAMES[slot.substringAfter(':')] ?: "Document"
+            Row(Modifier.fillMaxWidth().pressable(label = "$name, $desc", scale = 0.99f) { nav.open("doc:$slot") }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                app.waylink.ui.components.IconTile("doc", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.06f), tint = c.ink2)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Txt(name, T.rowTitle, c.ink, maxLines = 1)
+                    Txt(desc, T.rowSub, c.ink3, maxLines = 1)
+                }
+                Ic("chev", size = 15.dp, tint = c.ink4)
+            }
+        }
+    }
+    // Papers not added yet: one dashed button (r35).
+    if (missing != null) {
+        val dash = c.inkA(0.18f)
+        Row(
+            Modifier.padding(top = 12.dp).fillMaxWidth().height(52.dp).drawBehind {
+                drawRoundRect(dash, cornerRadius = androidx.compose.ui.geometry.CornerRadius(11.dp.toPx()),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx(), pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))))
+            }.pressable(label = "Add a paper", scale = 0.98f) { nav.open("doc:${missing.first}") },
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ic("plus", size = 16.dp, tint = c.ink3)
+            Txt("Add a paper", T.rowTitle.copy(fontSize = 14.5.sp), c.ink3)
+        }
+    }
+    Txt("Offline copies of your papers, for a quick check.", T.note, c.ink3, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
 }
 
 @Composable
@@ -182,10 +278,7 @@ private fun DocBody(s: AppState, slot: String, vm: AppViewModel, nav: SheetNav) 
     } else {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.raised).pressable(label = "Open ${d.name}") {
-                try {
-                    val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", vm.docFile(slot))
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, d.type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                } catch (e: Exception) { vm.toast("No app can open this file.") }
+                openDoc(ctx, vm, slot, d.type)
             }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -211,70 +304,90 @@ private fun DocBody(s: AppState, slot: String, vm: AppViewModel, nav: SheetNav) 
     }
 }
 
+/** The Quick actions sheet's body; internal so the screen pictures can draw it. */
 @Composable
-private fun QuickBody(s: AppState, live: Live, vm: AppViewModel, nav: SheetNav, host: ExtraHost) {
+internal fun QuickBody(s: AppState, live: Live, nav: SheetNav, host: ExtraHost) {
     val c = W.c
     val f = Fmt(s.country.locale)
     val v = s.vehicle
-    val lastFill = v.fuel.maxByOrNull { it.ts }
-    val due = sortedService(v).filter { it.st.status != Due.OK }.take(2)
-    val rec = live.rec
-    val park = v.parking
-    // Web .qtile .qi: colour is kept only for things that need you; fuel, record and parking icons sit on neutral ink 7 %.
-    val quiet = c.inkA(0.07f) to c.ink2
-    Spacer(Modifier.height(20.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QTile("fuel", quiet, "Log fuel", lastFill?.let { "Last: ${dShort(it.ts)}" } ?: "At the pump", Modifier.weight(1f)) { nav.open("fuel:new") }
-        if (rec != null) QTile("stop", c.bg.copy(alpha = 0.16f) to c.bg, "End ride", "${f.num(rec.km, 1)} km so far", Modifier.weight(1f), live = true) { nav.open("rec-end") }
-        else QTile("play", quiet, "Record a ride", "Uses phone GPS", Modifier.weight(1f)) { nav.open("rec-start") }
+    // Krishna's pick (2026-12-13, r35 C): only what Today's tray doesn't already hold (Fuel, Record, Park, Ride),
+    // and nothing rare or set once in Settings. Soft tiles three to a row: icon, name, a live line.
+    val over = sortedService(v).count { it.st.status == Due.OVERDUE }
+    val papers = s.glove.count { it.slot.startsWith(v.id) || it.slot.startsWith("rider:") }
+    val wd = (live.weather as? app.waylink.data.Weather.State.Ready)?.data
+    val wx = wd?.let { "${kotlin.math.round(it.temp).toInt()}° · ${app.waylink.data.Weather.wmo(it.code, it.day).first.lowercase()}" } ?: "Next hours"
+    val avg = fuelStats(v).avg
+    val road = listOf(
+        QTile("fuel", "Pumps", "Nearest first") { nav.open("nearby:fuel") },
+        QTile("wxPart", "Weather", wx) { host.open("weather") },
+        QTile("alert", "Speed alert", if (s.settings.speedAlert > 0) "${s.settings.speedAlert} km/h" else "Off") { nav.open("speed") },
+        QTile("sos", "SOS", s.country.name) { nav.open("sos") },
+        QTile("hospital", "Hospitals", "Nearest first") { nav.open("nearby:hospital") },
+        QTile("route", "Plan a ride", if (live.nav != null) "En route" else "Where to?") { host.open("tab:ride") },
+    )
+    val bike = listOf(
+        QTile("wrench", "Add visit", if (over > 0) "$over overdue" else "Service log", dot = over > 0) { nav.open("rec:new") },
+        QTile("fuel", "Fuel log", avg?.let { "${f.num(it, 1)} km/L" } ?: "No fills yet") { nav.close(); host.page("fuel") },
+        QTile("folder", "Papers", if (papers > 0) "$papers saved" else "RC, insurance") { nav.open("glovebox") },
+    )
+    Spacer(Modifier.height(18.dp))
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+        Txt("On the road", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3, Modifier.padding(bottom = 8.dp))
+        QGrid(road)
+        Txt("Bike", T.rowSub.copy(fontWeight = FontWeight.SemiBold), c.ink3, Modifier.padding(top = 16.dp, bottom = 8.dp))
+        QGrid(bike)
     }
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        QTile("speed", c.inkA(0.08f) to c.ink, "Ride mode", "Big speed, next turn", Modifier.weight(1f)) { nav.close(); host.rideMode() }
-        QTile("pin", quiet, "Save parking", park?.let { "Saved ${f.ago(it.ts)}" } ?: "Find it later", Modifier.weight(1f)) { nav.open("parking:new") }
-    }
-    if (due.isNotEmpty()) {
-        Txt("Due on this bike", T.eyebrow, c.ink3, Modifier.padding(top = 24.dp, bottom = 10.dp))
-        due.forEachIndexed { i, r ->
-            val rv = rowValue(r.st, f)
-            val red = r.st.status == Due.OVERDUE
-            if (i > 0) Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth().card(16.dp, c.raised).padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(if (red) c.tintRed else c.inkA(0.07f)), contentAlignment = Alignment.Center) {
-                    Ic(r.item.icon.ifEmpty { "wrench" }, size = 17.dp, tint = if (red) c.red else c.ink2)
+    Txt("Fuel, Record, Park and Ride mode are on Today.", T.note, c.ink3, Modifier.padding(top = 12.dp, start = 16.dp, end = 16.dp))
+    // An ad sits last, well clear of the actions above, so it can't be hit when reaching for one.
+    if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 24.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
+}
+
+private class QTile(val icon: String, val name: String, val sub: String, val dot: Boolean = false, val go: () -> Unit)
+
+@Composable
+private fun QGrid(tiles: List<QTile>) {
+    val c = W.c
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        tiles.chunked(3).forEach { row ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { t ->
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 92.dp).clip(RoundedCornerShape(14.dp)).background(c.inkA(0.05f))
+                            .pressable(label = "${t.name}, ${t.sub}", scale = 0.95f, onClick = t.go).padding(12.dp),
+                    ) {
+                        Box {
+                            Ic(t.icon, size = 20.dp, tint = c.ink)
+                            if (t.dot) Box(Modifier.align(Alignment.TopEnd).offset(x = 4.dp, y = (-2).dp).size(7.dp).clip(CircleShape).background(c.red))
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Txt(t.name, T.rowTitle.copy(fontSize = 14.sp, lineHeight = 18.sp), c.ink, maxLines = 1)
+                        Txt(t.sub, T.rowSub.copy(fontSize = 12.sp, lineHeight = 16.sp), c.ink3, maxLines = 1)
+                    }
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Txt(r.item.name, T.body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium), c.ink, maxLines = 1)
-                    Spacer(Modifier.height(2.dp))
-                    Txt("${rv.v} ${rv.u}", T.row.copy(fontSize = 12.5.sp), if (rv.red) c.red else c.ink3, maxLines = 1)
-                }
-                Spacer(Modifier.width(12.dp))
-                Chip("Done", { vm.serviceDone(r.item.id) }, icon = "check")
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
-    // SOS isn't repeated here: the red button in Today's header is always one tap away.
-    // An ad sits last, well clear of the tiles above, so it can't be hit when reaching for an action.
-    if (app.waylink.ui.components.DummyAds.top(s)) app.waylink.ui.components.AdBanner(4, Modifier.padding(top = 28.dp)) { nav.open(app.waylink.ui.components.DummyAds.REMOVE) }
 }
 
-/** Web .qtile: 140 tall, 16 padding, icon square top, title and line at the bottom; .live inverts to ink. */
+/** A main action as a row: a tinted icon, its name and a live line (Log fuel, Record a ride). */
 @Composable
-private fun QTile(icon: String, qi: Pair<Color, Color>, title: String, desc: String, modifier: Modifier, live: Boolean = false, onClick: () -> Unit) {
+private fun TopAction(icon: String, title: String, desc: String, tone: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     val c = W.c
-    Column(
-        modifier.height(140.dp).card(20.dp, if (live) c.ink else c.raised).pressable(label = title, scale = 0.97f, onClick = onClick).padding(16.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+    Row(
+        Modifier.fillMaxWidth().rowPress(label = "$title, $desc", onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(qi.first), contentAlignment = Alignment.Center) {
-            Ic(icon, size = 19.dp, tint = qi.second)
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(13.dp * app.waylink.ui.components.CORNER)).background(tone.copy(alpha = if (c.dark) 0.16f else 0.13f)), contentAlignment = Alignment.Center) {
+            Ic(icon, size = 21.dp, tint = tone)
         }
-        Column {
-            Txt(title, T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.155).sp), if (live) c.bg else c.ink, maxLines = 1)
-            Spacer(Modifier.height(4.dp))
-            Txt(desc, T.row.copy(fontSize = 13.5.sp, lineHeight = 19.6.sp), if (live) c.bg.copy(alpha = 0.7f) else c.ink3, maxLines = 2)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Txt(title, T.body.copy(fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.SemiBold), c.ink, maxLines = 1)
+            Txt(desc, T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, maxLines = 1)
         }
+        Spacer(Modifier.width(8.dp))
+        Ic("chev", size = 15.dp, tint = c.ink4)
     }
 }
 
@@ -287,6 +400,7 @@ private fun ParkingNew(s: AppState, vm: AppViewModel, nav: SheetNav, host: Extra
     val c = W.c
     val ctx = LocalContext.current
     var fix by remember { mutableStateOf<Triple<Double, Double, Float?>?>(null) }
+    var moved by remember { mutableStateOf(false) }
     var street by remember { mutableStateOf<String?>(null) }
     // Saveable, so a photo survives the app being recreated while the camera is open.
     var photo by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
@@ -314,10 +428,15 @@ private fun ParkingNew(s: AppState, vm: AppViewModel, nav: SheetNav, host: Extra
         Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(16.dp)).background(c.inkA(0.04f)).pressable(label = "Try again") { tries++ }, contentAlignment = Alignment.Center) {
             Txt("Finding where you are…", T.row, c.ink3)
         }
-    } else app.waylink.ui.components.MapPeek(here.first, here.second, Modifier.fillMaxWidth().height(170.dp))
+    } else {
+        ParkMap(here.first, here.second, 170.dp) { la, ln ->
+            fix = Triple(la, ln, here.third); moved = true
+            vm.streetOf(la, ln) { street = it }
+        }
+    }
     Spacer(Modifier.height(14.dp))
     Txt(street ?: here?.let { "%.5f, %.5f".format(java.util.Locale.ROOT, it.first, it.second) } ?: "Waiting for a location fix", T.rowTitle, c.ink, maxLines = 2)
-    Txt(here?.third?.let { "Accurate to about ${it.toInt().coerceAtLeast(3)} m" } ?: "Step outside if it takes long", T.rowSub, c.ink3, Modifier.padding(top = 2.dp))
+    Txt(if (moved) "Pin placed by you. Drag the map to adjust." else here?.third?.let { "Accurate to about ${it.toInt().coerceAtLeast(3)} m. Drag the map to adjust." } ?: "Step outside if it takes long", T.rowSub, c.ink3, Modifier.padding(top = 2.dp))
     Spacer(Modifier.height(14.dp))
     val ph = photo
     if (ph == null) Btn("Add a photo of the spot", { shoot() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "camera")
@@ -359,5 +478,20 @@ private fun ParkingPhoto(path: String, modifier: Modifier = Modifier) {
         val b = img
         if (b != null) Image(b, "Photo of the parking spot", Modifier.fillMaxWidth().height(180.dp), contentScale = ContentScale.Crop)
         else Txt("Photo missing", T.row, c.ink3)
+    }
+}
+
+/** A parking map with a round button that grows it to 40% of the screen and back (Krishna, 12-19 / 12-21). */
+@Composable
+private fun ParkMap(lat: Double, lng: Double, base: androidx.compose.ui.unit.Dp, onMove: ((Double, Double) -> Unit)? = null) {
+    val c = W.c
+    var tall by remember { mutableStateOf(false) }
+    val vh = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    val mapH by androidx.compose.animation.core.animateDpAsState(if (tall) maxOf(base, (vh * 0.40f).dp) else base, label = "parkMap")
+    Box(Modifier.fillMaxWidth().height(mapH)) {
+        app.waylink.ui.components.MapPeek(lat, lng, Modifier.fillMaxWidth().height(mapH), onMove = onMove)
+        Box(Modifier.padding(10.dp).size(40.dp).clip(CircleShape).background(c.card).pressable(label = if (tall) "Make map smaller" else "Make map bigger") { tall = !tall }, contentAlignment = Alignment.Center) {
+            Ic(if (tall) "collapse" else "expand", size = 20.dp, tint = c.ink)
+        }
     }
 }

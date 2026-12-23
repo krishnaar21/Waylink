@@ -6,6 +6,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -56,85 +57,82 @@ fun ProfileScreen(s: AppState, back: () -> Unit, sheet: (String) -> Unit, help: 
     val p = s.profile
     val totalKm = s.vehicles.sumOf { it.odo }
     val rides = s.vehicles.sumOf { it.trips.size }
+    val now = System.currentTimeMillis()
     Page(bottom) {
-        app.waylink.ui.components.StickyInfo(null, back)
-        // .topbar: 44 tall at the page top (24), then 14 + 14 + 18 down to the hero
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) { CircleBtn("back", "Back", back) }
-        Spacer(Modifier.height(46.dp))
-        // .prof-hero: a centred 96 dp avatar with its edit badge, then the name and "Rider since"
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.pressable(label = "Change picture") { sheet("avatar") }) {
-                Avatar(p.avatar, size = 96.dp, photo = p.photo)
-                Box(
-                    Modifier.align(Alignment.BottomEnd).offset(4.dp, 4.dp).size(32.dp)
-                        .shadow(3.dp, CircleShape, ambientColor = Color(0x380F1623), spotColor = Color(0x380F1623)).clip(CircleShape).background(c.raised),
-                    contentAlignment = Alignment.Center,
-                ) { Ic("edit", size = 15.dp, tint = c.ink) }
-            }
-            Spacer(Modifier.height(15.dp))
-            Txt(shortName(p.name).ifEmpty { "Your profile" }, T.title, c.ink, Modifier.semantics { heading() }, maxLines = 1)
-            Txt("Rider since ${dMonthYear(if (p.since > 0) p.since else System.currentTimeMillis())}", T.subtitle, c.ink3)
+        // r35 Profile: header with Edit, a card with you and one sentence, then grouped rows with grey icons.
+        app.waylink.ui.components.PageHead("Your profile", "About you", onBack = back) {
+            app.waylink.ui.components.LinkText("Edit", { sheet("prof:about") })
         }
-        // .stat3: three cells, 16 padding, big 30 with its unit on the line below
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().card(20.dp).height(IntrinsicSize.Min)) {
-            listOf(Triple("Bikes", "${s.vehicles.size}", ""), Triple("Ridden", f.short(totalKm), "km"), Triple("Rides", f.short(rides.toDouble()), "")).forEachIndexed { i, (k, v, u) ->
-                if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
-                Column(Modifier.weight(1f).fillMaxHeight().padding(16.dp)) {
-                    Txt(k, T.eyebrow, c.ink3, maxLines = 1)
-                    Spacer(Modifier.height(10.dp))
-                    Txt(v, T.big(30f), c.ink, maxLines = 1)
-                    Spacer(Modifier.height(4.dp))
-                    Txt(u, T.unit, c.ink3, maxLines = 1)
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.pressable(label = "Change picture") { sheet("avatar") }) { Avatar(p.avatar, size = 56.dp, photo = p.photo) }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Txt(shortName(p.name).ifEmpty { "Add your name" }, T.rowTitle.copy(fontSize = 18.sp, lineHeight = 24.sp), c.ink, Modifier.semantics { heading() }, maxLines = 1)
+                    Txt(listOf(p.city, "Rider since ${dMonthYear(if (p.since > 0) p.since else now)}").filter { it.isNotBlank() }.joinToString(" · "), T.rowSub, c.ink3, maxLines = 1)
                 }
             }
-        }
-
-        ProfCard("About you", null, { sheet("prof:about") }, listOf("Name" to p.name, "Phone" to p.phone, "Email" to p.email, "City" to p.city), "Add")
-        val exp = p.licenceExpiry
-        ProfCard("Driving licence", null, { sheet("prof:licence") }, listOf("Licence number" to p.licenceNo, "Valid till" to (exp?.let { dFull(it) } ?: "")), "Add")
-        if (exp != null && exp - System.currentTimeMillis() < 60L * 86_400_000) {
-            Txt(
-                (if (exp < System.currentTimeMillis()) "Your licence has expired." else "Your licence expires soon.") + if (s.country.code == "IN") " Renew it on Parivahan." else "",
-                T.row.copy(fontSize = 13.5.sp), c.red, Modifier.padding(start = 4.dp, top = 8.dp),
+            Box(Modifier.padding(vertical = 14.dp)) { Hairline() }
+            androidx.compose.foundation.text.BasicText(
+                app.waylink.ui.today.sentence(listOf(
+                    "${f.num(totalKm)} km" to true, " in " to false, (if (rides == 1) "1 ride" else "${f.num(rides.toDouble())} rides") to true, " on " to false,
+                    (if (s.vehicles.size == 1) "1 bike" else "${s.vehicles.size} bikes") to true, "." to false,
+                ), c.ink, c.ink3),
+                Modifier.fillMaxWidth(), style = T.body.copy(fontSize = 17.sp, lineHeight = 25.sp),
             )
         }
-        ProfCard(
-            "Medical ID", { help("medical") }, { sheet("prof:medical") },
-            listOf("Blood group" to p.blood, "Allergies & notes" to p.medical, "Emergency contact" to listOf(p.iceName, p.icePhone).filter { it.isNotBlank() }.joinToString(" · ")),
-            "Add", noneFor = "Allergies & notes",
-        )
-
-        SectionGap()
-        // .dashed: 1.5 dp dashed ink 16 %, radius 20, 14.5/1.6 ink-2
-        Row(
-            Modifier.fillMaxWidth().dashedBorder(c.inkA(0.16f)).padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Ic("lock", size = 17.dp, tint = c.ink3)
-            Spacer(Modifier.width(12.dp))
-            Txt("Stays on this phone and in your backup.", T.row.copy(fontSize = 14.5.sp, lineHeight = 23.2.sp), c.ink2)
+        Spacer(Modifier.height(20.dp))
+        ProfRows("About you", null, listOf(
+            Row4("user", "Name", p.name, "prof:about"), Row4("phone", "Phone", maskPhone(p.phone), "prof:about"),
+            Row4("mail", "Email", p.email, "prof:about"), Row4("home", "City", p.city, "prof:about"),
+        ), sheet)
+        Spacer(Modifier.height(20.dp))
+        ProfRows("Medical ID", { help("medical") }, listOf(
+            Row4("drop", "Blood group", p.blood, "prof:medical"), Row4("heart", "Allergies & notes", p.medical.ifBlank { "None" }, "prof:medical"),
+            Row4("phone", "Emergency contact", p.iceName.ifBlank { p.icePhone }, "prof:medical"),
+        ), sheet)
+        Spacer(Modifier.height(20.dp))
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+            app.waylink.ui.today.CardTitle("Driving licence")
+            Row(Modifier.fillMaxWidth().pressable(label = "Driving licence", scale = 0.99f) { sheet("prof:licence") }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                app.waylink.ui.components.IconTile("doc", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Txt(p.licenceNo.ifBlank { "Add your licence" }, T.rowTitle, if (p.licenceNo.isBlank()) c.ink3 else c.ink, maxLines = 1)
+                    val exp = p.licenceExpiry
+                    if (exp != null) Txt((if (exp < now) "Expired " else "Valid till ") + dFull(exp), T.rowSub, if (exp - now < 60L * 86_400_000) c.red else c.ink3, maxLines = 1)
+                }
+                Ic("chev", size = 15.dp, tint = c.ink4)
+            }
         }
     }
 }
 
+private data class Row4(val icon: String, val label: String, val value: String, val go: String)
+
+private fun maskPhone(n: String): String {
+    val d = n.filter { !it.isWhitespace() }
+    return if (d.length <= 6) n else d.take(5) + "•• ••••" + d.takeLast(2)
+}
+
+/** A titled card of profile rows: grey icon, label, the value on the right, and a chevron (r35). */
 @Composable
-private fun ProfCard(title: String, help: (() -> Unit)?, onEdit: () -> Unit, rows: List<Pair<String, String>>, empty: String, noneFor: String? = null) {
+private fun ProfRows(title: String, help: (() -> Unit)?, rows: List<Row4>, sheet: (String) -> Unit) {
     val c = W.c
-    SectionGap()
-    SectionHead(title, help = help, right = { Txt("Edit", T.link, c.ink2, Modifier.pressable(label = "Edit $title", onClick = onEdit)) })
-    // .pr-card / .pr-row: 4 16 padding, rows 12 tall padding, key 14 ink-3, value 15 medium on one line
-    Column(Modifier.fillMaxWidth().card(20.dp).pressable(label = title, onClick = onEdit).padding(horizontal = 16.dp, vertical = 4.dp)) {
-        rows.forEachIndexed { i, (k, v) ->
+    Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+        app.waylink.ui.today.CardTitle(title) {
+            if (help != null) app.waylink.ui.today.HeadNote(null, icon = "info", onClick = help)
+        }
+        rows.forEachIndexed { i, r ->
             if (i > 0) Hairline()
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Txt(k, T.row, c.ink3, maxLines = 1)
-                Spacer(Modifier.width(14.dp))
-                Txt(
-                    v.ifBlank { if (k == noneFor) "None" else empty },
-                    T.row.copy(fontSize = 15.sp, lineHeight = 22.5.sp, textAlign = TextAlign.End, fontWeight = if (v.isBlank()) androidx.compose.ui.text.font.FontWeight.Normal else androidx.compose.ui.text.font.FontWeight.Medium),
-                    if (v.isBlank()) c.ink4 else c.ink, Modifier.weight(1f), maxLines = 1,
-                )
+            Row(
+                Modifier.fillMaxWidth().pressable(label = "${r.label}, ${r.value.ifBlank { "add" }}", scale = 0.99f) { sheet(r.go) }.padding(vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                app.waylink.ui.components.IconTile(r.icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
+                Txt(r.label, T.rowTitle, c.ink, maxLines = 1)
+                Txt(r.value.ifBlank { "Add" }, T.rowSub.copy(fontSize = 14.sp, textAlign = TextAlign.End), if (r.value.isBlank()) c.ink4 else c.ink3, Modifier.weight(1f), maxLines = 1)
+                Ic("chev", size = 15.dp, tint = c.ink4)
             }
         }
     }

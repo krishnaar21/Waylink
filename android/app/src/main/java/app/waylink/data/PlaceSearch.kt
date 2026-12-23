@@ -58,7 +58,7 @@ object PlaceSearch {
     suspend fun spotFrom(text: String): Pair<Double, Double>? = withContext(Dispatchers.IO) {
         app.waylink.core.GeoLink.parse(text)?.let { return@withContext it }
         if (!app.waylink.core.GeoLink.isShortLink(text)) return@withContext null
-        var url = text.trim()
+        var url = text.trim().replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
         repeat(5) {
             val c = runCatching { URL(url).openConnection() as HttpURLConnection }.getOrNull() ?: return@withContext null
             try {

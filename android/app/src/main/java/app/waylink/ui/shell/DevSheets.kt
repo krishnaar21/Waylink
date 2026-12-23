@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import app.waylink.ui.components.card
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -93,6 +94,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
     "pick-font", "pick-body" -> SheetSpec("Fonts", "Appearance") { FontPicker(s, vm) }
     "pick-progress" -> SheetSpec("Progress style", "Appearance") { ProgressPicker(s, vm) }
     "log" -> SheetSpec("Connection log", "Developer") { LogBody(live) }
+    "log-record" -> SheetSpec("Record a log", "Troubleshooting") { RecordLogBody(vm, nav) }
     "protocol" -> SheetSpec("Protocol", "Developer") { ProtocolBody() }
     "pair-intro" -> SheetSpec("No bike linked", "Your bike") {
         Spacer(Modifier.height(8.dp))
@@ -108,7 +110,7 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
         val st = s.settings
         Spacer(Modifier.height(8.dp))
         Txt("Waylink can record rides and open ride mode on its own. Both are off for now.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(20.dp))
         ListCard {
             ListRow("Record rides by themselves", "When the bike links", icon = "route", trailing = { Switch(st.autoRecord, "Record rides by themselves", { vm.toggleSetting("autoRecord") }) })
             Hairline(66.dp)
@@ -124,12 +126,12 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
 /** The rendered app icon for a style and accent (img/logos), as shown in the picker. */
 fun appIconRes(key: String): Int = when (key) {
     "chrome" -> R.drawable.appicon_chrome
-    "retro" -> R.drawable.appicon_retro
     "leather" -> R.drawable.appicon_leather
     "ascii" -> R.drawable.appicon_ascii
     "wool" -> R.drawable.appicon_wool
-    "oil" -> R.drawable.appicon_oil
     "stitch" -> R.drawable.appicon_stitch
+    "road" -> R.drawable.appicon_road
+    "carbon" -> R.drawable.appicon_carbon
     "classic_rust" -> R.drawable.appicon_classic_rust
     "classic_blue" -> R.drawable.appicon_classic_blue
     "classic_slate" -> R.drawable.appicon_classic_slate
@@ -405,59 +407,47 @@ private fun WeatherBody(w: Weather.State, d: Weather.Data?, vm: AppViewModel, ho
     val (cond, ic) = Weather.wmo(d.code, d.day)
     val hint = Weather.rideHint(d)
     val warn = d.code >= 61 || Regex("Rain likely|Thunder|Fog|Gusty|Hot").containsMatchIn(hint)
-    // .wx-big: a sage icon tile, the temperature at 52, the condition under it
-    Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(c.tintSage), contentAlignment = Alignment.Center) { Ic(ic, size = 22.dp, tint = c.sageInk) }
-        Spacer(Modifier.width(16.dp))
-        Column {
-            Txt("${Math.round(d.temp)}°", T.big(52f), c.ink)
-            Spacer(Modifier.height(4.dp))
-            Txt(cond, T.body.copy(fontSize = 17.sp, lineHeight = 25.5.sp, fontWeight = FontWeight.Medium), c.ink2)
-        }
-    }
-    // .wx-hint: amber when it matters, a soft ink tint when all is well
-    Row(
-        Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (warn) c.tintAmber else c.inkA(0.06f)).padding(horizontal = 13.dp, vertical = 11.dp),
-    ) {
-        val fg = if (warn) androidx.compose.ui.graphics.lerp(c.amber, c.ink, 0.2f) else c.ink2
-        Ic(if (warn) "drops" else "check", Modifier.padding(top = 2.dp), size = 16.dp, tint = fg)
-        Spacer(Modifier.width(8.dp))
-        Txt(hint, T.row.copy(fontSize = 14.5.sp, lineHeight = 20.3.sp), fg)
-    }
-    // .stat3: feels like, wind, rain chance
     val rainMax = d.hours.maxOfOrNull { it.rain } ?: 0
-    Row(Modifier.padding(top = 16.dp).fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).clip(RoundedCornerShape(20.dp)).background(c.card).border(1.dp, c.line, RoundedCornerShape(20.dp))) {
-        listOf(Triple("Feels like", "${Math.round(d.feels)}°", ""), Triple("Wind", "${Math.round(d.wind)}", "km/h"), Triple("Rain, 12 h", "$rainMax", "%")).forEachIndexed { i, (k, v, u) ->
-            if (i > 0) Box(Modifier.width(0.5.dp).fillMaxHeight().background(c.line))
-            Column(Modifier.weight(1f).padding(16.dp)) {
-                Txt(k, T.eyebrow, c.ink3, maxLines = 1)
-                Spacer(Modifier.height(10.dp))
-                app.waylink.ui.components.BigValue(v, u.ifEmpty { null }, 30f)
+    val hrs = d.hours.take(12)
+    val temps = hrs.mapNotNull { it.temp }
+    // r35: one card with the temperature and condition, a big grey icon, then the next 12 hours as a soft line.
+    Column(Modifier.padding(top = 4.dp).fillMaxWidth().card(20.dp).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                app.waylink.ui.components.BigValue("${Math.round(d.temp)}°", cond.lowercase(), 28f)
+                Txt("Feels ${Math.round(d.feels)}° · wind ${Math.round(d.wind)} km/h · rain $rainMax%", T.row.copy(fontSize = 12.5.sp, lineHeight = 17.sp), c.ink3, maxLines = 2)
+            }
+            Ic(ic, size = 40.dp, tint = c.ink2)
+        }
+        if (temps.size >= 2) {
+            Box(Modifier.padding(top = 12.dp, bottom = 4.dp)) { app.waylink.ui.components.Hairline() }
+            val hf = remember { SimpleDateFormat("h a", Locale.ENGLISH) }
+            val ink = c.ink
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(44.dp)) {
+                val lo = temps.min(); val hi = temps.max(); val span = (hi - lo).takeIf { it > 0 } ?: 1.0
+                val pts = temps.mapIndexed { i, x -> androidx.compose.ui.geometry.Offset(size.width * i / (temps.size - 1), size.height - 4.dp.toPx() - (size.height - 8.dp.toPx()) * ((x - lo) / span).toFloat()) }
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(pts[0].x, pts[0].y)
+                    for (i in 1 until pts.size) { val p0 = pts[i - 1]; val p1 = pts[i]; val mx = (p0.x + p1.x) / 2; cubicTo(mx, p0.y, mx, p1.y, p1.x, p1.y) }
+                }
+                drawPath(path, ink, style = androidx.compose.ui.graphics.drawscope.Stroke(1.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            Row(Modifier.padding(top = 6.dp).fillMaxWidth()) {
+                for (i in hrs.indices step 3) {
+                    val h = hrs[i]
+                    Column(Modifier.weight(1f), horizontalAlignment = if (i == 0) Alignment.Start else Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Txt(h.temp?.let { "${Math.round(it)}°" } ?: "–", T.body.copy(fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 18.sp), c.ink, maxLines = 1)
+                        Txt(if (i == 0) "Now" else hf.format(Date(h.ts)).lowercase(), T.row.copy(fontSize = 11.5.sp, lineHeight = 15.sp), c.ink3, maxLines = 1)
+                    }
+                }
             }
         }
     }
-    Spacer(Modifier.height(20.dp))
-    Txt("Next 12 hours", T.eyebrow, c.ink3)
-    Row(
-        Modifier.padding(top = 10.dp).fillMaxWidth().fitScrollX().padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val hf = remember { SimpleDateFormat("h a", Locale.ENGLISH) }
-        d.hours.take(12).forEachIndexed { i, h ->
-            Column(
-                Modifier.width(58.dp).clip(RoundedCornerShape(16.dp)).background(c.raised).border(1.dp, c.line, RoundedCornerShape(16.dp)).padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Txt(if (i == 0) "Now" else hf.format(Date(h.ts)).lowercase(), T.eyebrow.copy(fontSize = 10.sp, lineHeight = 15.sp, letterSpacing = 0.04.em), c.ink3, maxLines = 1)
-                Ic(Weather.wmo(h.code, h.day).second, size = 20.dp, tint = c.ink2)
-                Txt(h.temp?.let { "${Math.round(it)}°" } ?: "–", T.body.copy(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold), c.ink)
-                Txt(if (h.rain >= 20) "${h.rain}%" else "", TextStyle(fontFamily = Mono, fontSize = 10.5.sp, lineHeight = 14.sp, fontWeight = if (h.rain >= 50) FontWeight.SemiBold else FontWeight.Normal), if (h.rain >= 50) Color(0xFF3B6FD8) else c.ink3)
-            }
-        }
-    }
+    // The ride hint in its own small card; amber words only when it matters.
+    Txt(hint, T.row.copy(fontSize = 14.5.sp, lineHeight = 21.sp), if (warn) c.amber else c.ink2, Modifier.padding(top = 12.dp).fillMaxWidth().card(20.dp).padding(16.dp))
     Hint("Updated ${app.waylink.core.Fmt().ago(d.ts)} · Open-Meteo")
     Spacer(Modifier.height(12.dp))
-    Btn(if (w is Weather.State.Loading) "Refreshing…" else "Refresh", vm::refreshWeather, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = "refresh")
+    Btn(if (w is Weather.State.Loading) "Refreshing…" else "Refresh", vm::refreshWeather, Modifier.fillMaxWidth(), kind = BtnKind.SOFT, icon = "refresh")
     Row(
         Modifier.padding(top = 14.dp).fillMaxWidth().pressable(label = "Change place", scale = 1f) { host.page("profile") }.padding(horizontal = 2.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -493,5 +483,26 @@ private fun WeatherSkeleton() {
         }
         Box(Modifier.padding(top = 24.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(fill))
         Spacer(Modifier.height(30.dp))
+    }
+}
+
+/** Asks before a troubleshooting log starts, and stops it (Krishna, 12-21). */
+@Composable
+private fun RecordLogBody(vm: AppViewModel, nav: SheetNav) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val log = app.waylink.data.DiagLog
+    Spacer(Modifier.height(12.dp))
+    if (log.on) {
+        Txt("Recording: ${log.count} lines so far. Repeat what went wrong, then stop. It stops by itself after 20 minutes.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(24.dp))
+        Btn("Stop and share", { nav.close(); if (!log.stopAndShare(ctx)) vm.toast("Couldn’t save the log.") }, Modifier.fillMaxWidth(), icon = "share")
+        Spacer(Modifier.height(8.dp))
+        Btn("Discard", { log.discard(); nav.close(); vm.toast("Log discarded.") }, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+    } else {
+        Txt("Something not working? Start a log, then do what went wrong again. Waylink notes errors and what the app did, so our support team can find the problem and fix it. Send them the file when you stop. No names, places or locations are kept. It stops and saves by itself after 20 minutes.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(24.dp))
+        Btn("Start recording", { vm.startDiagLog(); nav.close(); vm.toast("Recording a log. Stop it in Settings.") }, Modifier.fillMaxWidth(), icon = "play")
+        Spacer(Modifier.height(8.dp))
+        Btn("Not now", { nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
     }
 }

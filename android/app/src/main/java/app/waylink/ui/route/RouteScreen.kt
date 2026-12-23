@@ -35,6 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import app.waylink.ui.components.LinkText
+import app.waylink.ui.components.CircleBtn
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -118,17 +125,39 @@ interface RouteActions {
 }
 
 /** Set false to hide the Fake ride button (it can move to Developer settings later). */
-const val SHOW_FAKE_RIDE = true
+/** Developer switches kept on this phone only. Fake ride shows on En route when Settings › Developer turns it on (Krishna, 12-21). */
+object DevFlags {
+    private var loaded = false
+    var fakeRide by androidx.compose.runtime.mutableStateOf(false)
+        private set
+    fun load(ctx: android.content.Context) {
+        if (loaded) return
+        loaded = true
+        fakeRide = ctx.getSharedPreferences("dev", android.content.Context.MODE_PRIVATE).getBoolean("fakeRide", false)
+    }
+    fun setFakeRide(ctx: android.content.Context, on: Boolean) {
+        fakeRide = on
+        ctx.getSharedPreferences("dev", android.content.Context.MODE_PRIVATE).edit().putBoolean("fakeRide", on).apply()
+    }
+}
 
 /** The Route tab, a port of route() in web-v0/js/views.js. */
 @Composable
-fun RouteScreen(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi = WayUi()) {
+fun RouteScreen(
+    s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi = WayUi(),
+    /** The Ride tab puts your rides under the planner (Krishna, 2026-12-12: Route and Rides on one page). */
+    rides: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
+) {
     val n = live.nav
-    if (n != null) EnRoute(s, live, n, vm, openSheet, bottom, way) else Planner(s, live, vm, openSheet, bottom, way)
+    if (n != null) EnRoute(s, live, n, vm, openSheet, bottom, way) else Planner(s, live, vm, openSheet, bottom, way, rides)
 }
 
 @Composable
-private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun Planner(
+    s: AppState, live: Live, vm: RouteActions, openSheet: (String) -> Unit, bottom: Dp, way: WayUi,
+    rides: (@Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit)? = null,
+) {
     val c = W.c
     val ctx = LocalContext.current
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
@@ -186,7 +215,8 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
         }
     }
     Page(bottom) {
-        PageHead("Route", "Turns on your bike")
+        if (rides != null) PageHead("Ride", "Plan, ride, look back") { CircleBtn("sos", "Emergency SOS", { openSheet("sos") }, tint = c.red) }
+        else PageHead("Route", "Turns on your bike")
         val arr = way.arrival
         androidx.compose.animation.AnimatedVisibility(arr != null, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.97f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
             val last = remember { mutableStateOf(arr) }
@@ -194,33 +224,48 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             last.value?.let { Column { ArrivedCard(it, s, vm::closeArrival); Spacer(Modifier.height(16.dp)) } }
         }
         AttentionChip(s, live, openSheet)
-        Spacer(Modifier.height(6.dp))
-        SectionHead("Where to?")
-        // .sec-note: tucked 6 dp up under the heading, inset like it, 12 above the card
-        Txt("Pick a place and turns go to your bike.", T.row.copy(lineHeight = 20.3.sp), c.ink3, Modifier.offset(y = (-6).dp).padding(horizontal = 14.dp))
-        Spacer(Modifier.height(6.dp))
-        Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Txt("Destination", T.eyebrow, c.ink3)
-            Spacer(Modifier.height(8.dp))
-            Input(dest, { x ->
-                dest = x
-                if (pickFor != null && x.trim() != pickFor) { pickLat = null; pickLng = null; pickFor = null }
-            }, placeholder = "Search, or paste a Maps link", label = "Destination", caps = KeyboardCapitalization.Words, maxLength = 600, imeAction = ImeAction.Go, onDone = rideWaylink)
+        Spacer(Modifier.height(if (attentionOf(androidx.compose.ui.platform.LocalContext.current, s, live) == null) 0.dp else 12.dp))  // only under a chip
+        // The plan card (r35 Ride 2): search (takes a pasted Maps link), saved places as chips, then Ride with Waylink.
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+            // A header band like every other card (Krishna, 12-19).
+            app.waylink.ui.today.CardTitle("Plan a ride")
+            Row(
+                Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.05f)).padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                app.waylink.ui.today.Magnifier(c.ink3)
+                Box(Modifier.weight(1f)) {
+                    if (dest.isEmpty()) Txt("Search or paste a Maps link", T.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Medium), c.ink3, maxLines = 1)
+                    androidx.compose.foundation.text.BasicTextField(
+                        dest, { x ->
+                            dest = x.take(600)
+                            if (pickFor != null && x.trim() != pickFor) { pickLat = null; pickLng = null; pickFor = null }
+                        },
+                        Modifier.fillMaxWidth().semantics { contentDescription = "Destination" },
+                        singleLine = true,
+                        textStyle = T.body.copy(fontSize = 16.5.sp, fontWeight = FontWeight.Medium, color = c.ink),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(c.accent),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Go),
+                        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { rideWaylink() }),
+                    )
+                }
+                // No Paste button: the field takes a pasted link (Krishna, 12-13: too many touch points).
+                if (dest.isNotEmpty()) Box(Modifier.size(40.dp).pressable(label = "Clear", scale = 0.9f) { dest = ""; hits = emptyList() }, contentAlignment = Alignment.Center) { Ic("x", size = 23.dp, tint = c.ink2) }
+            }
             // Saved places that match come first, then search results.
             val q = dest.trim()
             val mine = if (q.length >= 2 && !picked) s.places.filter { it.name.contains(q, true) || it.address.contains(q, true) }.take(3) else emptyList()
             if (mine.isNotEmpty() || hits.isNotEmpty()) {
-                Spacer(Modifier.height(10.dp))
-                ListCard(flat = true) {
+                Column(Modifier.padding(top = 6.dp)) {
                     mine.forEachIndexed { i, p ->
-                        if (i > 0) Hairline(66.dp)
+                        if (i > 0) Hairline(36.dp)
                         ListRow(p.name, p.address.ifBlank { null }, icon = if (p.kind == "home") "home" else "pin", chevron = false, compact = true, onClick = {
                             dest = p.address.ifBlank { p.name }; hits = emptyList()
                             if (p.lat != null && p.lng != null) { pickLat = p.lat; pickLng = p.lng; pickFor = dest.trim() }
                         })
                     }
                     hits.forEachIndexed { i, h ->
-                        if (i > 0 || mine.isNotEmpty()) Hairline(66.dp)
+                        if (i > 0 || mine.isNotEmpty()) Hairline(36.dp)
                         ListRow(h.title, h.detail.ifEmpty { null }, icon = "pin", chevron = false, compact = true, onClick = {
                             dest = h.label; pickLat = h.lat; pickLng = h.lng; pickFor = h.label; hits = emptyList()
                         })
@@ -231,81 +276,91 @@ private fun Planner(s: AppState, live: Live, vm: RouteActions, openSheet: (Strin
             } else if (empty != null && !picked && q.length >= 3) {
                 Txt(empty!!, T.rowSub, c.ink3, Modifier.padding(top = 10.dp, start = 4.dp))
             }
-            Spacer(Modifier.height(12.dp))
-            // Waylink's own navigation is the main action; the maps app is the other way, its turns read from its notification.
-            Btn(if (way.planning) "Finding your route…" else "Ride with Waylink", rideWaylink, Modifier.fillMaxWidth().alpha(if (way.planning) 0.6f else 1f), icon = "nav")
-            Spacer(Modifier.height(8.dp))
-            // A picked place navigates straight there; typed words open the maps app's search so the rider picks the right one.
-            if (picked || q.isEmpty()) Btn("Navigate in ${src.name}", openMaps, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = app.waylink.ui.route.navIcon(src))
-            else if (app.waylink.core.GeoLink.isLink(q)) Btn("Open link in ${src.name}", openMaps, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = app.waylink.ui.route.navIcon(src))
-            else Btn("Search in ${src.name}", openMaps, Modifier.fillMaxWidth(), kind = BtnKind.LINE, icon = app.waylink.ui.route.navIcon(src))
+            // Saved places as chips: tap to fill, hold to edit; + adds one.
+            Row(Modifier.padding(top = 14.dp).fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val order = mapOf("home" to 0, "work" to 1)
+                s.places.sortedWith(compareBy<app.waylink.core.Place> { order[it.kind] ?: 2 }.thenByDescending { it.added }).forEach { p ->
+                    Row(
+                        Modifier.height(36.dp).clip(RoundedCornerShape(999.dp)).background(c.inkA(0.05f))
+                            .combinedClickable(onLongClick = { openSheet("place-open:${p.id}") }, onClickLabel = p.name) {
+                                dest = p.address.ifBlank { p.name }; hits = emptyList()
+                                if (p.lat != null && p.lng != null) { pickLat = p.lat; pickLng = p.lng; pickFor = dest.trim() }
+                            }.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Ic(if (p.kind == "home") "home" else if (p.kind == "work") "flag" else "pin", size = 15.dp, tint = c.ink2)
+                        Txt(p.name, T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink2, maxLines = 1)
+                    }
+                }
+                // The way to change, replace or delete a saved place (Krishna, 12-19): a quiet chip at the end.
+                if (s.places.isNotEmpty()) Row(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(999.dp)).border(1.dp, c.inkA(0.10f), RoundedCornerShape(999.dp))
+                        .pressable(label = "Edit saved places", scale = 0.95f) { openSheet("places") }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Ic("edit", size = 14.dp, tint = c.ink3)
+                    Txt("Edit", T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink3, maxLines = 1)
+                }
+                // Only with no places yet; after that, places are added from the link under Ride with Waylink or a place's sheet.
+                if (s.places.isEmpty()) Row(
+                    Modifier.height(36.dp).clip(RoundedCornerShape(999.dp)).background(c.inkA(0.05f))
+                        .pressable(label = "Save a place", scale = 0.95f) { openSheet("place:new") }.padding(horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Ic("plus", size = 15.dp, tint = c.ink2)
+                    Txt("Save a place", T.rowSub.copy(fontSize = 13.5.sp, fontWeight = FontWeight(550)), c.ink2, maxLines = 1)
+                }
+            }
+            // The ride buttons show once there's somewhere to go (Krishna, 12-13: too many touch points).
+            androidx.compose.animation.AnimatedVisibility(dest.isNotBlank(), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) {
+                Column(Modifier.padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Waylink's own navigation is the main action; the maps app (its turns read from its notification) is the other way.
+                    Btn(if (way.planning) "Finding your route…" else "Ride with Waylink", rideWaylink, Modifier.fillMaxWidth().alpha(if (way.planning) 0.6f else 1f), icon = "nav")
+                    // Two quiet buttons in a row, edge to edge with the main one (Krishna, 12-13: loose links looked off).
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Btn(src.name, { openMaps() }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "map", small = true)
+                        if (s.places.isNotEmpty()) Btn("Save place", { openSheet("place:new") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "pin", small = true)
+                    }
+                }
+            }
         }
-
-        SectionGap()
-        SectionHead("Saved places")
-        PlacesCard(s, vm::toast, openSheet)
-
-        SectionGap()
-        LiveTurnsCard(s, openSheet)
         Spacer(Modifier.height(12.dp))
-        // The steps live in a sheet; a single row keeps the page short.
-        ListCard { ListRow("How this works", "Plan, rehearse, then ride", icon = "info", onClick = { openSheet("route-howto") }) }
+        rides?.invoke(this)
 
-
-        // Rehearse and Test one turn are for trying things at home, so they fold into one row.
-        SectionGap()
+        // Turns on the bike: trying it at home (r35).
         var trying by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-        val turnDeg by androidx.compose.animation.core.animateFloatAsState(if (trying) 90f else 0f, label = "try")
-        ListCard {
-            ListRow("Try it without riding", "Rehearse a route or test one turn", icon = "play", chevron = false, onClick = { trying = !trying }, trailing = {
-                Ic("chev", size = 15.dp, tint = c.ink3, modifier = Modifier.graphicsLayer { rotationZ = turnDeg })
+        Spacer(Modifier.height(20.dp))
+        ListCard(title = "Turns on the bike") {
+            // The chevron turns down while the rehearsal is open (Krishna, 12-22).
+            val turn by androidx.compose.animation.core.animateFloatAsState(if (trying) 90f else 0f, label = "rehearse")
+            ListRow("Rehearse a route", icon = "route", chevron = false, compact = true, onClick = { trying = !trying }, trailing = {
+                Spacer(Modifier.width(6.dp))
+                Ic("chev", Modifier.graphicsLayer { rotationZ = turn }, size = 15.dp, tint = c.ink3)
             })
+            Hairline()
+            ListRow("Test one turn", icon = "turnRight", compact = true, onClick = { openSheet("turn-test") })
+            Hairline()
+            ListRow("How this works", icon = "info", compact = true, onClick = { openSheet("route-howto") })
         }
         androidx.compose.animation.AnimatedVisibility(trying, enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()) {
-        Column {
-        Spacer(Modifier.height(16.dp))
-        SectionHead("Rehearse a route", help = { openSheet("help:rehearse") })
-        Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Txt(Rehearsal.NAME, T.title.copy(fontSize = 24.sp, lineHeight = 36.sp), c.ink)
-            Spacer(Modifier.height(8.dp))
-            Txt("${f.num(Rehearsal.totalMeters / 1000, 1)} km · ${Rehearsal.STEPS.size} turns · NH 44", T.row, c.ink2)
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Rehearsal.STEPS.forEach { st -> TurnArrow(Maneuvers.of(st.maneuver).glyph, Modifier.size(24.dp, 30.dp), faint = 0.25f, sw = 9f) }
-            }
-            Spacer(Modifier.height(16.dp))
-            Btn("Start rehearsal", vm::startRehearsal, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = "play")
-        }
-
-        Spacer(Modifier.height(20.dp))
-        SectionHead("Test one turn", help = { openSheet("help:testturn") })
-        val t = live.turn
-        val sel = Maneuvers.of(t.maneuver)
-        val rb = sel.glyph.startsWith("roundabout")
-        // .tt-card: 12 padding, 12 gap; 48 dp arrow tile in ink 6 %, title 16 semibold, "Change" 14 semibold
-        Column(Modifier.fillMaxWidth().card(20.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(
-                Modifier.fillMaxWidth().pressable(label = "Change the turn") { openSheet("turn-test") },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(c.inkA(0.06f)), contentAlignment = Alignment.Center) {
-                    TurnArrow(sel.glyph, Modifier.size(30.dp), exit = if (rb) t.exit else 0, faint = 0.3f, sw = 9f)
+            Column {
+                Spacer(Modifier.height(20.dp))
+                Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+                    app.waylink.ui.today.CardTitle("Rehearse a route") { app.waylink.ui.today.HeadNote(null, icon = "info") { openSheet("help:rehearse") } }
+                    Txt(Rehearsal.NAME, T.title.copy(fontSize = 22.sp, lineHeight = 28.sp), c.ink)
+                    Spacer(Modifier.height(6.dp))
+                    Txt("${f.num(Rehearsal.totalMeters / 1000, 1)} km · ${Rehearsal.STEPS.size} turns · NH 44", T.rowSub, c.ink3)
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Rehearsal.STEPS.forEach { st -> TurnArrow(Maneuvers.of(st.maneuver).glyph, Modifier.size(24.dp, 30.dp), faint = 0.25f, sw = 9f) }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Btn("Start rehearsal", vm::startRehearsal, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT, icon = "play")
                 }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Txt(sel.label, T.body.copy(fontWeight = FontWeight.SemiBold), c.ink, maxLines = 1)
-                    Txt("${f.num(t.m)} m" + (if (rb) " · exit ${t.exit}" else "") + (if (t.street.isNotBlank()) " · ${t.street}" else ""), T.rowSub, c.ink3, maxLines = 1)
-                }
-                Spacer(Modifier.width(12.dp))
-                Txt("Change", T.row.copy(fontWeight = FontWeight.SemiBold), c.ink2)
-                Spacer(Modifier.width(2.dp))
-                Ic("chev", size = 15.dp, tint = c.ink2)
             }
-            Btn("Send to bike", vm::sendTurn, Modifier.fillMaxWidth(), kind = BtnKind.ACCENT)
         }
-        }
-        }
-
+        SectionGap()
+        LiveTurnsCard(s, openSheet)
         if (s.settings.devFrames) FrameCard(live)
     }
 }
@@ -350,7 +405,8 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
     Page(bottom) {
         val srcName = app.waylink.core.NavSource.of(s.settings.navSource).name
         // Title row: what's running on the left, End on the right, always in reach.
-        Row(Modifier.fillMaxWidth().padding(top = 7.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Title, card text and the speed pills all start where the card's corner ends, 16 in (Krishna, 12-19).
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 7.dp, bottom = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Txt("En route", T.title, c.ink, Modifier.semantics { heading() })
                 Txt(when (n.mode) {
@@ -359,15 +415,17 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
                     else -> "Testing one turn"
                 }, T.subtitle, c.ink3, maxLines = 1)
             }
-            if (ways && SHOW_FAKE_RIDE) {
+            DevFlags.load(androidx.compose.ui.platform.LocalContext.current)
+            if (ways && DevFlags.fakeRide) {
                 // A fake ride along this route, to see the riding view without moving. Tap the speed to change it.
                 if (way.demo) { Btn("${way.demoRate}×", vm::cycleDemoRate, kind = BtnKind.LINE, small = true); Spacer(Modifier.width(8.dp)) }
                 Btn(if (way.demo) "Stop" else "Fake", vm::toggleDemo, kind = if (way.demo) BtnKind.ACCENT else BtnKind.LINE, icon = if (way.demo) "stop" else "play", small = true)
                 Spacer(Modifier.width(8.dp))
             }
-            Btn("End", { vm.endNav(); vm.toast(if (n.mode == "maps") "Stopped. $srcName keeps guiding on the phone." else "Navigation ended.") }, kind = BtnKind.LINE, icon = "x", small = true)
+            // Waylink's own route asks first (Krishna, 12-13); following a maps app just stops reading it.
+            // End lives in the bottom right corner while riding (Krishna, 12-21).
         }
-        Column(Modifier.fillMaxWidth().card(24.dp).padding(22.dp)) {
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 16.dp, vertical = 22.dp)) {
             // The arrow takes the top-right corner; the bike status and the distance stack on the left.
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
@@ -408,7 +466,7 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
         }
         Spacer(Modifier.height(16.dp))
         when (n.mode) {
-            "rehearse" -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            "rehearse" -> Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 4, 16).forEach { x -> Chip("×$x", { vm.setNavSpeed(x) }, on = live.navSpeed == x) }
                 }
@@ -483,14 +541,14 @@ private fun EnRoute(s: AppState, live: Live, n: Nav, vm: RouteActions, openSheet
 fun TurnSay(say: String, maneuver: String, exit: Int, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier, maxLines: Int = 2) {
     val c = W.c
     val p = ShortTurn.parts(say, maneuver, exit)
-    val text = androidx.compose.ui.text.buildAnnotatedString {
-        if (p.name.isEmpty()) { withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink)) { append(p.lead) } }
+    // The grey lead on its own line, the road under it a step bigger and bolder (Krishna, 12-13).
+    Column(modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = say.ifEmpty { p.plain } }, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        if (p.name.isEmpty()) Txt(p.lead, style, c.ink, maxLines = maxLines)
         else {
-            withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink3)) { append(p.lead + " ") }
-            withStyle(androidx.compose.ui.text.SpanStyle(color = c.ink)) { append(p.name) }
+            Txt(p.lead, style, c.ink3, maxLines = 1)
+            Txt(p.name, style.copy(fontSize = (style.fontSize.value + 2).sp, lineHeight = if (style.lineHeight.isSp) (style.lineHeight.value + 2).sp else style.lineHeight, fontWeight = FontWeight.SemiBold), c.ink, maxLines = maxLines)
         }
     }
-    Txt(text, style, c.ink, modifier.fillMaxWidth().semantics { contentDescription = say.ifEmpty { p.plain } }, maxLines = maxLines)
 }
 
 /** A dashed hairline, between the turn and its figures. */
@@ -817,7 +875,7 @@ fun routeSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Shee
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth().card(20.dp, c.raised).padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Txt("Distance", T.eyebrow, c.ink3, Modifier.weight(1f))

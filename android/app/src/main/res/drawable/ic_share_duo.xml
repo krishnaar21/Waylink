@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Share (box and rising arrow), drawn for Waylink in the Hugeicons line style (Krishna 12-19: the copy icon read as Copy). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="26" android:viewportHeight="26">
+  <group android:translateX="1" android:translateY="1">
+    <path android:pathData="M8.5 9.5H7.5c-2.36 0-3.54 0-4.27.73S2.5 12.14 2.5 14.5v2c0 2.36 0 3.54.73 4.27s1.91.73 4.27.73h9c2.36 0 3.54 0 4.27-.73s.73-1.91.73-4.27v-2c0-2.36 0-3.54-.73-4.27S18.86 9.5 16.5 9.5h-1"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.2"
+        android:strokeAlpha="0.22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path android:pathData="M12 14.5V3m0 0L8 7m4-4 4 4"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="4.2"
+        android:strokeAlpha="0.22"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path android:pathData="M8.5 9.5H7.5c-2.36 0-3.54 0-4.27.73S2.5 12.14 2.5 14.5v2c0 2.36 0 3.54.73 4.27s1.91.73 4.27.73h9c2.36 0 3.54 0 4.27-.73s.73-1.91.73-4.27v-2c0-2.36 0-3.54-.73-4.27S18.86 9.5 16.5 9.5h-1"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+    <path android:pathData="M12 14.5V3m0 0L8 7m4-4 4 4"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+  </group>
+</vector>

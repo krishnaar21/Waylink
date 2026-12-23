@@ -118,7 +118,7 @@ fun ClusterSheetBody(kind: String, streetNames: Boolean? = null, onStreetNames: 
     val parts = if (kind == "all") listOf("turn", "call", "missed") else listOf(kind)
     parts.forEach { k ->
         Spacer(Modifier.height(16.dp))
-        Txt(when (k) { "call" -> "Incoming call"; "missed" -> "Missed calls"; else -> "Next turn" }, T.eyebrow, c.ink3, Modifier.padding(start = 4.dp, bottom = 8.dp))
+        Txt(when (k) { "call" -> "Incoming call"; "missed" -> "Missed calls"; else -> "Next turn" }, T.eyebrow, c.ink3, Modifier.padding(start = 16.dp, bottom = 8.dp))
         ClusterSample(k, street = streetNames ?: true)
         if (k == "turn" && streetNames != null) {
             Spacer(Modifier.height(8.dp))

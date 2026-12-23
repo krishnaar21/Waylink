@@ -27,7 +27,7 @@ import java.util.Calendar
  */
 object Reminders {
     private const val CHANNEL = "reminders"
-    private const val PREFS = "reminders"
+    const val PREFS = "reminders"
 
     fun allowed(ctx: Context) = Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

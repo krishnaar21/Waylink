@@ -59,7 +59,7 @@ The QR secret never reaches the relay, so the relay can't swap in its own key.
 { "format": "waylink-sync", "v": 1, "state": { ...the app state... }, "ackSeq": 12, "device": "Pixel 8", "at": 1763700000000 }
 ```
 
-`state` is the same JSON as a backup's `data`, with these left out: `profile.blood`, `profile.medical`, `profile.iceName`, `profile.icePhone`, `profile.phone`, `profile.email`, `profile.licenceNo`, `profile.photo`, `alerts`, `glove`, `places`, and each vehicle's `bike` (pairing) and `parking`. `ackSeq` is the last op the phone has applied.
+`state` has the shape of a backup's `data`, but only the fields listed in `LinkSync` (Android and iOS) are sent: `v`, `onboarded`, `sample`, `active`; from `profile` the name, city, country, avatar, `since` and the state used for petrol prices; from `settings` the look; and for each vehicle its details, fuel, service, records, checklist and trips. Medical ID, contacts, licence, papers, call alerts, saved places, parking, pairing and photos never leave the phone. A new field stays private until it is added to that list. `ackSeq` is the last op the phone has applied.
 
 ## 6. Ops
 

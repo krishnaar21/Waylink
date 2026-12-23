@@ -53,7 +53,22 @@ object Vault {
         val vehicles = try { data["vehicles"]?.jsonArray } catch (e: IllegalArgumentException) { null }
         if (vehicles.isNullOrEmpty()) throw NotABackup()
         val s = try { json.decodeFromJsonElement(AppState.serializer(), data) } catch (e: Exception) { throw NotABackup() }
-        return normalise(s).copy(onboarded = true, glove = emptyList())
+        return normalise(s).copy(onboarded = true, glove = emptyList()).let { x ->
+            x.copy(
+                profile = x.profile.copy(photo = ownPhoto(x.profile.photo)),
+                vehicles = x.vehicles.map { v ->
+                    v.copy(photo = ownPhoto(v.photo), photoSrc = ownPhoto(v.photoSrc), parking = v.parking?.let { it.copy(photo = ownPhoto(it.photo)) })
+                },
+            )
+        }
+    }
+
+    private val PHOTO = Regex("^(profile|bike|sticker|p)-[0-9]{1,20}\\.(jpg|png|webp)$")
+
+    /** A picture path from a backup, only if it names one of Waylink's own pictures. A backup can come from anyone, and these paths are opened and deleted later. */
+    fun ownPhoto(path: String?): String? = path?.takeIf { p ->
+        val parts = p.split('/', '\\')
+        PHOTO.matches(parts.last()) && parts.none { it == ".." || it == "." }
     }
 
     /** Keeps state valid: a vehicle always exists, the active one is real, the theme is one Android has (the three extra ones live behind Developer › All themes). */

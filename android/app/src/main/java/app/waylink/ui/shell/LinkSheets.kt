@@ -11,8 +11,18 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontWeight
+import app.waylink.ui.components.card
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,11 +69,30 @@ internal fun linkSheet(key: String, s: AppState, live: Live, vm: AppViewModel, n
             LinkState.CONNECTED -> "Connected"
             LinkState.CONNECTING -> "Connecting"
             LinkState.SCANNING, LinkState.RECONNECTING -> "Searching"
-            LinkState.IDLE -> if (known) "Paired" else "Not paired"
+            LinkState.IDLE -> if (known) "Not connected" else "Not paired"
         }
         SheetSpec(title, "Bluetooth · ${vehicleTitle(s)}") { BikeSheet(s, live, vm, nav) }
     }
-    "pick", "pick-all" -> SheetSpec("Choose your bike", "Bluetooth") { PickSheet(live, vm, nav, key == "pick-all" || allDevices) }
+    // The rarely used tools, out of the main sheet (Krishna, 12-20).
+    "bike-more" -> SheetSpec("More", "Bluetooth") {
+        Spacer(Modifier.height(12.dp))
+        ListCard(rows = true) {
+            if (!live.simulated || live.link != LinkState.CONNECTED) {
+                ListRow("Use the simulated bike", "Try Waylink without the bike", icon = "sparkles", chevron = false, onClick = { vm.simOn(); nav.close() })
+                Hairline()
+            }
+            ListRow("Connection log", icon = "list", onClick = { nav.open("log") })
+        }
+    }
+    "bike-forget" -> SheetSpec("Forget this bike?", "Bluetooth") {
+        Spacer(Modifier.height(12.dp))
+        Txt("Waylink unlinks ${s.vehicle.bike.name ?: "your bike"} and stops reconnecting to it. You can pair it again any time.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+        Spacer(Modifier.height(24.dp))
+        Btn("Forget bike", { vm.forgetBike(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+        Spacer(Modifier.height(8.dp))
+        Btn("Keep it", nav::back, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+    }
+    "pick", "pick-all" -> SheetSpec("Pair a bike", "Bluetooth", app.waylink.ui.logbook.SheetSpec.LIST) { PickSheet(live, vm, nav, key == "pick-all" || allDevices) }
     else -> null
 }
 
@@ -77,34 +106,35 @@ private fun ColumnScope.BikeSheet(s: AppState, live: Live, vm: AppViewModel, nav
         st == LinkState.CONNECTING -> "Linking with ${live.linkName ?: s.vehicle.bike.name ?: "your bike"}. Keep the ignition on."
         st == LinkState.RECONNECTING -> "Bike went quiet. Switch on the ignition to reconnect."
         !vm.btSupported() -> "No Bluetooth LE here. Try the simulated bike."
+        // Paired before: say so, and lead with Reconnect, not "Pair a bike" (Krishna, 12-13: mixed labels).
+        known -> "Paired with ${s.vehicle.bike.name ?: "your bike"}. Switch on the ignition, then reconnect."
         else -> "Switch on the ignition, then pick your bike."
     }
     Spacer(Modifier.height(12.dp))
     Txt(lead, T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-    Spacer(Modifier.height(24.dp))
+    Spacer(Modifier.height(20.dp))
+    // One main button; everything else is a quieter row (Krishna, 12-13: every button looked the same).
     when (st) {
         LinkState.CONNECTED -> Btn("Disconnect", { vm.disconnect(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
         LinkState.CONNECTING, LinkState.SCANNING, LinkState.RECONNECTING ->
             Btn(if (st == LinkState.CONNECTING) "Cancel" else "Stop", { vm.disconnect() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
         LinkState.IDLE -> if (vm.btSupported()) {
-            Btn("Pair a bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
-            if (known) { Spacer(Modifier.height(8.dp)); Btn("Reconnect", { vm.reconnect(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE) }
+            if (known) Btn("Reconnect", { vm.reconnect(); nav.close() }, Modifier.fillMaxWidth(), icon = "bt")
+            else Btn("Pair a bike", { nav.open("pick") }, Modifier.fillMaxWidth(), icon = "bt")
         }
     }
-    if (!live.simulated || st != LinkState.CONNECTED) {
-        Spacer(Modifier.height(8.dp))
-        Btn("Use the simulated bike", { vm.simOn(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.LINE)
-    }
-    if (known || live.simulated) {
-        Spacer(Modifier.height(8.dp))
-        Btn("Forget this bike", { vm.forgetBike(); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
-    }
-    // .divider + .sheet-row: the connection log, one tap away
     Spacer(Modifier.height(20.dp))
-    Hairline()
-    Row(Modifier.fillMaxWidth().pressable(label = "Connection log", scale = 1f) { nav.open("log") }.padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Txt("Connection log", T.body.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), c.ink, Modifier.weight(1f))
-        Ic("chev", size = 16.dp, tint = c.ink3)
+    ListCard(rows = true) {
+        if (known && vm.btSupported() && st == LinkState.IDLE) {
+            ListRow("Pair another bike", icon = "bt", onClick = { nav.open("pick") })
+            Hairline()
+        }
+        // The simulated bike and the connection log sit behind More; forgetting asks first (Krishna, 12-20).
+        ListRow("More", icon = "more", onClick = { nav.open("bike-more") })
+        if (known || live.simulated) {
+            Hairline()
+            ListRow("Forget this bike", icon = "trash", danger = true, chevron = false, onClick = { nav.open("bike-forget") })
+        }
     }
 }
 
@@ -151,20 +181,43 @@ private fun ColumnScope.PickSheet(live: Live, vm: AppViewModel, nav: SheetNav, s
         }
     }
     val scanning = live.link == LinkState.SCANNING
-    Txt(if (all) "All nearby devices. Your bike may show as a short code." else "Switch on the ignition. Bikes appear as they answer.", T.sheetLead, c.ink2, Modifier.padding(horizontal = 16.dp))
-    Spacer(Modifier.height(16.dp))
-    ListCard(flat = true) {
-        live.found.forEachIndexed { i, b ->
-            if (i > 0) Hairline(start = 66.dp)
-            ListRow(b.name, "${b.address} · ${signal(b.rssi)}", "bt", onClick = { vm.connectTo(b); nav.close() })
+    // r35: a scan card with a soft pulse, the devices in a titled card, then the simulated bike.
+    ScanCard(scanning, all, live.found.isEmpty())
+    if (live.found.isNotEmpty()) {
+        Spacer(Modifier.height(20.dp))
+        ListCard(flat = true, title = "Nearby devices") {
+            live.found.forEachIndexed { i, b ->
+                if (i > 0) Hairline()
+                ListRow(b.name, "${b.address} · ${signal(b.rssi)}", "bt", onClick = { vm.connectTo(b); nav.close() })
+            }
         }
-        if (live.found.isNotEmpty() && scanning) Hairline(start = 66.dp)
-        if (scanning) SearchingRow()
-        else if (live.found.isEmpty()) ListRow("No bike found", "Ignition on? Then search again.", "btSearch", chevron = false)
     }
     Spacer(Modifier.height(20.dp))
+    ListCard(flat = true, rows = true) {
+        ListRow("Use the simulated bike", "Try Waylink without the bike", "bolt", onClick = { vm.simOn(); nav.close() })
+    }
     // Listing every device stays in Developer › Pair from all devices, as in v0; riders only see bikes.
-    if (!scanning) Btn("Search again", { vm.pair(all) }, Modifier.fillMaxWidth(), icon = "btSearch")
+    if (!scanning) {
+        Spacer(Modifier.height(12.dp))
+        Btn("Search again", { vm.pair(all) }, Modifier.fillMaxWidth(), kind = app.waylink.ui.components.BtnKind.SOFT, icon = "btSearch")
+    }
+}
+
+/** .scan: an icon tile that breathes while looking, then what to do. */
+@Composable
+private fun ScanCard(scanning: Boolean, all: Boolean, none: Boolean) {
+    val c = W.c
+    val pulse = if (Motion.still || !scanning) 0f else rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse").value
+    Row(Modifier.fillMaxWidth().card(16.dp).padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        // The same 44 tile as every other row (Krishna, 12-19: the big circle looked oversized); it breathes while looking.
+        app.waylink.ui.components.IconTile(if (scanning) "btSearch" else "bt", size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R,
+            iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.06f + 0.05f * pulse), tint = c.ink2)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Txt(if (scanning) "Looking for bikes…" else if (none) "No bike found" else "Done looking", T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, lineHeight = 21.sp), c.ink, maxLines = 1)
+            Txt(if (scanning) (if (all) "All nearby devices. Up to 15 seconds." else "Switch on the ignition. Up to 15 seconds.") else "Ignition on? Then search again.",
+                T.row.copy(fontSize = 13.sp, lineHeight = 18.sp), c.ink3, maxLines = 2)
+        }
+    }
 }
 
 @Composable

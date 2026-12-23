@@ -14,7 +14,7 @@ const storeFor = (name) => {
 const queues = new Map();
 const serial = (name, fn) => { const p = (queues.get(name) || Promise.resolve()).then(fn, fn); queues.set(name, p.catch(() => {})); return p; };
 
-export function start(port = 8787) {
+export function start(port = 8787, origins = ORIGINS) {
   const server = http.createServer(async (rq, rs) => {
     const chunks = []; for await (const c of rq) chunks.push(c);
     const body = Buffer.concat(chunks);
@@ -22,7 +22,7 @@ export function start(port = 8787) {
     let res;
     if (rq.method === 'OPTIONS') res = new Response(null, { status: 204 });
     else { const r = route(req.url); res = r ? await serial(r.name, () => r.run(req, storeFor(r.name))) : new Response('{"error":"Nothing here."}', { status: 404 }); }
-    res = cors(req, res, ORIGINS);
+    res = cors(req, res, origins);
     rs.writeHead(res.status, Object.fromEntries(res.headers));
     rs.end(Buffer.from(await res.arrayBuffer()));
   });

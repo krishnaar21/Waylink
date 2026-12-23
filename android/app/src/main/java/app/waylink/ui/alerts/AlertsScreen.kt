@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -94,81 +96,81 @@ interface AlertsActions {
 
 /** The Alerts tab, a port of alerts() in web-v0/js/views.js: Status (what needs you) and Notifications. */
 @Composable
-fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startTab: String = "needs") {
+fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startTab: String = "needs", onBack: (() -> Unit)? = null) {
     val c = W.c
     val f = remember(s.country.locale) { Fmt(s.country.locale) }
     val needs = remember(s) { inbox(s, f).filter { it.icon != "missed" && it.icon != "chat" } }
-    var tab by rememberSaveable { mutableStateOf(startTab) }
     val n = s.alerts.missed.size + s.alerts.wa.size
-    // A swipe slides the new tab in from its side (.lt-body.in-l / in-r, .28 s).
-    var from by remember { mutableStateOf(0) }
-    val slide = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(tab) { if (from != 0) { slide.snapTo(0f); slide.animateTo(1f, androidx.compose.animation.core.tween(280)) } }
-    fun pick(k: String, dir: Int) { if (tab == k) return; from = dir; if (dir == 0) act.clickSound() else act.swipeSound(dir); tab = k }
-
-    Box(Modifier.fillMaxSize().swipeSides(50.dp) { dir -> pick(if (dir > 0) "recent" else "needs", dir) }) {
+    val ctx = LocalContext.current
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    fun dayName(ts: Long): String = when (Instant.ofEpochMilli(ts).atZone(zone).toLocalDate()) { today -> "Today"; today.minusDays(1) -> "Yesterday"; else -> dShort(ts) }
+    // r35 Alerts: one header (the bar's circle is the way back), then cards with their titles inside.
     Page(bottom) { androidx.compose.runtime.CompositionLocalProvider(app.waylink.ui.components.LocalBigRowIcons provides true) {
-        Spacer(Modifier.height(7.dp))
-        Txt("Alerts", T.title, c.ink)
-        Txt(if (needs.isNotEmpty()) "${plural(needs.size, "thing needs", "things need")} you" else "Nothing needs you right now", T.subtitle, c.ink3)
-        Spacer(Modifier.height(26.dp))
-        // .ltabs: underlined tabs with counts and how many alerts reached the bike, set 10 dp in like the web app.
-        // They stay pinned under the small title when the page scrolls.
-        val tabs: @Composable () -> Unit = {
-        Column(Modifier.offset(x = 10.dp)) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                LTab("Status", needs.size, tab == "needs") { pick("needs", 0) }
-                Spacer(Modifier.width(22.dp))
-                LTab("Notifications", n, tab == "recent") { pick("recent", 0) }
-                Spacer(Modifier.weight(1f))
-                Txt("${f.short(s.alerts.sent.toDouble())} sent", T.eyebrow.copy(fontSize = 14.sp), c.ink3, Modifier.padding(bottom = 12.dp))
-            }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        app.waylink.ui.components.PageHead("Alerts", "Calls, chats and texts", onBack = onBack) {
+            if (n > 0) app.waylink.ui.components.LinkText("Clear", { act.sheet(if (s.alerts.missed.isEmpty()) "clear:clear-wa" else "clear:clear-missed") })
         }
-        }
-        app.waylink.ui.components.StickyInfo("Alerts", below = tabs)
-        tabs()
-        Spacer(Modifier.height(24.dp))
-
-        Column(Modifier.graphicsLayer { alpha = slide.value; translationX = (1f - slide.value) * 24.dp.toPx() * from }) {
-        if (tab == "needs") {
-            if (needs.isEmpty()) Txt(
-                "All clear. Nothing needs you.", T.row.copy(fontSize = 14.5.sp, textAlign = TextAlign.Center), c.ink3,
-                Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 22.dp, vertical = 30.dp),
-            ) else ListCard {
+        if (needs.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+                app.waylink.ui.today.CardTitle("Needs you") {
+                    Box(Modifier.heightIn(min = 20.dp).widthIn(min = 20.dp).clip(CircleShape).background(c.red).padding(horizontal = 7.dp), contentAlignment = Alignment.Center) {
+                        Txt("${needs.size}", T.rowSub.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold), Color.White)
+                    }
+                }
                 needs.forEachIndexed { i, x ->
-                    if (i > 0) Hairline(start = 66.dp)
-                    NeedRow(x) { act.go(x.go) }
+                    if (i > 0) Hairline()
+                    AlertRow(x.icon, x.title, x.desc, if (x.tone == "red") c.red else c.ink3, { act.go(x.go) }) { Ic("chev", size = 15.dp, tint = c.ink4) }
                 }
             }
-        } else {
-            // Two compact rows: how many are waiting, open the app, clear.
-            ListCard {
-                CountRow("missed", "Missed calls", s.alerts.missed.size, f, "clear:clear-missed", act, "Open the Phone app", "phone") { Intent(Intent.ACTION_DIAL) }
-                Hairline(start = 66.dp)
-                CountRow("chat", "WhatsApp", s.alerts.wa.size, f, "clear:clear-wa", act, "Open WhatsApp", "chat") { ctx ->
+            Spacer(Modifier.height(12.dp))
+        }
+        // What reached the bike, newest first.
+        val log = s.alerts.log.take(30)
+        Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+            app.waylink.ui.today.CardTitle(if (log.isEmpty()) "Recent" else dayName(log[0].ts)) { app.waylink.ui.today.HeadNote("${f.short(s.alerts.sent.toDouble())} sent") }
+            s.alerts.missed.lastOrNull()?.let { last ->
+                val k = s.alerts.missed.size
+                AlertRow("missed", shortName(last.name), "${if (k == 1) "Missed call" else "$k missed calls"} · ${tShort(last.ts)}", c.red, { act.sheet("alert-item:missed|${last.ts}|${last.name}") }) {
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(c.inkA(0.06f)).pressable(label = "Open the Phone app", scale = 0.9f) {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_DIAL)) }
+                    }, contentAlignment = Alignment.Center) { Ic("phone", size = 16.dp, tint = c.ink) }
+                }
+            }
+            s.alerts.wa.lastOrNull()?.let { w ->
+                if (s.alerts.missed.isNotEmpty()) Hairline()
+                val k = s.alerts.wa.size
+                val openWa = {
                     // With WhatsApp and WhatsApp Business both on the phone, the first tap asks which one; the answer sticks.
-                    if (app.waylink.data.WhatsApps.mustAsk(ctx, s.settings.waApp)) { act.sheet("wa-pick"); null }
-                    else app.waylink.data.WhatsApps.intent(ctx, s.settings.waApp)
+                    if (app.waylink.data.WhatsApps.mustAsk(ctx, s.settings.waApp)) act.sheet("wa-pick")
+                    else app.waylink.data.WhatsApps.intent(ctx, s.settings.waApp)?.let { runCatching { ctx.startActivity(it) } }
+                    Unit
+                }
+                AlertRow("chat", shortName(w.name), "${if (k == 1) "WhatsApp message" else "$k WhatsApp messages"} · ${tShort(w.ts)}", c.ink3, openWa) {
+                    Box(Modifier.size(38.dp).clip(CircleShape).background(c.inkA(0.06f)).pressable(label = "Open WhatsApp", scale = 0.9f, onClick = openWa), contentAlignment = Alignment.Center) {
+                        Ic("chat", size = 16.dp, tint = c.ink)
+                    }
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            Feed(s)
+            log.forEachIndexed { i, x ->
+                if (i > 0 || n > 0) Hairline()
+                val (ic, what, _) = NT[x.kind] ?: NT.getValue("call")
+                AlertRow(ic, if (x.kind == "button") "Handlebar" else shortName(x.name), "$what · ${if (dayName(x.ts) == "Today") tShort(x.ts) else dShort(x.ts)}", c.ink3, { act.sheet("alert-item:${x.kind}|${x.ts}|${x.name}") }) {}
+            }
+            if (log.isEmpty() && n == 0) Txt("Nothing has reached your bike yet.", T.rowSub, c.ink3, Modifier.padding(vertical = 6.dp))
+        }
 
-            if (!s.vehicle.display) {
-                SectionGap()
-                Txt("${app.waylink.core.vehicleTitle(s)} has no Bluetooth display. Turn it on in Garage if it has one.",
-                    T.row.copy(fontSize = 14.5.sp, lineHeight = 22.sp), c.ink3, Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp))
-            } else {
-            SectionGap()
-            SectionHead("Show on the bike", help = { act.help("showbike") })
+        if (!s.vehicle.display) {
+            Spacer(Modifier.height(12.dp))
+            Txt("${app.waylink.core.vehicleTitle(s)} has no Bluetooth display. Turn it on in Garage if it has one.",
+                T.rowSub.copy(fontSize = 14.sp, lineHeight = 21.sp), c.ink3, Modifier.fillMaxWidth().card(20.dp).padding(16.dp))
+        } else {
             val a = s.settings.alerts
             // Calls and WhatsApp are read from the phone's notifications, the same access live turns use.
             if (app.waylink.core.Platform.caps.readNavApps) {
-                val ctx = LocalContext.current
                 val tick = app.waylink.ui.route.rememberResumeTick()
-                val allowed = androidx.compose.runtime.remember(tick) { app.waylink.data.NavFeed.allowed(ctx) }
+                val allowed = remember(tick) { app.waylink.data.NavFeed.allowed(ctx) }
                 if (!allowed) {
+                    Spacer(Modifier.height(12.dp))
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.tintAmber).pressable(label = "Allow notification access") { act.sheet("navaccess") }
                         .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Ic("bell", size = 18.dp, tint = c.ink2)
@@ -179,45 +181,57 @@ fun AlertsScreen(s: AppState, live: Live, act: AlertsActions, bottom: Dp, startT
                         }
                         Ic("chev", size = 15.dp, tint = c.ink3)
                     }
-                    Spacer(Modifier.height(12.dp))
                 }
             }
-            ListCard {
-                ListRow("Phone calls", "Caller name and missed calls", "phone", trailing = { Switch(a.calls, "Phone calls", { act.toggle("calls") }) })
-                Hairline(start = 66.dp)
-                ListRow("WhatsApp calls", "Caller name while ringing", "waCall", trailing = { Switch(a.waCalls, "WhatsApp calls", { act.toggle("waCalls") }) })
-                Hairline(start = 66.dp)
-                ListRow("WhatsApp messages", "Sender name and count", "chat", trailing = { Switch(a.waMsgs, "WhatsApp messages", { act.toggle("waMsgs") }) })
-                Hairline(start = 66.dp)
-                ListRow("Text messages", "Sender name, never the text", "mail", trailing = { Switch(a.sms, "Text messages", { act.toggle("sms") }) })
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+                app.waylink.ui.today.CardTitle("Show on the bike") {
+                    app.waylink.ui.today.HeadNote(null, icon = "info") { act.help("showbike") }
+                }
+                AlertRow("phone", "Phone calls", "Caller name and missed calls", c.ink3, { act.toggle("calls") }) { Switch(a.calls, "Phone calls", { act.toggle("calls") }) }
+                Hairline()
+                AlertRow("waCall", "WhatsApp calls", "Caller name while ringing", c.ink3, { act.toggle("waCalls") }) { Switch(a.waCalls, "WhatsApp calls", { act.toggle("waCalls") }) }
+                Hairline()
+                AlertRow("chat", "WhatsApp messages", "Sender name and count", c.ink3, { act.toggle("waMsgs") }) { Switch(a.waMsgs, "WhatsApp messages", { act.toggle("waMsgs") }) }
+                Hairline()
+                AlertRow("mail", "Text messages", "Sender name, never the text", c.ink3, { act.toggle("sms") }) { Switch(a.sms, "Text messages", { act.toggle("sms") }) }
             }
-
-            SectionGap()
-            SectionHead("Handlebar button", help = { act.sheet("handlebar") })
-            ListCard {
-                ListRow(s.model.connect?.button ?: "Mode (M) button", "Answers and declines calls", "hand", onClick = { act.sheet("handlebar") })
+            Spacer(Modifier.height(20.dp))
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+                app.waylink.ui.today.CardTitle("Handlebar")
+                AlertRow("hand", s.model.connect?.button ?: "Mode (M) button", "Answers and declines calls", c.ink3, { act.sheet("handlebar") }) { Ic("chev", size = 15.dp, tint = c.ink4) }
             }
-
-            SectionGap()
-            SectionHead("Test the display", help = { act.help("send") }) {
-                Txt(if (live.link == LinkState.CONNECTED) "Linked" else "Not linked", T.eyebrow.copy(fontSize = 14.sp), c.ink3)
-            }
+            Spacer(Modifier.height(12.dp))
             var name by rememberSaveable { mutableStateOf("Rohan") }
-            Column(Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 20.dp, vertical = 18.dp)) {
-                Txt("Name", T.eyebrow, c.ink3)
-                Spacer(Modifier.height(8.dp))
+            Column(Modifier.fillMaxWidth().card(20.dp).padding(16.dp)) {
+                app.waylink.ui.today.CardTitle("Test the display") { app.waylink.ui.today.HeadNote(if (live.link == LinkState.CONNECTED) "Linked" else "Not linked") }
                 Input(name, { name = it }, placeholder = "Rohan", label = "Name", maxLength = 32)
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Btn("Ring", { act.relay("ring", name) }, Modifier.weight(1f), kind = BtnKind.GHOST, small = true)
-                    Btn("Missed", { act.relay("missed", name) }, Modifier.weight(1f), kind = BtnKind.GHOST, small = true)
-                    Btn("Chat", { act.relay("wa", name) }, Modifier.weight(1f), kind = BtnKind.GHOST, small = true)
+                    Btn("Ring", { act.relay("ring", name) }, Modifier.weight(1f), kind = BtnKind.SOFT, small = true)
+                    Btn("Missed", { act.relay("missed", name) }, Modifier.weight(1f), kind = BtnKind.SOFT, small = true)
+                    Btn("Chat", { act.relay("wa", name) }, Modifier.weight(1f), kind = BtnKind.SOFT, small = true)
                 }
             }
-            }
-        }
         }
     } }
+}
+
+/** An r35 alert row: grey icon tile, name and a line under it, one control on the right. */
+@Composable
+private fun AlertRow(icon: String, title: String, sub: String, subColor: Color, onClick: () -> Unit, trailing: @Composable () -> Unit) {
+    val c = W.c
+    Row(
+        Modifier.fillMaxWidth().pressable(label = "$title, $sub", scale = 0.99f, onClick = onClick).padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        IconTile(icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Txt(title, T.rowTitle, c.ink, maxLines = 1)
+            Txt(sub, T.rowSub.copy(fontSize = 12.5.sp), subColor, maxLines = 1)
+        }
+        trailing()
     }
 }
 
@@ -243,7 +257,7 @@ private fun NeedRow(x: InboxItem, onClick: () -> Unit) {
     val c = W.c
     val hot = x.tone == "red"
     Row(Modifier.fillMaxWidth().rowPress(label = x.title, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(x.icon, size = 44.dp, radius = 13.dp, iconSize = 24.dp, bg = c.inkA(0.06f), tint = c.ink2) // neutral tiles; the Overdue pill carries the colour
+        IconTile(x.icon, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON, bg = c.inkA(0.06f), tint = c.ink2) // neutral tiles; the Overdue pill carries the colour
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Txt(x.title, T.body.copy(lineHeight = 22.4.sp), c.ink, maxLines = 2)
@@ -274,7 +288,7 @@ private fun CountRow(icon: String, label: String, n: Int, f: Fmt, clearKey: Stri
     })
 }
 
-private val NT = mapOf(
+internal val NT = mapOf(
     "wa" to Triple("chat", "WhatsApp message", "Shown on your bike"),
     "missed" to Triple("missed", "Missed call", "Count sent to your bike"),
     "call" to Triple("phone", "Incoming call", "Name shown on your bike"),
@@ -289,7 +303,7 @@ private fun Feed(s: AppState) {
     val c = W.c
     val log = s.alerts.log.take(30)
     if (log.isEmpty()) {
-        Txt("No notifications yet.", T.row.copy(fontSize = 14.5.sp, textAlign = TextAlign.Center), c.ink3, Modifier.fillMaxWidth().card(20.dp).padding(horizontal = 22.dp, vertical = 30.dp))
+        app.waylink.ui.components.EmptyCard("No notifications yet.")
         return
     }
     val zone = ZoneId.systemDefault()
@@ -308,7 +322,7 @@ private fun Feed(s: AppState) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(c.card).border(1.dp, c.line, RoundedCornerShape(20.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.Top,
             ) {
-                IconTile(ic, size = 36.dp, radius = 10.dp)
+                IconTile(ic, size = app.waylink.ui.components.TILE, radius = app.waylink.ui.components.TILE_R, iconSize = app.waylink.ui.components.TILE_ICON)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Row {

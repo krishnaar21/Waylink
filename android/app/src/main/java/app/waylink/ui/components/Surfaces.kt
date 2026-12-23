@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -110,6 +111,10 @@ fun Sheet(
     title: String,
     sub: String? = null,
     onBack: (() -> Unit)? = null,
+    /** Which sheet is on top, and its floor: a list sheet grows up as results come in but never drops back while it's
+     *  open, so it doesn't jump (Krishna, 12-19). */
+    key: String = "",
+    minHeight: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp.Unspecified,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = W.c
@@ -136,12 +141,13 @@ fun Sheet(
                     .offset { IntOffset(0, drag.roundToInt()) }
                     .fillMaxWidth()
                     .heightIn(max = 760.dp)
-                    .shadow(24.dp, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), ambientColor = Color(0x59000000), spotColor = Color(0x59000000))
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(c.sheet)
+                    .shadow(24.dp, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp), ambientColor = Color(0x59000000), spotColor = Color(0x59000000))
+                    .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                    .background(if (c.dark) c.sheet else c.bg)
                     .clickable(remember { MutableInteractionSource() }, indication = null) {}
-                    .windowInsetsPadding(WindowInsets.navigationBars),
-            ) {
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 8.dp),
+            ) { androidx.compose.runtime.CompositionLocalProvider(LocalCardBase provides (if (c.dark) c.sheet else c.bg)) {
                 // The grab handle, title and sub stay put as one header block; only the content scrolls under it.
                 // Drag the header down to close. A hairline appears under it once the content has scrolled.
                 val scroll = rememberScrollState()
@@ -151,50 +157,63 @@ fun Sheet(
                         onDragStopped = { if (drag > with(density) { 120.dp.toPx() }) onClose(); drag = 0f },
                     ),
                 ) {
-                    Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), contentAlignment = Alignment.Center) { // more room under the handle (Krishna, 12-13)
                         Box(Modifier.width(36.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(c.segOff))
                     }
+                    // Title starts where card content starts (24 sheet inset + 16 inside the card corner), Krishna 2026-12-12.
                     // .sheet-head: min 42 tall, padding 2 16 8 24 (16 with a back button), 10 apart; title 24/1.1; sub 15 ink-3 right under it
                     Row(
-                        Modifier.fillMaxWidth().padding(start = if (onBack != null) 16.dp else 24.dp, end = 16.dp, top = 2.dp, bottom = 10.dp).heightIn(min = 42.dp),
+                        // One header row edge to edge with the cards (Krishna, 12-13, round 2), a smaller gap under it.
+                        Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 6.dp).heightIn(min = 42.dp), // round buttons on the card edges (Krishna, 12-13)
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onBack != null) {
-                            CircleBtn("back", "Back", onBack, size = 36.dp, flat = true, iconSize = 17.dp)
-                            Spacer(Modifier.width(10.dp))
+                            CircleBtn("back", "Back", onBack, size = 40.dp, flat = true, iconSize = 20.dp)
+                            Spacer(Modifier.width(12.dp))
                         }
-                        Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
+                        // Without a back button the title starts where card content starts (22 + 16).
+                        Column(Modifier.weight(1f).padding(start = if (onBack == null) 16.dp else 0.dp).semantics(mergeDescendants = true) { heading() }) {
                             Txt(title, T.sheetTitle.copy(lineHeight = 26.4.sp), c.ink, maxLines = 2)
                             if (sub != null) Txt(sub, T.subtitle.copy(fontSize = 14.sp, lineHeight = 19.sp), c.ink3, Modifier.padding(top = 2.dp), maxLines = 2)
                         }
-                        Spacer(Modifier.width(10.dp))
-                        CircleBtn("x", "Close", onClose, size = 36.dp, flat = true, iconSize = 17.dp)
+                        Spacer(Modifier.width(12.dp))
+                        CircleBtn("x", "Close", onClose, size = 40.dp, flat = true, iconSize = 20.dp)
                     }
                     Box(Modifier.fillMaxWidth().height(1.dp).background(if (scroll.value > 0) c.line else Color.Transparent))
                 }
-                Column(Modifier.weight(1f, fill = false).verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(start = 24.dp, end = 24.dp, bottom = 24.dp), content = content)
-            }
+                var floor by remember(key) { mutableFloatStateOf(0f) }
+                val list = minHeight != androidx.compose.ui.unit.Dp.Unspecified
+                val minH = if (list) maxOf(minHeight, with(density) { floor.toDp() }) else 0.dp
+                Column(
+                    Modifier.weight(1f, fill = false).heightIn(min = minH)
+                        .then(if (list) Modifier.onSizeChanged { if (it.height > floor) floor = it.height.toFloat() } else Modifier)
+                        .verticalScroll(scroll, enabled = scroll.maxValue > 0).padding(start = 22.dp, end = 22.dp, bottom = 8.dp),
+                    content = content,
+                )
+            } }
         }
     }
 }
 
 /** The one Waylink bike picture, or the rider's own photo or sticker. Sits on --bg with a soft ground shadow. */
 @Composable
-fun BikeArt(modifier: Modifier, radius: androidx.compose.ui.unit.Dp, colour: String? = null, photo: String? = null) {
+fun BikeArt(modifier: Modifier, radius: androidx.compose.ui.unit.Dp, colour: String? = null, photo: String? = null, bare: Boolean = false) {
     val c = W.c
+    // No page-colour box behind the bike on the Today and Bike cards (2026-12-13).
+    val back = if (bare) Color.Transparent else c.bg
     // A rider's own photo wins over the drawing (web vehicleArt).
     val pic = rememberPhoto(photo)
     if (pic != null) {
         // A sticker shows whole, border and shadow included; a plain photo fills the frame.
         if (app.waylink.data.StickerMaker.isSticker(photo))
-            Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(c.bg).padding(4.dp), contentScale = ContentScale.Fit)
-        else Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(c.bg), contentScale = ContentScale.Crop)
+            Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(back).padding(4.dp), contentScale = ContentScale.Fit)
+        else Image(pic, null, modifier.clip(RoundedCornerShape(radius)).background(back), contentScale = ContentScale.Crop)
         return
     }
     // The bike's body (tank and tail) takes the vehicle's colour: a shading layer tinted by it, then the highlights.
     val paint = colour?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
     val tint by androidx.compose.animation.animateColorAsState(paint ?: Color(0xFFB3261E), androidx.compose.animation.core.tween(250), label = "paint")
-    Box(modifier.clip(RoundedCornerShape(radius)).background(c.bg), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(radius)).background(back), contentAlignment = Alignment.Center) {
         Box(
             Modifier.fillMaxWidth(0.64f).height(6.dp).align(Alignment.BottomCenter).offset(y = (-8).dp)
                 .background(

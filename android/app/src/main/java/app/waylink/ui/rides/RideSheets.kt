@@ -1,5 +1,6 @@
 package app.waylink.ui.rides
 
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.toArgb
 
 import android.net.Uri
@@ -10,6 +11,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.remember
+import app.waylink.ui.components.card
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,11 +57,25 @@ import app.waylink.ui.theme.W
 
 private fun clip(t: String, n: Int = 18) = if (t.length > n) t.take(n - 1).trimEnd() + "…" else t
 
-/** Ride sheets: "trip-detail:<id>", "trip-rename:<id>", "rec-end". */
+/** Ride sheets: "trip-detail:<id>", "trip-rename:<id>", "trip-delete:<id>", "rec-end". */
 fun rideSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetNav): SheetSpec? {
     val arg = key.substringAfter(':', "")
     val v = s.vehicle
     return when (key.substringBefore(':')) {
+        // Every ride in one sheet, opened from the Last ride card (Krishna, 12-13: room for the charts on the page).
+        "rides-all" -> SheetSpec("Your rides", "${app.waylink.core.plural(v.trips.size, "ride", "rides")} · newest first") {
+            val f = app.waylink.core.Fmt(s.country.locale)
+            // Week by week, newest first (Krishna, 12-13), each with its rides and distance.
+            ridesByWeek(v.trips).forEachIndexed { i, (title, ts) ->
+                if (i > 0) Spacer(Modifier.height(12.dp))
+                app.waylink.ui.components.ListCard(title = "$title · ${app.waylink.core.plural(ts.size, "ride", "rides")}, ${f.num(ts.sumOf { it.km }, 0)} km") {
+                    ts.forEachIndexed { j, t ->
+                        if (j > 0) app.waylink.ui.components.Hairline()
+                        EarlierRow(t, f) { nav.open("trip-detail:${t.id}") }
+                    }
+                }
+            }
+        }
         "trip-detail" -> {
             val t = v.trips.firstOrNull { it.id == arg } ?: return null
             SheetSpec(t.title, null) { TripBody(s, t, vm, nav) }
@@ -66,6 +83,18 @@ fun rideSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: Sheet
         "trip-rename" -> {
             val t = v.trips.firstOrNull { it.id == arg } ?: return null
             SheetSpec("Name this ride", "Ride") { RenameBody(t, vm, nav) }
+        }
+        "trip-delete" -> {
+            val t = v.trips.firstOrNull { it.id == arg } ?: return null
+            SheetSpec("Delete this ride?", "Ride") {
+                val f = Fmt(s.country.locale)
+                Spacer(Modifier.height(12.dp))
+                Txt("${t.title}, ${f.num(t.km, 1)} km. It goes from your rides and stats, and can’t be brought back.", T.sheetLead, W.c.ink2, Modifier.padding(horizontal = 16.dp))
+                Spacer(Modifier.height(24.dp))
+                Btn("Delete ride", { vm.deleteTrip(t.id); nav.close() }, Modifier.fillMaxWidth(), kind = BtnKind.DANGER)
+                Spacer(Modifier.height(8.dp))
+                Btn("Keep it", nav::back, Modifier.fillMaxWidth(), kind = BtnKind.SOFT)
+            }
         }
         "rec-end" -> {
             val r = live.rec ?: return null
@@ -124,28 +153,38 @@ private fun TripBody(s: AppState, t: Trip, vm: AppViewModel, nav: SheetNav) {
             vm.toast("Saved the GPX file.")
         } catch (e: Exception) { vm.toast("Couldn’t save the file.") }
     }
-    Spacer(Modifier.height(16.dp))
-    Sketch(t.pts, Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(20.dp)).background(c.bg), large = true)
-    // Web: the ride's number and time sit under the map, not under the title.
-    Txt("№${t.n.toString().padStart(3, '0')} · ${dMed(t.start)} · ${tShort(t.start)} to ${tShort(t.end)}", T.eyebrow, c.ink3, Modifier.padding(top = 16.dp), maxLines = 1)
-    Spacer(Modifier.height(16.dp))
-    Stat3(
-        Triple("Distance", f.num(t.km, 1), "km"),
-        Triple("Time", if (t.sec < 3600) "${Math.round(t.sec / 60)}" else dur(t.sec), if (t.sec < 3600) "min" else ""),
-        Triple("Average", f.num(t.avg), "km/h"),
-    )
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp).padding(vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-        Txt("Top speed", T.body.copy(fontSize = 15.5.sp), c.ink, Modifier.weight(1f))
-        Txt("${f.num(t.top)} km/h", T.body.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Medium), c.ink)
+    // r35 Ride detail: the map in a card with six numbers under it, then Share and Save GPX.
+    val fs = remember(s.vehicle) { app.waylink.core.fuelStats(s.vehicle) }
+    val litres = fs.avg?.let { t.km / it }
+    val cur = s.country.cur
+    Txt("№${t.n.toString().padStart(3, '0')} · ${dMed(t.start)} · ${tShort(t.start)} to ${tShort(t.end)}", T.rowSub, c.ink3, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp), maxLines = 1)
+    Spacer(Modifier.height(20.dp))
+    Column(Modifier.fillMaxWidth().card(20.dp)) {
+        app.waylink.ui.components.RouteMap(t.pts, Modifier.padding(8.dp).fillMaxWidth().height(210.dp))
+        // The same numbers grid as the Last ride card (Krishna, 12-13), two rows of three.
+        Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)) {
+            StatGrid(listOf(
+                Triple("Distance", f.num(t.km, 1), "km"),
+                Triple("Time", if (t.sec < 3600) "${Math.round(t.sec / 60)}" else dur(t.sec), if (t.sec < 3600) "min" else ""),
+                Triple("Avg speed", f.num(t.avg), "km/h"),
+                Triple("Top", f.num(t.top), "km/h"),
+                Triple("Fuel", litres?.let { f.num(it, 1) } ?: "—", "L"),
+                Triple("Cost", litres?.let { "$cur${f.num(it * app.waylink.core.fuelPriceOf(s))}" } ?: "—", ""),
+            ))
+        }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         val accent = W.c.accent
         Btn("Share", { if (!app.waylink.data.RideCard.share(ctx, t, app.waylink.core.vehicleTitle(s), f, accent.toArgb())) vm.toast("Couldn’t make the picture.") },
-            Modifier.weight(1f), kind = BtnKind.INK, icon = "image", small = true)
-        Btn("GPX", { save.launch("waylink-ride-${t.n}.gpx") }, Modifier.weight(1f), kind = BtnKind.LINE, icon = "down", small = true)
-        Btn("Rename", { nav.open("trip-rename:${t.id}") }, Modifier.weight(1f), kind = BtnKind.LINE, icon = "edit", small = true)
-        Btn("", { vm.deleteTrip(t.id); nav.close() }, Modifier.width(48.dp), kind = BtnKind.DANGER, icon = "trash", small = true)
+            Modifier.weight(1f), kind = BtnKind.SOFT, icon = "share")
+        Btn("Save GPX", { save.launch("waylink-ride-${t.n}.gpx") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "down")
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Btn("Rename", { nav.open("trip-rename:${t.id}") }, Modifier.weight(1f), kind = BtnKind.SOFT, icon = "edit")
+        // Asks first (Krishna, 12-19: one tap deleted the ride).
+        Btn("Delete", { nav.open("trip-delete:${t.id}") }, Modifier.weight(1f), kind = BtnKind.DANGER, icon = "trash")
     }
 }
 
@@ -155,4 +194,28 @@ private fun RenameBody(t: Trip, vm: AppViewModel, nav: SheetNav) {
     Box(Modifier.padding(top = 18.dp)) { Input(name, { name = it }, placeholder = t.title, label = "Ride name", maxLength = 60) }
     Spacer(Modifier.height(24.dp))
     Btn("Save", { vm.renameTrip(t.id, name); nav.back() }, Modifier.fillMaxWidth())
+}
+
+/** Rides grouped by week (Monday first): "This week", "Last week", then "1 – 7 Dec". */
+internal fun ridesByWeek(trips: List<app.waylink.core.Trip>): List<Pair<String, List<app.waylink.core.Trip>>> {
+    val zone = java.time.ZoneId.systemDefault()
+    fun weekStart(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        .with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val thisWeek = java.time.LocalDate.now(zone).with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val dm = java.time.format.DateTimeFormatter.ofPattern("d MMM")
+    val out = mutableListOf<Pair<java.time.LocalDate, MutableList<app.waylink.core.Trip>>>()
+    for (t in trips.sortedByDescending { it.start }) {
+        val ws = weekStart(t.start)
+        if (out.isNotEmpty() && out.last().first == ws) out.last().second += t else out += ws to mutableListOf(t)
+    }
+    return out.map { (ws, ts) ->
+        val days = java.time.temporal.ChronoUnit.DAYS.between(ws, thisWeek)
+        val end = ws.plusDays(6)
+        val title = when (days) {
+            0L -> "This week"
+            7L -> "Last week"
+            else -> "${if (ws.month == end.month) ws.dayOfMonth.toString() else ws.format(dm)} – ${end.format(dm)}"
+        }
+        title to ts.toList()
+    }
 }

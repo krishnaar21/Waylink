@@ -850,7 +850,7 @@ const UPI_AMOUNTS = [49, 99, 199, 499];
 const AMT_ICON = { 49: ['Chai', 'tea', 'A cutting chai for the developer'], 99: ['Coffee', 'coffee', 'A coffee for a late-night fix'], 199: ['Fuel', 'fuel', 'Two litres of petrol for test rides'], 499: ['Service', 'wrench', 'Towards a month of upkeep'], 0: ['Any', 'love', 'You choose the amount in your UPI app'] };
 const amtIcon = (a) => { const g = AMT_ICON[a][1]; return g.startsWith('<svg') ? g : icon(g); };
 // The app icon: one route mark, tinted to match the accent colour.
-export const ICON_STYLES = [['classic', 'Classic'], ['chrome', 'Chrome'], ['retro', 'Retro'], ['leather', 'Leather'], ['ascii', 'ASCII'], ['wool', 'Wool'], ['oil', 'Oil slick'], ['stitch', 'Stitch']];
+export const ICON_STYLES = [['classic', 'Classic'], ['chrome', 'Chrome'], ['leather', 'Leather'], ['ascii', 'ASCII'], ['wool', 'Wool'], ['stitch', 'Stitch'], ['road', 'Road'], ['carbon', 'Carbon']];
 export const appIcon = (s, png = false) => {
   const st = ICON_STYLES.some(([k]) => k === s.settings.iconStyle) ? s.settings.iconStyle : 'classic', a = s.settings.accent || 'wine';
   if (st !== 'classic') return png ? `img/logos/png/wl-icon-${st}-180.png` : `img/logos/wl-icon-${st}.svg`;

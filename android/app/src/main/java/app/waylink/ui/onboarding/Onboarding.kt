@@ -117,7 +117,7 @@ private val SLIDES = listOf(
     Triple("Stay reachable", "Calls, without your phone", "Caller names and missed calls, on the bike."),
     Triple("Ride", "Everything at a glance", "Speed, time, fuel and the next turn."),
     Triple("Look after it", "Service and fuel, sorted", "A nudge before anything is due."),
-    Triple("Yours alone", "Private by design", "No account, no cloud. It stays on this phone."),
+    Triple("Yours alone", "Private by design", "No account needed. Your data is private and never sold."),
 )
 
 /** Intro story, then Your bike, About you and Link your bike. Every step can be skipped, as on the web. */

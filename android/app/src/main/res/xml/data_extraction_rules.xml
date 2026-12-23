@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <cloud-backup>
+    <!-- The file holds the Medical ID and ride routes: it goes to the cloud only when the phone can lock it end to end
+         (a screen lock is set). A direct copy to a new phone always works. -->
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="file" path="waylink-state.json" />
     </cloud-backup>
     <device-transfer>

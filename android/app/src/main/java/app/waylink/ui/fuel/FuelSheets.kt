@@ -105,7 +105,7 @@ private fun FuelBody(s: AppState, id: String?, vm: AppViewModel, nav: SheetNav) 
         },
     )
     Hint("$cur${f.num(price, 2)} a litre. Fill either one; the other follows.")
-    Spacer(Modifier.height(16.dp))
+    Spacer(Modifier.height(20.dp))
     ListCard(flat = true) {
         // The (i) sits right after the title, so what "to the brim" means is one tap from the words.
         val c = app.waylink.ui.theme.W.c

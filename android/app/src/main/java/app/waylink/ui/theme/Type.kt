@@ -50,7 +50,7 @@ object Fonts {
     }
     fun titleTracking(k: String): Float = when (k) { "onest" -> -0.035f; "garamond", "crimson" -> -0.01f; "fraunces" -> -0.02f; "geist" -> -0.04f; else -> -0.025f }
     /** web --dw: system titles are 700, the rest 600 (Garamond and Crimson files carry their own weight). */
-    fun titleWeight(k: String): FontWeight = if (k == "system") FontWeight.Bold else FontWeight.SemiBold
+    fun titleWeight(k: String): FontWeight = if (k == "system") FontWeight.SemiBold else FontWeight(520) // 15% lighter (Krishna, 12-20)
     fun bodyFamily(k: String): FontFamily = when (k) { "atkinson" -> variable(R.font.atkinson_body); "public" -> variable(R.font.public_body); else -> FontFamily.Default }
 
     var title by mutableStateOf("system")
@@ -69,7 +69,7 @@ private val tight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeight
 
 object T {
     /** Page titles: "Friday", "Settings". */
-    val title get() = TextStyle(fontFamily = Display, fontWeight = Fonts.dw, fontSize = 30.sp, letterSpacing = Fonts.dls, lineHeight = 33.6.sp)
+    val title get() = TextStyle(fontFamily = Display, fontWeight = Fonts.dw, fontSize = 23.sp, letterSpacing = Fonts.dls, lineHeight = 27.sp)
     /** Onboarding step titles. */
     val onbTitle get() = title.copy(fontSize = 32.sp, lineHeight = 35.8.sp)
     val slideTitle get() = title.copy(fontSize = 28.sp, lineHeight = 32.2.sp)

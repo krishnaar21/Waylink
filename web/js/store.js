@@ -88,6 +88,36 @@ export function freshState() {
   });
 }
 
+// ---------- Clean-up on the way in ----------
+// The pages put ids, icons, colours, pictures and numbers straight into HTML, so nothing else may get through here,
+// whatever a restored backup or a linked phone holds. Words stay as written; the pages escape those.
+const cid = (x) => String(x ?? '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+const cnum = (x) => (Number.isFinite(+x) ? +x : 0);
+const cnul = (x) => (x == null || !Number.isFinite(+x) ? null : +x);
+const cpic = (x) => (typeof x === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(x) ? x : null);
+const ctext = (x) => (typeof x === 'string' || typeof x === 'number' ? String(x) : '');
+const crows = (list, nums, words = [], nullable = []) => (Array.isArray(list) ? list : []).filter((x) => x && typeof x === 'object').map((x) => {
+  const o = { ...x, id: cid(x.id) || uid() };
+  for (const k of nums) if (k in o) o[k] = cnum(o[k]);
+  for (const k of nullable) if (k in o) o[k] = cnul(o[k]);
+  for (const k of words) if (k in o) o[k] = ctext(o[k]);
+  return o;
+});
+function cleanVehicle(v) {
+  const trip = (t) => ({ km: cnum(t?.km), since: cnum(t?.since) });
+  return {
+    ...v, id: cid(v.id) || uid(), model: cid(v.model), nickname: ctext(v.nickname), plate: ctext(v.plate), photo: cpic(v.photo),
+    colour: /^#[0-9A-Fa-f]{6}$/.test(v.colour) ? v.colour : COLOURS[0][0],
+    odo: cnum(v.odo), addedAt: cnum(v.addedAt), rideNo: cnum(v.rideNo), fuelPrice: cnul(v.fuelPrice), tripA: trip(v.tripA), tripB: trip(v.tripB),
+    fuel: crows(v.fuel, ['ts', 'odo', 'litres', 'cost']),
+    records: crows(v.records, ['date', 'odo', 'cost'], ['title', 'workshop', 'notes']),
+    service: crows(v.service, ['everyKm', 'everyDays', 'lastKm', 'lastDate'], ['name'], ['targetKm', 'firstKm', 'firstDate']).map((x) => ({ ...x, kind: cid(x.kind), icon: cid(x.icon) || 'wrench' })),
+    checklist: crows(v.checklist, [], ['text']),
+    trips: crows(v.trips, ['n', 'start', 'end', 'km', 'sec', 'top', 'avg'], ['title'])
+      .map((t) => ({ ...t, pts: (Array.isArray(t.pts) ? t.pts : []).filter(Array.isArray).map((p) => p.map(cnum)) })),
+  };
+}
+
 /** Accepts any saved shape (v1 single-bike or v2 garage) and returns a bound v2 state. */
 export function migrate(raw) {
   const f = freshState();
@@ -98,13 +128,13 @@ export function migrate(raw) {
     for (const k of VKEYS) if (raw[k] !== undefined) v[k] = raw[k];
     vehicles = [v]; active = v.id;
   }
-  vehicles = vehicles.map((v) => ({ ...newVehicle(), ...v }));
-  const p = { ...f.profile, ...(raw.profile || {}) }; delete p.model; delete p.plate;
+  vehicles = vehicles.map((v) => cleanVehicle({ ...newVehicle(), ...v }));
+  const p = { ...f.profile, ...(raw.profile || {}) }; delete p.model; delete p.plate; p.photo = cpic(p.photo);
   const s = {
     ...f, v: 2, onboarded: !!raw.onboarded, sample: !!raw.sample, profile: p,
     settings: { ...f.settings, ...(raw.settings || {}), alerts: { ...f.settings.alerts, ...(raw.settings?.alerts || {}) } },
     alerts: { ...f.alerts, ...(raw.alerts || {}) },
-    vehicles, active: vehicles.some((v) => v.id === active) ? active : vehicles[0].id,
+    vehicles, active: vehicles.some((v) => v.id === cid(active)) ? cid(active) : vehicles[0].id,
   };
   for (const k of VKEYS) delete s[k];
   // Pictures are always shown when a bike has one; the old 'icons only' choice is gone.

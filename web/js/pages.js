@@ -288,8 +288,8 @@ export function webSheet(c, key) {
   if (key === 'how') return `<div class="eyebrow">Privacy</div><h2>How linking works</h2>
     <p class="lead">When you scan the code, your phone and this browser agree on a key that never leaves them. Your phone locks a copy of your data with it and sends it through a small relay. The relay can store and pass it on, but can’t open it.</p>
     <div class="card mt16" style="padding:2px 18px;box-shadow:none;background:var(--raised)">
-      <div class="kv"><span class="muted">Sent</span><b>Bikes, service, fuel, rides, profile name</b></div>
-      <div class="kv"><span class="muted">Never sent</span><b>Medical ID, documents, call alerts</b></div>
+      <div class="kv"><span class="muted">Sent</span><b>Bikes, service, fuel, rides, name, city</b></div>
+      <div class="kv"><span class="muted">Never sent</span><b>Medical ID, contacts, papers, saved places</b></div>
       <div class="kv"><span class="muted">Locked with</span><b>AES-256, key from the QR scan</b></div>
       <div class="kv"><span class="muted">Kept on the relay</span><b>Until you unlink, or 120 quiet days</b></div>
     </div>
