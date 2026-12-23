@@ -52,7 +52,11 @@ private struct Themed: View {
             .preferredColorScheme(st.theme == "auto" ? nil : (c.dark ? .dark : .light))
             .tint(c.accent)
             .onAppear {
-                guard let shot = Launch.shot else { return }
+                guard let shot = Launch.shot else {
+                    // iOS only changes icons once the app is on screen.
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { AppIcon.dropRetired(accent: m.s.settings.accent) }
+                    return
+                }
                 m.hideSplash()
                 m.live.ask = nil
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { NotificationCenter.default.post(name: .waylinkShot, object: shot) }

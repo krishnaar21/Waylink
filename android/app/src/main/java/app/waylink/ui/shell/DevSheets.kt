@@ -126,11 +126,9 @@ fun devSheet(key: String, s: AppState, live: Live, vm: AppViewModel, nav: SheetN
 /** The rendered app icon for a style and accent (img/logos), as shown in the picker. */
 fun appIconRes(key: String): Int = when (key) {
     "chrome" -> R.drawable.appicon_chrome
-    "retro" -> R.drawable.appicon_retro
     "leather" -> R.drawable.appicon_leather
     "ascii" -> R.drawable.appicon_ascii
     "wool" -> R.drawable.appicon_wool
-    "oil" -> R.drawable.appicon_oil
     "stitch" -> R.drawable.appicon_stitch
     "classic_rust" -> R.drawable.appicon_classic_rust
     "classic_blue" -> R.drawable.appicon_classic_blue

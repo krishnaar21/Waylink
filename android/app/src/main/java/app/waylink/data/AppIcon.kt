@@ -9,14 +9,17 @@ import android.content.pm.PackageManager
  * Each style is an activity-alias in the manifest; exactly one is enabled. "classic" follows the accent colour.
  */
 object AppIcon {
-    val STYLES = listOf("classic" to "Classic", "chrome" to "Chrome", "retro" to "Retro", "leather" to "Leather", "ascii" to "ASCII", "wool" to "Wool", "oil" to "Oil slick", "stitch" to "Stitch")
+    val STYLES = listOf("classic" to "Classic", "chrome" to "Chrome", "leather" to "Leather", "ascii" to "ASCII", "wool" to "Wool", "stitch" to "Stitch")
     private val ACCENTS = listOf("rust", "wine", "blue", "slate", "amber", "mint")
+
+    /** Styles taken out of the picker. Their aliases stay in the manifest, showing Classic, so nobody who had one loses the app from their launcher. */
+    private val RETIRED = listOf("retro", "oil")
 
     /** The alias key for a style and accent: "chrome", or "classic_wine". */
     fun key(style: String, accent: String): String =
         if (style == "classic" || STYLES.none { it.first == style }) "classic_" + (accent.takeIf { it in ACCENTS } ?: "wine") else style
 
-    private fun aliases(): List<String> = listOf("Launcher") + STYLES.drop(1).map { "Icon_" + it.first } + ACCENTS.map { "Icon_classic_$it" }
+    private fun aliases(): List<String> = listOf("Launcher") + (STYLES.drop(1).map { it.first } + RETIRED).map { "Icon_$it" } + ACCENTS.map { "Icon_classic_$it" }
 
     fun apply(ctx: Context, style: String, accent: String) {
         val want = key(style, accent).let { if (it == "classic_wine") "Launcher" else "Icon_$it" }
